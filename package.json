@@ -28,14 +28,14 @@
     "test:transcription": "node --test tests/transcription-musical.unit.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@coderline/alphatab": "^1.8.4",
-    "@playwright/test": "^1.64.1",
-    "@tauri-apps/cli": "^2.12.4",
+    "@axe-core/playwright": "^4.14.1",
+    "@coderline/alphatab": "^1.9.0",
+    "@playwright/test": "^1.65.1",
+    "@tauri-apps/cli": "^2.12.6",
     "axe-core": "^4.10.2",
     "lucide": "0.577.0",
-    "selenium-webdriver": "^4.51.0",
-    "serve": "^14.2.4"
+    "selenium-webdriver": "^4.54.0",
+    "serve": "^14.2.8"
   },
   "dependencies": {
     "pitchy": "4.1.0"
