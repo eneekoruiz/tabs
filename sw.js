@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v6.8';
+const CACHE_NAME = 'tabs-chords-pro-v6.9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -54,6 +54,7 @@ const ASSETS_TO_CACHE = [
   './assets/css/components/version-picker.css',
   './assets/css/design-system.css',
   './assets/css/identity.css',
+  './assets/css/playalong.css',
   './assets/vendor/fonts/fraunces/fraunces-latin-opsz-normal.woff2',
   './assets/vendor/fonts/fraunces/fraunces-latin-wght-italic.woff2',
   './assets/vendor/alphatab/1.8.4/alphaTab.min.js',
@@ -86,6 +87,7 @@ const ASSETS_TO_CACHE = [
   './src/audio/SmartLooperEngine.js',
   './src/audio/StemSeparatorEngine.js',
   './src/audio/VocalCoachEngine.js',
+  './src/audio/VocalFeedback.js',
   './src/core/AudioEngine.js',
   './src/core/AudioEngineV2.js',
   './src/core/EventBus.js',
@@ -757,6 +759,7 @@ const ASSETS_TO_CACHE = [
   './src/data/SmartScoreGenerator.js',
   './src/data/SoundFontCache.js',
   './src/data/catalog/AcousticCatalog.js',
+  './src/data/catalog/PublicDomainCatalog.js',
   './src/data/catalog/ArtistDiscographies.js',
   './src/data/catalog/OfflineUniversalLibraryEngine.js',
   './src/data/catalog/PopCatalog.js',
@@ -820,6 +823,9 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/ChordPopoverModal.js',
   './src/ui/lyrics/ChordProParser.js',
   './src/ui/lyrics/PitchLaneCanvas.js',
+  './src/ui/PlayAlongView.js',
+  './src/playalong/PlayAlongModel.js',
+  './src/playalong/PlayAlongEngine.js',
   './src/ui/lyrics/SongAudioRecorder.js',
   './src/ui/lyrics/SongAutoScroller.js',
   './src/ui/lyrics/SongMetronomeCompanion.js',

@@ -7,7 +7,7 @@ import { escapeHTML } from '../../utils/sanitize.js';
 import { trapModalFocus } from '../ModalFocus.js';
 
 export class VocalScorecardModal {
-  static show({ songTitle = '', artist = '', sessionStats = {}, hasMelodyReference = false, centsTolerance = 50, noteSummary = null, onRetry, onClose }) {
+  static show({ songTitle = '', artist = '', sessionStats = {}, hasMelodyReference = false, centsTolerance = 50, noteSummary = null, feedback = null, onRetry, onClose }) {
     const existing = document.getElementById('vocalScorecardModal');
     if (existing) existing.remove();
 
@@ -88,6 +88,14 @@ export class VocalScorecardModal {
             <span class="stat-sub">${hasSufficientData ? 'Tesitura de la toma' : 'Sin tesitura'}</span>
           </div>
         </div>
+
+        ${feedback?.tips?.length ? `
+        <section class="scorecard-coach" aria-labelledby="scorecardCoachTitle">
+          <h3 id="scorecardCoachTitle">Lo que he oído</h3>
+          <ol class="scorecard-coach-list">
+            ${feedback.tips.map(tip => `<li data-kind="${escapeHTML(tip.kind)}"><strong>${escapeHTML(tip.title)}</strong><span>${escapeHTML(tip.text)}</span></li>`).join('')}
+          </ol>
+        </section>` : ''}
 
         <div class="scorecard-actions">
           <button class="btn-scorecard-retry" id="btnScorecardRetry" type="button">Otra vez</button>

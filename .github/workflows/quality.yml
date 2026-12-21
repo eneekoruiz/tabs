@@ -41,6 +41,7 @@ jobs:
           npm run test:catalog
           npm run test:references
           npm run test:transcription
+          npm run test:playalong
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium

@@ -25,7 +25,8 @@
     "import:online-karaoke": "node scripts/import-online-karaoke.mjs",
     "test:ready-karaoke": "playwright test tests/ready-karaoke-catalog.spec.js",
     "test:online-karaoke": "playwright test tests/online-karaoke.spec.js",
-    "test:transcription": "node --test tests/transcription-musical.unit.mjs"
+    "test:transcription": "node --test tests/transcription-musical.unit.mjs",
+    "test:playalong": "node --test tests/play-along.unit.mjs tests/vocal-feedback.unit.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -12,6 +12,7 @@
 import { events } from '../../core/EventBus.js';
 import { vocalCoachEngine } from '../../audio/VocalCoachEngine.js';
 import { buildKaraokeTimeline } from '../../audio/KaraokeTimeline.js';
+import { VocalFeedback } from '../../audio/VocalFeedback.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const MIDI_MIN = 45; // A2: sin melodía, rango de voz habitual
@@ -29,6 +30,7 @@ const INK = {
   cream: '#f2ebdf',
   gold: '#e9b949',
   pencil: '#ff8a63',
+  breath: '#8fc3ea',
 };
 
 export class PitchLaneCanvas {
@@ -41,6 +43,8 @@ export class PitchLaneCanvas {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.options = { showNoteLabels: true, trailWidth: 3, ...options };
+    this.feedback = new VocalFeedback();
+    this._coachText = null;
 
     this.midiMin = MIDI_MIN;
     this.midiMax = MIDI_MAX;
@@ -81,6 +85,7 @@ export class PitchLaneCanvas {
         .sort((a, b) => a.startTime - b.startTime);
     }
     this._singable = this.targetBlocks.filter(block => !block.isInterlude);
+    this.feedback.setBlocks(this._singable);
     this.resetScore();
     this._hasCompleted = false;
     this._lyricLineIndex = -2;
@@ -112,6 +117,7 @@ export class PitchLaneCanvas {
   /** Borra los aciertos de todas las notas (nuevo intento). */
   resetScore() {
     this.targetBlocks.forEach(block => { block.hitSpans = []; block.expectedMs = 0; block.hitMs = 0; });
+    this.feedback?.reset();
     this._lastScoreEmit = 0;
     this._emitScore(true);
   }
@@ -135,6 +141,7 @@ export class PitchLaneCanvas {
       this.targetBlocks.forEach(block => {
         if (block.startTime + block.duration > time) { block.hitSpans = []; block.expectedMs = 0; block.hitMs = 0; }
       });
+      this.feedback.reset();
     }
     this.currentTime = time;
     this.trail = [];
@@ -237,9 +244,10 @@ export class PitchLaneCanvas {
     if (!this.isPlaying || !vocalCoachEngine.isRunning || deltaMs <= 0 || deltaMs > 250) return;
     const time = this._evalTime();
     const block = this._blockAt(time);
+    const sung = this._freshPitch();
+    this.feedback.frame({ time, deltaMs, block: block && !block.isInterlude ? block : null, sungMidi: sung ? sung.midi : null });
     if (!block || block.isInterlude) return;
     block.expectedMs = (block.expectedMs || 0) + deltaMs;
-    const sung = this._freshPitch();
     if (!sung || PitchLaneCanvas._foldedCents(sung.midi, block.midi) > vocalCoachEngine.centsTolerance) return;
     block.hitMs = (block.hitMs || 0) + deltaMs;
     const spans = block.hitSpans || (block.hitSpans = []);
@@ -359,8 +367,27 @@ export class PitchLaneCanvas {
     }
 
     this._updateLyricHost();
+    this._updateCoach();
     this._draw();
     this.animFrameId = requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  /** Consejo en vivo bajo la letra: solo cuando el micro escucha y la canción suena. */
+  _updateCoach() {
+    const host = this.options.coachHost;
+    if (!host || !host.isConnected) return;
+    const tip = this.isPlaying && vocalCoachEngine.isRunning && this._singable?.length ? this.feedback.liveTip(this._evalTime()) : null;
+    const text = tip?.text || '';
+    if (text === this._coachText) return;
+    this._coachText = text;
+    host.textContent = text;
+    host.dataset.kind = tip?.kind || '';
+    host.hidden = !text;
+  }
+
+  /** Resumen de lo que se ha oído en la toma (para el resumen final). */
+  getFeedbackSummary() {
+    return this.feedback.summary();
   }
 
   // ── Dibujo ───────────────────────────────────────────────────────────────
@@ -416,6 +443,17 @@ export class PitchLaneCanvas {
     ctx.moveTo(cursorX, 0);
     ctx.lineTo(cursorX, H);
     ctx.stroke();
+
+    // Respiraciones: una coma de partitura en cada pausa tras una frase larga.
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 18px Georgia, serif';
+    for (const t of this.feedback.breathMarks()) {
+      const x = timeToX(t + 120);
+      if (x < LABEL || x > W) continue;
+      ctx.fillStyle = INK.breath;
+      ctx.fillText('’', x, 4);
+    }
 
     // Notas de la melodía.
     const evalTime = now - comp;

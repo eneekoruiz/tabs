@@ -8,6 +8,7 @@ import { ARTIST_DISCOGRAPHIES } from './ArtistDiscographies.js';
 import { getKnownSongLyrics } from '../lyrics/KnownSongLyrics.js';
 import { resolveSongMetadata } from './SongMetadataResolver.js';
 import { assessSong } from './CatalogQuality.js';
+import { PUBLIC_DOMAIN_CATALOG } from './PublicDomainCatalog.js';
 
 // Base de datos de géneros, progresiones armónicas de éxito mundial y estilos líricos
 const GENRE_HARMONY_PATTERNS = {
@@ -123,6 +124,14 @@ export class OfflineUniversalLibraryEngine {
         });
       });
     }
+
+    // Repertorio de dominio público: cifrado completo listo para el Play Along.
+    PUBLIC_DOMAIN_CATALOG.forEach(song => {
+      this.builtInArtists.add(song.artist.toLowerCase());
+      this.searchIndex.set(`${song.title.toLowerCase()} --- ${song.artist.toLowerCase()}`, {
+        title: song.title, artist: song.artist, genre: (song.genre || 'folk').toLowerCase(), source: 'public_domain',
+      });
+    });
 
     this.totalIndexedSongs = this.searchIndex.size;
     this.totalIndexedArtists = this.builtInArtists.size;

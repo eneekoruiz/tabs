@@ -97,19 +97,24 @@ function words(text) {
   return text ? text.split(/\s+/).filter(Boolean) : [];
 }
 
-// Reparte palabras entre celdas sin solaparse: cada palabra ocupa desde su celda hasta la siguiente.
+// Reparte palabras entre celdas según su longitud (una palabra larga dura más), sin solaparse:
+// cada palabra ocupa desde su celda hasta la de la siguiente. Si hay más palabras que celdas,
+// varias comparten celda.
 function placeWords(list, startCell, endCell) {
   const span = Math.max(1, endCell - startCell);
   if (!list.length) return [];
-  const buckets = Math.min(span, list.length);
+  const weights = list.map(word => word.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5);
+  const total = weights.reduce((a, b) => a + b, 0);
   const placed = [];
-  for (let b = 0; b < buckets; b += 1) {
-    const from = Math.floor(b * list.length / buckets);
-    const to = Math.floor((b + 1) * list.length / buckets);
-    const cell = startCell + Math.floor(b * span / buckets);
-    const next = startCell + Math.floor((b + 1) * span / buckets);
-    placed.push({ cell, span: Math.max(1, next - cell), text: list.slice(from, to).join(' ') });
-  }
+  let acc = 0;
+  list.forEach((word, i) => {
+    const cell = startCell + Math.min(span - 1, Math.floor((acc / total) * span));
+    acc += weights[i];
+    const last = placed[placed.length - 1];
+    if (last && last.cell === cell) last.text += ` ${word}`;
+    else placed.push({ cell, text: word });
+  });
+  placed.forEach((item, i) => { item.span = Math.max(1, (placed[i + 1]?.cell ?? endCell) - item.cell); });
   return placed;
 }
 
@@ -256,8 +261,8 @@ export function chordAtCell(model, absoluteCell) {
   return bar.slots.find(slot => cell >= slot.startCell && cell < slot.endCell) || bar.slots[bar.slots.length - 1] || null;
 }
 
-export function hasPlayableChords(song = {}) {
-  const text = String(song.lyricsChords || song.chordpro || '');
+export function hasPlayableChords(song) {
+  const text = String(song?.lyricsChords || song?.chordpro || '');
   for (const match of text.matchAll(CHORD_TOKEN)) if (isChordToken(match[1].trim())) return true;
   return false;
 }

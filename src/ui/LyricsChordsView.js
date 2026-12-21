@@ -31,6 +31,7 @@ import { findPublicVocalReferences, loadPublicVocalReference } from '../data/Pub
 import { loadReadyKaraoke } from '../data/ReadyKaraokePractice.js';
 import { findOnlineKaraoke, buildKaraokeProviderSearch } from '../data/OnlineKaraokeCatalog.js';
 import { OnlineKaraokePlayer } from './lyrics/OnlineKaraokePlayer.js';
+import { hasPlayableChords } from '../playalong/PlayAlongModel.js';
 
 const CHORD_MARKER_RE = /\[[A-G][#b]?(?:m|min|maj|dim|aug|sus|add|[#b]?\d|\+)*(?:\/[A-G][#b]?)?\]/i;
 
@@ -1057,6 +1058,11 @@ export class LyricsChordsView extends Component {
     this.onlinePlayer?.destroy();
     this.onlinePlayer=null;
     if (!this.container) return;
+    // Focus that lives outside this view (the bottom bar, an overlay) must stay
+    // where it is: pulling it into the sheet reads as a manual interaction and
+    // stops the auto-scroll that was just started from the bar.
+    const active = document.activeElement;
+    const focusWasOutside = !!active && active !== document.body && !this.container.contains(active);
     this._dialogFocusCleanup?.(false);
     this._dialogFocusCleanup = null;
 
@@ -1219,6 +1225,11 @@ export class LyricsChordsView extends Component {
                   <span class="meta-dot-sep">•</span>
                   <span class="lyrics-song-tuning">Afinación: ${safeTuning}${this.capoFret > 0 ? ` · Capo ${this.capoFret}` : ''}</span>
                 </div>
+                ${hasPlayableChords(this.currentSong) ? `
+                <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
+                  <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
+                  Play Along
+                </button>` : ''}
               </div>
 
               <!-- Cluster Derecho: Toggle Real Deslizante con Sub-opciones de Instrumento Conectadas -->
@@ -1379,6 +1390,7 @@ export class LyricsChordsView extends Component {
                 <div class="karaoke-lyrics tc-lyrics" aria-label="Letra de canto">
                   <p id="karaokeCurrentLine"></p><p id="karaokeNextLine"></p>
                 </div>
+                <p class="tc-coach-tip" id="singCoachTip" role="status" aria-live="polite" hidden></p>
                 <div class="tc-voice-row">
                   <span class="ribbon-live-dot" aria-hidden="true"></span>
                   <span class="ribbon-status-label" id="singerPitchNoteLabel" role="status">En pausa</span>
@@ -1478,6 +1490,7 @@ export class LyricsChordsView extends Component {
             rate: () => this.backing.playbackRate,
             lyricHost: this.container.querySelector('#karaokeCurrentLine'),
             nextLyricHost: this.container.querySelector('#karaokeNextLine'),
+            coachHost: this.container.querySelector('#singCoachTip'),
             onScore: summary => this.renderLiveScore(summary)
           });
           if (this.currentSong?.lyricsChords || this.currentSong?.title) {
@@ -1523,7 +1536,7 @@ export class LyricsChordsView extends Component {
         onClose: () => this.closeYouTubePanel(), returnFocus: () => this.container.querySelector('#btnToggleYouTube'),
       });
     }
-    if (this.isOptionsMenuOpen) this.container.querySelector('#btnCloseToolsSheet')?.focus({ preventScroll: true });
+    if (this.isOptionsMenuOpen && !focusWasOutside) this.container.querySelector('#btnCloseToolsSheet')?.focus({ preventScroll: true });
   }
 
   closeOptionsMenu() {
@@ -1645,6 +1658,17 @@ export class LyricsChordsView extends Component {
       if (targetMode === 'sing') toast.show('Pulsa reproducir para ensayar. Activa el micrófono cuando quieras.', 'info', 2500);
     };
 
+    this.container.querySelector('#btnOpenPlayAlong')?.addEventListener('click', async () => {
+      const trigger = this.container.querySelector('#btnOpenPlayAlong');
+      if (this.autoScroller?.isRunning) this.autoScroller.stop('explicit');
+      this.songMetronome?.stop?.();
+      const { openPlayAlong } = await import('./PlayAlongView.js');
+      openPlayAlong(this.currentSong, {
+        transpose: this.transposeSemitones,
+        instrument: this.currentInstrument,
+        onClose: () => trigger?.isConnected && trigger.focus(),
+      });
+    });
     const playSingToggle = this.container.querySelector('#btnPlaySingToggle');
     playSingToggle?.addEventListener('click', (e) => {
       const labelClicked = e.target.closest('[data-mode]');
@@ -2261,6 +2285,7 @@ export class LyricsChordsView extends Component {
           hasMelodyReference: !this.onlineKaraokeOpen && Boolean(this.pitchLane?.targetBlocks.some(block => !block.isInterlude)),
           centsTolerance: vocalCoachEngine.centsTolerance,
           noteSummary: this.pitchLane?.getScoreSummary?.() || null,
+          feedback: this.pitchLane?.getFeedbackSummary?.() || null,
           onClose: () => {
             this._scorecardShown = true;
             if (options.onClose) options.onClose();
