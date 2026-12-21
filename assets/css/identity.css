@@ -1054,3 +1054,12 @@ body.theme-charcoal .toast, body.theme-amber .toast {
   font-weight: 600 !important;
   letter-spacing: .08em !important;
 }
+
+/* Contraste: chip activo de Smart Band y HUD espacial (fondo oscuro) */
+.chord-chip.active .chord-name { color: var(--tc-ink) !important; }
+.spatial-hud-card {
+  --text-primary: #f3ede2;
+  --text-secondary: #cfc6b8;
+}
+.spatial-hud-card .spatial-artist-subtitle { color: #cfc6b8 !important; }
+.spatial-hud-card .spatial-brand-pill { color: #9fd3f0 !important; }

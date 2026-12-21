@@ -142,7 +142,7 @@ test.describe('Certificación de 4 Mejoras Maestras de Nivel Profesional', () =>
 
     const modal = global.document.getElementById('vocalScorecardModal');
     expect(modal).toBeTruthy();
-    expect(modal.innerHTML).toContain('¡Afinación Maestra (Oro)!');
+    expect(modal.innerHTML).toContain('Muy afinado');
     expect(modal.innerHTML).toContain('92%');
     expect(modal.innerHTML).toContain('F3 – Bb4');
     modal.remove();
@@ -159,7 +159,7 @@ test.describe('Certificación de 4 Mejoras Maestras de Nivel Profesional', () =>
     });
 
     const bronzeModal = global.document.getElementById('vocalScorecardModal');
-    expect(bronzeModal.innerHTML).toContain('Ensayo Vocal en Proceso (Bronce)');
+    expect(bronzeModal.innerHTML).toContain('Vas cogiendo la melodía');
     expect(bronzeModal.innerHTML).toContain('45%');
     bronzeModal.remove();
   });
