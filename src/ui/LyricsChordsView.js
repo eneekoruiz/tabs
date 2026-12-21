@@ -385,7 +385,7 @@ export class LyricsChordsView extends Component {
           const rms = pitchData.rms || 0;
           const percent = Math.min(100, (rms / 0.1) * 100);
           bar.style.width = `${percent}%`;
-          bar.style.background = percent > 80 ? '#ef4444' : '#22c55e';
+          bar.classList.toggle('is-loud', percent > 80);
         }
       }
     }));
@@ -451,29 +451,15 @@ export class LyricsChordsView extends Component {
     const isVocalComfort = Boolean(this.backing?.vocalComfortMode);
 
     return `
-      <section class="karaoke-audio-companion-panel" id="karaokeAudioCompanion" aria-label="Base de canto">
-        <div class="karaoke-primary-bar">
-          <div class="karaoke-status-block">
-            <span class="studio-eyebrow">ACOMPAÑAMIENTO</span>
-            <p id="karaokeBackingStatus" class="karaoke-backing-status-text" role="status">Preparando acompañamiento…</p>
-          </div>
-
-          <div class="karaoke-timeline">
-            <output id="karaokeTime">0:00 / 0:00</output>
-            <input type="range" id="karaokeSeek" aria-label="Posición de la base" min="0" max="1" step="0.1" value="0">
-          </div>
-
-          <div class="karaoke-quick-actions">
-            <button type="button" id="btnToggleVocalComfort" class="karaoke-comfort-pill ${isVocalComfort ? 'active' : ''}" aria-pressed="${isVocalComfort}" title="Reduce algunas frecuencias de la base generada">
-              Base suave: ${isVocalComfort ? 'ON' : 'OFF'}
-            </button>
-            <div class="karaoke-mic-row">
-              <button type="button" id="btnKaraokeMic" aria-pressed="false" aria-label="Activar micrófono">Micrófono</button>
-              <span id="karaokeMicStatus" role="status">Micrófono desactivado</span>
-            </div>
-          </div>
+      <section class="karaoke-audio-companion-panel tc-transport" id="karaokeAudioCompanion" aria-label="Base de canto">
+        <div class="tc-transport-row karaoke-mic-row" role="group" aria-label="Controles de canto">
+          <button type="button" id="btnSingRestart" class="tc-round" aria-label="Volver al inicio" title="Volver al inicio">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+          </button>
+          <button type="button" id="btnSingPlayPause" class="tc-play" aria-label="Reproducir base">▶</button>
+          <button type="button" id="btnKaraokeMic" class="tc-mic" aria-pressed="false" aria-label="Activar micrófono">Micrófono</button>
+          <button type="button" id="btnFinishVocalSession" class="tc-finish" aria-label="Terminar y ver resumen" title="Terminar y ver resumen">Terminar</button>
         </div>
-
               <div class="karaoke-online-actions">
                 ${instrumentalVideoId ? '<button type="button" id="btnOpenOnlineKaraoke">Karaoke online</button>' : ''}
                 <a href="${escapeHTML(this.currentSong?.onlineKaraokeSource?.sourceUrl || buildKaraokeProviderSearch(this.currentSong))}" target="_blank" rel="noopener noreferrer">${this.currentSong?.onlineKaraokeSource ? 'Más pistas del proveedor' : 'Buscar karaoke real'}</a>
@@ -483,7 +469,14 @@ export class LyricsChordsView extends Component {
                 <input type="file" id="karaokeBackingFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
               </div>
               <p class="karaoke-error" id="karaokeBackingError" role="alert" hidden></p>
-        <p class="karaoke-source-note" id="karaokeTimingNote">Letra con avance estimado. Sin melodía vocal de referencia.</p>
+        <div class="karaoke-timeline tc-timeline">
+          <output id="karaokeTime">0:00 / 0:00</output>
+          <input type="range" id="karaokeSeek" aria-label="Posición de la base" min="0" max="1" step="0.1" value="0">
+        </div>
+        <div class="tc-transport-status">
+          <p id="karaokeBackingStatus" class="karaoke-backing-status-text" role="status">Preparando acompañamiento…</p>
+          <span id="karaokeMicStatus" role="status">Micrófono desactivado</span>
+        </div>
         <div id="publicReferenceOptions" class="public-reference-options"></div>
         <!-- Opciones secundarias en la misma vista -->
         <details class="karaoke-secondary-drawer" id="karaokeSecondaryDrawer" ${this._karaokeAdvancedOpen ? 'open' : ''}>
@@ -493,6 +486,15 @@ export class LyricsChordsView extends Component {
           </summary>
 
           <div class="karaoke-drawer-content">
+            <div class="karaoke-card-group tc-sing-prefs">
+              <span class="karaoke-group-label">Cómo cantas</span>
+              <div class="karaoke-actions-inline">
+                <button type="button" id="btnToggleSmartPause" aria-pressed="${Boolean(this.smartPauseEnabled)}" title="Pausa la base si dejas de cantar">Pausa si dejo de cantar</button>
+                <button type="button" id="btnToggleVocalComfort" class="karaoke-comfort-pill ${isVocalComfort ? 'active' : ''}" aria-pressed="${isVocalComfort}" title="Reduce algunas frecuencias de la base generada">Base suave: ${isVocalComfort ? 'ON' : 'OFF'}</button>
+                <button type="button" class="btn-ribbon-range-finder" id="btnOpenRangeFinder" title="Encuentra tu rango vocal">Mi rango vocal</button>
+              </div>
+              <p class="karaoke-source-note" id="karaokeTimingNote">Letra con avance estimado. Sin melodía vocal de referencia.</p>
+            </div>
             ${this.currentSong?.practicePackId ? '<div class="karaoke-actions-inline"><button type="button" data-practice-audio="original">Escuchar voz original</button>' + (this.currentSong.practiceHasInstrumental !== false ? '<button type="button" data-practice-audio="instrumental">Usar instrumental</button>' : '<span>Esta grabación incluye la voz del artista.</span>') + '<a href="' + escapeHTML(/^https:\/\/github\.com\/UltraStar-Deluxe\/songs\//.test(this.currentSong.referenceInfo?.sourceUrl || '') ? this.currentSong.referenceInfo.sourceUrl : 'https://github.com/UltraStar-Deluxe/songs') + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(this.currentSong.artist) + ' · ' + escapeHTML(this.currentSong.referenceInfo?.license || 'Licencia del paquete') + '</a></div>' : ''}
             <!-- Bloque 1: Fuente y Archivo de Audio -->
             <div class="karaoke-card-group">
@@ -516,7 +518,7 @@ export class LyricsChordsView extends Component {
                 <label>Inicio de letra (s) <input type="number" id="karaokeOffset" min="-600" max="600" step="0.1" value="0" ${this.backing?.mode !== 'local' || !this.backing?.record ? 'disabled' : ''}></label>
               </div>
               <div class="karaoke-mixer">
-                <label>Margen de afinación (cents) <select id="karaokeTolerance"><option value="15" ${vocalCoachEngine.centsTolerance === 15 ? 'selected' : ''}>15 · estricto</option><option value="25" ${vocalCoachEngine.centsTolerance === 25 ? 'selected' : ''}>25 · normal</option><option value="50" ${vocalCoachEngine.centsTolerance === 50 ? 'selected' : ''}>50 · amplio</option></select></label>
+                <label>Margen de afinación <select id="karaokeTolerance"><option value="100" ${vocalCoachEngine.centsTolerance === 100 ? 'selected' : ''}>Fácil · ±1 semitono</option><option value="50" ${vocalCoachEngine.centsTolerance === 50 ? 'selected' : ''}>Normal · ±50 cents</option><option value="25" ${vocalCoachEngine.centsTolerance === 25 ? 'selected' : ''}>Exigente · ±25 cents</option></select></label>
                 <label>Retraso del micrófono (ms) <input id="karaokeMicLatency" type="number" min="0" max="500" step="10" value="${vocalCoachEngine.inputLatencyMs}"></label>
               </div>
               <p class="karaoke-source-note">Usa auriculares: el detector también puede seguir instrumentos y altavoces. Si las entradas llegan tarde, ajusta el retraso del micrófono. Importa una referencia de la misma versión del audio.</p>
@@ -667,12 +669,13 @@ export class LyricsChordsView extends Component {
     const time = this.getKaraokeClockMs();
     const index = lines.findIndex(line => time >= line.startTime && time < line.startTime + line.duration);
     const curLine = this.container?.querySelector('#karaokeCurrentLine');
-    if (curLine) {
+    // Con melodía aportada, la pista escribe la línea sílaba a sílaba.
+    if (curLine && !(lane.targetBlocks.length && lane.options.lyricHost === curLine)) {
       curLine.textContent = index >= 0 ? lines[index].text
         : time < (lines[0]?.startTime || 0) ? 'Introducción instrumental' : lines.length ? '' : 'Sin letra disponible para esta canción.';
     }
     const nextLine = this.container?.querySelector('#karaokeNextLine');
-    if (nextLine) {
+    if (nextLine && !(lane.targetBlocks.length && lane.options.nextLyricHost === nextLine)) {
       nextLine.textContent = (index >= 0 ? lines[index + 1] : lines.find(line => line.startTime > time))?.text || '';
     }
     const timingNote = panel?.querySelector('#karaokeTimingNote');
@@ -762,6 +765,29 @@ export class LyricsChordsView extends Component {
     return Number(this.backing?.lyricTimeMs) || 0;
   }
 
+  /** Marcador sobre la pista: porcentaje de melodía cantada y notas acertadas. */
+  renderLiveScore(summary) {
+    const value = this.container?.querySelector('#singLiveScore');
+    const label = this.container?.querySelector('#singLiveScoreLabel');
+    const box = this.container?.querySelector('#singScoreBox');
+    if (!value || !label) return;
+    this._lastScoreSummary = summary;
+    if (!summary.hasMelody) {
+      value.textContent = '♪';
+      label.textContent = 'Afinación libre · sin melodía';
+    } else if (!summary.listening) {
+      value.textContent = '—';
+      label.textContent = 'Activa el micrófono para puntuar';
+    } else if (summary.percent == null) {
+      value.textContent = '0%';
+      label.textContent = summary.totalNotes + ' notas por cantar';
+    } else {
+      value.textContent = summary.percent + '%';
+      label.textContent = summary.hitNotes + ' de ' + summary.passedNotes + ' notas';
+    }
+    box?.classList.toggle('is-good', (summary.percent ?? 0) >= 70);
+  }
+
   _setSingerRibbonPausedState() {
     const ribbon = this.container?.querySelector('#singerVocalRibbon');
     const noteEl = this.container?.querySelector('#singerNoteBig');
@@ -800,12 +826,11 @@ export class LyricsChordsView extends Component {
     const scaleCursor = this.container?.querySelector('#singerScaleCursor');
 
     const absCents = Math.abs(pitch.centsOffset ?? pitch.cents ?? 0);
+    const tolerance = vocalCoachEngine.centsTolerance || 50;
     let tuneClass = 'out-tune';
-    let statusEmoji = '🔴';
-    let statusText = 'Desafinado';
-    if (absCents <= 15) { tuneClass = 'in-tune'; statusEmoji = '🟢'; statusText = '¡Afinación Perfecta!'; }
-    else if (absCents <= 35) { tuneClass = 'near-tune'; statusEmoji = '🟠'; statusText = pitch.centsOffset < 0 ? '♭ Un poco bajo' : '♯ Un poco alto'; }
-    else { statusText = pitch.centsOffset < 0 ? '♭ Demasiado bajo' : '♯ Demasiado alto'; }
+    let statusText = pitch.centsOffset < 0 ? 'baja un poco más de la cuenta' : 'sube un poco más de la cuenta';
+    if (absCents <= tolerance) { tuneClass = 'in-tune'; statusText = 'en la nota'; }
+    else if (absCents <= tolerance + 30) { tuneClass = 'near-tune'; statusText = pitch.centsOffset < 0 ? 'un pelín baja' : 'un pelín alta'; }
 
     if (ribbon) {
       ribbon.classList.remove('in-tune', 'near-tune', 'out-tune');
@@ -816,7 +841,7 @@ export class LyricsChordsView extends Component {
       noteEl.className = `ribbon-note-big ${tuneClass}`;
     }
     if (labelEl) {
-      labelEl.textContent = this.onlineKaraokeOpen ? 'Afinación libre · '+pitch.note+(pitch.octave ?? '')+' · '+(pitch.cents>0?'+':'')+(pitch.cents||0)+' cents' : `🎤 Cantando: ${pitch.note}${pitch.octave ?? ''} (${statusEmoji} ${statusText})`;
+      labelEl.textContent = this.onlineKaraokeOpen ? 'Afinación libre · '+pitch.note+(pitch.octave ?? '')+' · '+(pitch.cents>0?'+':'')+(pitch.cents||0)+' cents' : `${pitch.note}${pitch.octave ?? ''} · ${statusText}`;
     }
     if (freqEl) {
       freqEl.textContent = `${Math.round(pitch.frequency)} Hz`;
@@ -1082,27 +1107,6 @@ export class LyricsChordsView extends Component {
           </div>
         ` : ''}
 
-        <!-- BARRA FLOTANTE MODO CANTO -->
-        ${this.performanceMode === 'sing' ? `
-          <div class="sing-floating-hud" role="group" aria-label="Controles de canto">
-            <button id="btnToggleSmartPause" aria-label="Pausa automática al dejar de cantar" aria-pressed="${Boolean(this.smartPauseEnabled)}" title="Pausa Inteligente (Smart Pause)">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
-            </button>
-            <button id="btnSingRestart" aria-label="Volver al inicio del ensayo" title="Volver al inicio">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
-            </button>
-            <button id="btnSingPlayPause" aria-label="Reproducir base">
-              <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            </button>
-            <button id="btnFinishVocalSession" aria-label="Finalizar ensayo y ver resumen" title="Finalizar ensayo y ver resumen">✓</button>
-            <div style="display: flex; flex-direction: column; align-items: center; width: 60px;">
-              <span class="sing-meter-label">Micrófono</span>
-              <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
-                <div id="singMicMeterBar" style="width: 0%; height: 100%; background: #22c55e; transition: width 0.1s linear;"></div>
-              </div>
-            </div>
-          </div>
-        ` : ''}
 
           <!-- Cabecera Principal Reestructurada: Jerarquía Visual de 2 Filas Lógicas -->
           <header class="lyrics-header-main">
@@ -1224,8 +1228,8 @@ export class LyricsChordsView extends Component {
                   <div class="performance-mode-segmented-control">
                     <button id="btnPlaySingToggle" class="ui-toggle-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" title="Alternar entre Modo Tocar y Modo Cantar">
                       <span class="toggle-slider-thumb"></span>
-                      <span class="toggle-label opt-play btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">🎸 Tocar</span>
-                      <span class="toggle-label opt-sing btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">🎤 Cantar</span>
+                      <span class="toggle-label opt-play btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
+                      <span class="toggle-label opt-sing btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
                     </button>
                   </div>
 
@@ -1356,51 +1360,42 @@ export class LyricsChordsView extends Component {
           ` : ''}
           <!-- Singer Live Pitch Stage (Modo Cantar) - Experiencia Single-Page centrada en afinación -->
           ${this.performanceMode === 'sing' ? `
-            <div class="sing-stage-workspace" id="singStageWorkspace">
-              <!-- Letra de canto prominente e integrada -->
+            <div class="sing-stage-workspace tc-stage ${this.currentSong?.vocalMelody?.length ? '' : 'no-melody'}" id="singStageWorkspace">
               ${this.renderOnlineKaraoke()}
-              <div class="karaoke-lyrics" aria-label="Letra de canto">
-                <p id="karaokeCurrentLine"></p><p id="karaokeNextLine"></p>
+              <div class="tc-stage-main">
+                <div class="singer-pitch-lane-wrapper tc-lane">
+                  <canvas id="pitchLaneCanvas"></canvas>
+                  <div class="tc-lane-hud">
+                    <div class="tc-lane-score" id="singScoreBox" aria-live="off">
+                      <strong id="singLiveScore">—</strong>
+                      <span id="singLiveScoreLabel">Activa el micrófono</span>
+                    </div>
+                    <div class="tc-lane-note singer-vocal-ribbon" id="singerVocalRibbon">
+                      <span class="ribbon-note-big" id="singerNoteBig">—</span>
+                      <span class="ribbon-freq-badge" id="singerFreqBadge">0 Hz</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="karaoke-lyrics tc-lyrics" aria-label="Letra de canto">
+                  <p id="karaokeCurrentLine"></p><p id="karaokeNextLine"></p>
+                </div>
+                <div class="tc-voice-row">
+                  <span class="ribbon-live-dot" aria-hidden="true"></span>
+                  <span class="ribbon-status-label" id="singerPitchNoteLabel" role="status">En pausa</span>
+                  <span class="tc-mic-meter" aria-hidden="true"><span id="singMicMeterBar"></span></span>
+                </div>
               </div>
 
               ${this.renderKaraokePanel()}
 
-              <!-- Pista de afinación principal (Pitch Lane) -->
-              <div class="singer-pitch-lane-wrapper" style="width: 100%; height: clamp(200px, 28vh, 320px); position: relative; border-radius: 16px; overflow: hidden; margin-top: 8px; border: 1px solid var(--border-subtle); box-shadow: 0 8px 24px rgba(0,0,0,0.25);">
-                <canvas id="pitchLaneCanvas" style="display:block; width:100%; height:100%;"></canvas>
-              </div>
-
-              <!-- Cinta de Afinación en Tiempo Real -->
-              <div class="singer-vocal-ribbon" id="singerVocalRibbon" style="margin-top: 8px;">
-                <div class="ribbon-left">
-                  <span class="ribbon-live-dot"></span>
-                  <span class="ribbon-status-label" id="singerPitchNoteLabel">En pausa</span>
-                </div>
-                <div class="ribbon-center">
-                  <span class="ribbon-note-big" id="singerNoteBig">—</span>
-                  <span class="ribbon-freq-badge font-mono" id="singerFreqBadge">0 Hz</span>
-                </div>
-                <div class="ribbon-right">
-                  <button type="button" class="btn-ribbon-range-finder" id="btnOpenRangeFinder" title="Encuentra tu rango vocal">
-                    🎙️ Rango Vocal
-                  </button>
-                </div>
-              </div>
-
-
-
-              <!-- Banner de Permiso de Micrófono si fue Denegado -->
               <div class="mic-permission-warning-banner" id="micPermissionWarning" style="display: none;">
                 <div class="mic-warning-content">
-                  <span class="mic-warning-icon">⚠️</span>
                   <div class="mic-warning-info">
-                    <strong>Permiso de Micrófono Requerido</strong>
-                    <span>La app necesita acceso al micrófono para detectar la afinación de tu voz mientras cantas.</span>
+                    <strong>Hace falta el micrófono</strong>
+                    <span>Sin micrófono la base suena igual, pero no se puede ver ni puntuar tu voz.</span>
                   </div>
                 </div>
-                <button type="button" class="btn-request-mic-permission" id="btnRetryMicPermission">
-                  🎤 Otorgar Permiso al Micrófono
-                </button>
+                <button type="button" class="btn-request-mic-permission" id="btnRetryMicPermission">Permitir el micrófono</button>
               </div>
             </div>
           ` : ''}
@@ -1462,25 +1457,6 @@ export class LyricsChordsView extends Component {
 
     const optionsPanel = this.container.querySelector('.bottom-sheet-content');
     foldControls(this.container, [...this.container.querySelectorAll('.lyrics-header-tools-group > .desktop-header-tool, .lyrics-header-tools-group > .autoscroll-toolbar-cluster')].filter(node => node.id !== 'btnToggleScoreView'), { id: 'songReadingOptions', owner:this, label: 'Lectura, cejilla y acciones', parent: optionsPanel, before: optionsPanel?.querySelector('.song-advanced-options') });
-    const karaokeExtras = this.container.querySelector('#karaokeSecondaryDrawer .karaoke-drawer-content');
-    if (karaokeExtras) {
-      const hud = this.container.querySelector('.sing-floating-hud');
-      const micRow = this.container.querySelector('.karaoke-mic-row');
-      const play = hud?.querySelector('#btnSingPlayPause');
-      if (play && micRow) micRow.prepend(play);
-      const finish = hud?.querySelector('#btnFinishVocalSession');
-      if (finish && micRow) { finish.textContent = 'Terminar'; micRow.append(finish); }
-      const micStatus = micRow?.querySelector('#karaokeMicStatus'); if (micStatus) micRow.append(micStatus);
-      if (hud) { [...hud.children].forEach(node => karaokeExtras.append(node)); hud.remove(); }
-      [this.container.querySelector('#btnToggleVocalComfort'), this.container.querySelector('.ribbon-right'), this.container.querySelector('#karaokeTimingNote'), this.container.querySelector('#publicReferenceOptions')].filter(Boolean).forEach(node => karaokeExtras.append(node));
-    }
-    const stage = this.container.querySelector('#singStageWorkspace');
-    const companion = stage?.querySelector('.karaoke-audio-companion-panel');
-    const ribbon = stage?.querySelector('.singer-vocal-ribbon');
-    // Keep the live note visible, then audio setup and transport, before the large pitch graph.
-    if (companion && ribbon) stage.insertBefore(ribbon, companion);
-    const quickActions = companion?.querySelector('.karaoke-quick-actions');
-    if(quickActions) companion.querySelector('.karaoke-primary-bar')?.prepend(quickActions);
     this.updateFontSizeInDOM();
     this.bindEvents();
 
@@ -1499,7 +1475,10 @@ export class LyricsChordsView extends Component {
         {
           this.pitchLane = new PitchLaneCanvas(canvasEl, {
             clock: () => this.getKaraokeClockMs(),
-            rate: () => this.backing.playbackRate
+            rate: () => this.backing.playbackRate,
+            lyricHost: this.container.querySelector('#karaokeCurrentLine'),
+            nextLyricHost: this.container.querySelector('#karaokeNextLine'),
+            onScore: summary => this.renderLiveScore(summary)
           });
           if (this.currentSong?.lyricsChords || this.currentSong?.title) {
             const songTempo = Number(this.currentSong?.tempo) || 72;
@@ -1854,7 +1833,7 @@ export class LyricsChordsView extends Component {
     });
     this.container.querySelector('#karaokeTolerance')?.addEventListener('change', event => {
       const value = Number(event.currentTarget.value);
-      if ([15, 25, 50].includes(value)) { vocalCoachEngine.centsTolerance = value; vocalCoachEngine.resetSessionStats(); }
+      if (vocalCoachEngine.setTolerance(value)) { vocalCoachEngine.resetSessionStats(); this.pitchLane?.resetScore(); }
     });
     this.container.querySelector('#karaokeMicLatency')?.addEventListener('change', event => {
       vocalCoachEngine.inputLatencyMs = Math.max(0, Math.min(500, Number(event.currentTarget.value) || 0));
@@ -2281,6 +2260,7 @@ export class LyricsChordsView extends Component {
           sessionStats: vocalCoachEngine.sessionStats,
           hasMelodyReference: !this.onlineKaraokeOpen && Boolean(this.pitchLane?.targetBlocks.some(block => !block.isInterlude)),
           centsTolerance: vocalCoachEngine.centsTolerance,
+          noteSummary: this.pitchLane?.getScoreSummary?.() || null,
           onClose: () => {
             this._scorecardShown = true;
             if (options.onClose) options.onClose();
@@ -2291,6 +2271,7 @@ export class LyricsChordsView extends Component {
             this.pauseSinging();
             this.backing.seek(0);
             this.pitchLane?.seek(0);
+            this.pitchLane?.resetScore();
             void this.playSinging();
             if (options.onRetry) options.onRetry();
           }

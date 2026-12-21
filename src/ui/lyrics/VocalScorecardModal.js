@@ -7,7 +7,7 @@ import { escapeHTML } from '../../utils/sanitize.js';
 import { trapModalFocus } from '../ModalFocus.js';
 
 export class VocalScorecardModal {
-  static show({ songTitle = '', artist = '', sessionStats = {}, hasMelodyReference = false, centsTolerance = 15, onRetry, onClose }) {
+  static show({ songTitle = '', artist = '', sessionStats = {}, hasMelodyReference = false, centsTolerance = 50, noteSummary = null, onRetry, onClose }) {
     const existing = document.getElementById('vocalScorecardModal');
     if (existing) existing.remove();
 
@@ -22,27 +22,23 @@ export class VocalScorecardModal {
     const lowNote = hasSufficientData && sessionStats.lowestPitch ? sessionStats.lowestPitch.noteWithOctave : '—';
     const highNote = hasSufficientData && sessionStats.highestPitch ? sessionStats.highestPitch.noteWithOctave : '—';
 
-    let medalEmoji = '🎤';
+    // Resultado por notas de la pista (lo que se ha visto en pantalla), si lo hay.
+    const notes = hasMelodyReference && noteSummary?.passedNotes ? noteSummary : null;
+    const headline = notes ? notes.percent : hasSufficientData ? accuracy : null;
     let medalTitle = 'Sin Canto Detectado';
     let medalDesc = 'No se han registrado muestras suficientes durante la reproducción. Activa el micrófono y usa auriculares.';
-    let medalColor = '#94a3b8';
 
     if (hasSufficientData) {
-      if (accuracy >= 80 && (stability == null || stability >= 70)) {
-        medalEmoji = '🥇';
-        medalTitle = '¡Afinación Maestra (Oro)!';
+      const graded = headline ?? accuracy;
+      if (graded >= 80 && (stability == null || stability >= 70)) {
+        medalTitle = 'Muy afinado';
         medalDesc = 'Tu voz se mantuvo muy cerca del tono objetivo durante la mayor parte del ensayo.';
-        medalColor = '#fbbf24';
-      } else if (accuracy >= 60) {
-        medalEmoji = '🥈';
-        medalTitle = 'Gran Control Vocal (Plata)';
+      } else if (graded >= 60) {
+        medalTitle = 'Buen control';
         medalDesc = 'Buen control del tono. Puedes ganar precisión en los cambios de registro y en las entradas.';
-        medalColor = '#cbd5e1';
       } else {
-        medalEmoji = '🥉';
-        medalTitle = 'Ensayo Vocal en Proceso (Bronce)';
+        medalTitle = 'Vas cogiendo la melodía';
         medalDesc = 'Hay margen para centrar más las notas. Baja el tempo y usa la guía como referencia de entrada.';
-        medalColor = '#f59e0b';
       }
     }
 
@@ -58,9 +54,12 @@ export class VocalScorecardModal {
     modalEl.innerHTML = `
       <div class="scorecard-card">
         <button class="btn-scorecard-close" id="btnScorecardClose" aria-label="Cerrar">✕</button>
-        <div class="scorecard-badge">RESUMEN DE ENSAYO VOCAL</div>
-        <div class="scorecard-medal-emoji">${medalEmoji}</div>
-        <h2 id="scorecardTitle" class="scorecard-medal-title" style="color: ${medalColor}">${escapeHTML(medalTitle)}</h2>
+        <div class="scorecard-badge">Resumen del ensayo</div>
+        <div class="scorecard-headline" aria-hidden="${headline == null}">
+          <strong>${headline == null ? '—' : headline + '%'}</strong>
+          <span>${notes ? notes.hitNotes + ' de ' + notes.passedNotes + ' notas acertadas' : hasMelodyReference ? 'de la melodía' : 'de afinación'}</span>
+        </div>
+        <h2 id="scorecardTitle" class="scorecard-medal-title">${escapeHTML(medalTitle)}</h2>
         <p class="scorecard-song-name">${safeTitle} ${safeArtist ? `· ${safeArtist}` : ''}</p>
         <p class="scorecard-desc">${escapeHTML(medalDesc)}</p>
         <p class="scorecard-reference-note">${hasMelodyReference
@@ -69,9 +68,9 @@ export class VocalScorecardModal {
 
         <div class="scorecard-stats-grid">
           <div class="scorecard-stat-box">
-            <span class="stat-label">${hasMelodyReference ? 'Melodía aportada' : 'Afinación cromática'}</span>
-            <span class="stat-number ${accuracy >= 70 ? 'stat-good' : ''}">${accuracy}%</span>
-            <span class="stat-sub">${hasSufficientData ? `Margen ±${Number(centsTolerance) || 15} cents${hasMelodyReference ? ' · silencios en notas cuentan como fallos' : ''}` : 'Sin muestras suficientes'}</span>
+            <span class="stat-label">${notes ? 'Melodía, nota a nota' : hasMelodyReference ? 'Melodía aportada' : 'Afinación cromática'}</span>
+            <span class="stat-number ${(notes ? notes.percent : accuracy) >= 70 ? 'stat-good' : ''}">${notes ? notes.percent : accuracy}%</span>
+            <span class="stat-sub">${hasSufficientData ? `Margen ±${Number(centsTolerance) || 50} cents${hasMelodyReference ? ' · silencios en notas cuentan como fallos' : ''}` : 'Sin muestras suficientes'}</span>
           </div>
           <div class="scorecard-stat-box">
             <span class="stat-label">Estabilidad de tono</span>
@@ -91,8 +90,8 @@ export class VocalScorecardModal {
         </div>
 
         <div class="scorecard-actions">
-          <button class="btn-scorecard-retry" id="btnScorecardRetry" type="button">↺ Cantar de Nuevo</button>
-          <button class="btn-scorecard-done" id="btnScorecardDone" type="button">✓ Continuar</button>
+          <button class="btn-scorecard-retry" id="btnScorecardRetry" type="button">Otra vez</button>
+          <button class="btn-scorecard-done" id="btnScorecardDone" type="button">Seguir</button>
         </div>
       </div>
     `;

@@ -1,11 +1,11 @@
 {
-  "name": "Tabs & Chords PRO",
-  "short_name": "Tabs PRO",
-  "description": "Visor y reproductor de tablaturas offline, transcripción IA, Neural DSP y acompañamiento generativo.",
+  "name": "Tabs & Chords",
+  "short_name": "Tabs & Chords",
+  "description": "Cuaderno de ensayo offline: letras con acordes, tablaturas, afinador y modo canto con puntuación por nota.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0a0a10",
-  "theme_color": "#161722",
+  "background_color": "#f3ede2",
+  "theme_color": "#f3ede2",
   "orientation": "any",
   "icons": [
     {

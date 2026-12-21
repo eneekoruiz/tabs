@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v6.7';
+const CACHE_NAME = 'tabs-chords-pro-v6.8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -53,6 +53,9 @@ const ASSETS_TO_CACHE = [
   './assets/css/components/vocal-range-finder.css',
   './assets/css/components/version-picker.css',
   './assets/css/design-system.css',
+  './assets/css/identity.css',
+  './assets/vendor/fonts/fraunces/fraunces-latin-opsz-normal.woff2',
+  './assets/vendor/fonts/fraunces/fraunces-latin-wght-italic.woff2',
   './assets/vendor/alphatab/1.8.4/alphaTab.min.js',
   './assets/vendor/alphatab/1.8.4/alphaTab.worker.min.mjs',
   './assets/vendor/alphatab/1.8.4/alphaTab.worklet.min.mjs',

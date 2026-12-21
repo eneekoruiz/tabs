@@ -302,7 +302,7 @@ export class HomeViewV2 extends Component {
       <div class="explore-view" role="region" aria-label="Explorar catálogo">
         <header class="explore-hero discovery-header">
           <div class="discovery-brand-row">
-            <div><span class="workspace-eyebrow">TU ESTUDIO MUSICAL</span><h1 class="explore-hero-title">Tabs & Chords <span>PRO</span></h1></div>
+            <div><span class="workspace-eyebrow">Cuaderno de ensayo</span><h1 class="explore-hero-title">Tabs <span>&amp;</span> Chords</h1><p class="tc-hero-note">Busca una canción y tócala con sus acordes, o cántala con la base y mira nota a nota cómo vas. Todo se queda en este dispositivo.</p></div>
             <span class="catalog-status">${icon('HardDrive', 16)} <span>${catalogStats.songs.toLocaleString('es-ES')} referencias indexadas</span></span>
           </div>
 
@@ -437,16 +437,7 @@ export class HomeViewV2 extends Component {
     if (recentSongs.length === 0 && lastSong) recentSongs.push(lastSong);
 
     if (!lastSong && recentSongs.length === 0) {
-      return `
-        <section class="practice-hub practice-hub-empty" aria-labelledby="practiceHubTitle">
-          <div class="practice-hub-copy">
-            <span class="practice-hub-kicker">ELIGE TU CANCIÓN</span>
-            <h2 id="practiceHubTitle">Busca, abre y practica.</h2>
-            <p>Tu biblioteca, preferencias y progreso se guardan automáticamente en este dispositivo.</p>
-            <label class="ready-karaoke-choice">Canciones con audio real <select id="readyKaraokeChoice" aria-label="Elegir una canción con audio real"><option value="shearer-stay-with-me">Stay with me · Shearer</option></select></label><button type="button" id="btnTryReadyKaraoke">Cantar con pista instrumental</button>
-          </div>
-        </section>
-      `;
+      return this.renderSingCard({ withHeading: true });
     }
 
     return `
@@ -455,7 +446,6 @@ export class HomeViewV2 extends Component {
           <div><span class="practice-hub-kicker">TU SESIÓN</span><h2 id="practiceHubTitle">Continúa practicando</h2></div>
           <span class="practice-hub-save">Guardado local automático</span>
         </div>
-        <label class="ready-karaoke-choice">Cantar ahora <select id="readyKaraokeChoice" aria-label="Elegir una canción con audio real"><option value="shearer-stay-with-me">Stay with me · Shearer</option></select></label><button type="button" id="btnTryReadyKaraoke">Cantar con pista instrumental</button>
         <div class="practice-hub-grid">
           ${recentSongs.map((song, index) => `
             <button class="practice-song-card btn-load-recent-song" type="button" ${index === 0 && this.savedPractice ? 'data-resume-snapshot="true"' : ''} data-id="${this.escapeHTML(song.id || '')}" data-title="${this.encodeData(song.title)}" data-artist="${this.encodeData(song.artist)}">
@@ -466,7 +456,67 @@ export class HomeViewV2 extends Component {
           `).join('')}
         </div>
       </section>
+      ${this.renderSingCard({ withHeading: false })}
     `;
+  }
+
+  /**
+   * Tarjeta "Canta": elige una canción con audio y melodía de referencia y
+   * muestra sus primeras notas reales, para que se vea qué se va a cantar.
+   */
+  renderSingCard({ withHeading }) {
+    return `
+      <section class="tc-sing-card" aria-labelledby="${withHeading ? 'practiceHubTitle' : 'singCardTitle'}">
+        <div class="tc-sing-copy">
+          <span class="tc-kicker">Modo canto</span>
+          <h2 id="${withHeading ? 'practiceHubTitle' : 'singCardTitle'}">Canta con la base y mira cada nota.</h2>
+          <p>La línea de tu voz se dibuja sobre la melodía. Cada nota se queda marcada con lo que has acertado.</p>
+          <div class="tc-sing-controls">
+            <label class="ready-karaoke-choice">Canción <select id="readyKaraokeChoice" aria-label="Elegir una canción con audio real"><option value="shearer-stay-with-me">Stay with me · Shearer</option></select></label>
+            <button type="button" id="btnTryReadyKaraoke" class="tc-btn-primary">Cantar con pista instrumental</button>
+          </div>
+        </div>
+        <figure class="tc-sing-preview" id="singCardPreview" aria-hidden="true">
+          <svg viewBox="0 0 400 160" preserveAspectRatio="none"></svg>
+          <figcaption>Melodía · primeros compases</figcaption>
+        </figure>
+      </section>
+    `;
+  }
+
+  /** Dibuja las primeras notas reales de la referencia elegida en la tarjeta "Canta". */
+  async drawSingPreview(packId) {
+    const svg = this.container?.querySelector('#singCardPreview svg');
+    if (!svg) return;
+    const token = (this._singPreviewToken = (this._singPreviewToken || 0) + 1);
+    this._singPreviewCache ||= new Map();
+    let notes = this._singPreviewCache.get(packId) || [];
+    if (!notes.length && packId && !packId.startsWith('online:')) {
+      try {
+        const response = await fetch(new URL('../../assets/practice/' + encodeURIComponent(packId) + '/reference.txt', import.meta.url));
+        if (response.ok) notes = (parseVocalReference(await response.text()).vocalMelody || []).filter(note => !note.isInterlude);
+      } catch (_) { notes = []; }
+      if (notes.length) this._singPreviewCache.set(packId, notes);
+    }
+    if (token !== this._singPreviewToken || !svg.isConnected) return;
+    const caption = this.container.querySelector('#singCardPreview figcaption');
+    if (!notes.length) {
+      svg.innerHTML = '';
+      if (caption) caption.textContent = packId?.startsWith('online:') ? 'Karaoke online · afinación libre' : 'Sin melodía de referencia';
+      return;
+    }
+    const start = notes[0].startTime, end = start + 6000;
+    const visible = notes.filter(note => note.startTime < end);
+    const lo = Math.min(...visible.map(n => n.midi)) - 2, hi = Math.max(...visible.map(n => n.midi)) + 2;
+    const x = t => ((t - start) / (end - start)) * 380 + 10;
+    const y = m => 150 - ((m - lo) / Math.max(1, hi - lo)) * 110;
+    const staff = [0, 1, 2, 3, 4].map(i => '<line x1="0" x2="400" y1="' + (40 + i * 20) + '" y2="' + (40 + i * 20) + '" stroke="rgba(242,235,223,.08)" stroke-width="1"/>').join('');
+    const bars = visible.map((note, index) => {
+      const w = Math.max(3, x(note.startTime + note.duration) - x(note.startTime) - 2);
+      return '<rect x="' + x(note.startTime).toFixed(1) + '" y="' + (y(note.midi) - 4).toFixed(1) + '" width="' + w.toFixed(1) + '" height="7" rx="1.5" fill="' + (index % 7 === 3 ? '#ff8a63' : '#f2ebdf') + '" opacity="' + (index % 7 === 3 ? 1 : .82) + '"/>';
+    }).join('');
+    svg.innerHTML = staff + bars;
+    if (caption) caption.textContent = visible.length + ' notas en 6 s · melodía real de la canción';
   }
 
   renderTrendingSongs() {
@@ -797,7 +847,8 @@ export class HomeViewV2 extends Component {
         for(const track of online.matches) {const option=document.createElement('option');option.value='online:'+track.videoId;option.textContent=track.title+' · '+track.artist;onlineGroup.append(option);}
         select.replaceChildren(...groups,...(online.matches.length?[onlineGroup]:[]));
         const button=this.container.querySelector(select.id==='readyKaraokeChoice'?'#btnTryReadyKaraoke':'#btnTryReadyKaraokeAdvanced');
-        select.addEventListener('change',()=>{if(button)button.textContent=select.value.startsWith('online:')?'Abrir karaoke online':packs.find(pack=>pack.id===select.value)?.files.instrumental?'Cantar con pista instrumental':'Cantar con voz original';});
+        select.addEventListener('change',()=>{if(button)button.textContent=select.value.startsWith('online:')?'Abrir karaoke online':packs.find(pack=>pack.id===select.value)?.files.instrumental?'Cantar con pista instrumental':'Cantar con voz original';if(select.id==='readyKaraokeChoice')void this.drawSingPreview(select.value);});
+        if(select.id==='readyKaraokeChoice')void this.drawSingPreview(select.value);
       });
     }).catch(()=>{});
     this.container.querySelectorAll('#btnTryReadyKaraoke, #btnTryReadyKaraokeAdvanced').forEach(button => button.addEventListener('click', async event => {

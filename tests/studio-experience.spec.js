@@ -238,7 +238,9 @@ for (const [width, height] of [[375,667], [390,844], [412,915]]) {
       expect(control.bottom, control.id).toBeLessThanOrEqual(height);
     }
     expect(geometry.sourceLink).toBeLessThanOrEqual(height);
-    expect(geometry.pitchTop).toBeGreaterThan(geometry.controls.find(control=>control.id==='btnImportKaraokeBacking').bottom);
+    // The pitch lane is the stage: it sits above the transport and starts inside the first view.
+    expect(geometry.pitchTop).toBeLessThan(geometry.controls.find(control=>control.id==='btnSingPlayPause').top);
+    expect(geometry.pitchTop).toBeLessThan(height / 2);
     await expect(page.locator('#btnSingPlayPause')).toBeDisabled();
     await expect(page.locator('#btnImportKaraokeBacking')).toBeEnabled();
     await page.locator('#btnKaraokeMic').focus();

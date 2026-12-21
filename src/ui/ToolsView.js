@@ -445,7 +445,7 @@ export class ToolsView extends Component {
       ['metronome', '⏱', 'Metrónomo', 'Tempo y pulso para practicar.'],
       ['tuner', '♬', 'Afinador', 'Escucha el micrófono o una nota guía.'],
       ['dictionary', '♯', 'Acordes', 'Diagramas y escucha por instrumento.'],
-      ['vocal', '🎙', 'Entrenamiento vocal', 'Observa tu tono y practica afinación.'],
+      ['vocal', '◠', 'Entrenamiento vocal', 'Observa tu tono y practica afinación.'],
       ['ear', '◉', 'Entrenamiento de oído', 'Reconoce intervalos y acordes.'],
       ['capo', '↔', 'Calculadora de cejilla', 'Cambia el tono y la posición del capo.'],
       ['circle', '◎', 'Círculo de quintas', 'Explora tonalidades y relaciones.'],
@@ -453,17 +453,24 @@ export class ToolsView extends Component {
       ['analytics', '▥', 'Resumen de práctica', 'Tiempo, hábitos e instrumentos.'],
       ['transcriber', '♫', 'Audio a acordes', 'Estima acordes desde una grabación.'],
       ['stems', '≋', 'Mezcla por bandas', 'Filtrado aproximado; no aísla fuentes reales.'],
-      ['smart_band', '🥁', 'Acompañamiento', 'Bajo y batería generados para ensayar.'],
-      ['pedalboard', '🎸', 'Pedalera virtual', 'Efectos de audio con el micrófono.'],
-      ['arcade', '🎮', 'Vista arcade', 'Visualiza las notas de una partitura.'],
+      ['smart_band', '♩', 'Acompañamiento', 'Bajo y batería generados para ensayar.'],
+      ['pedalboard', '◍', 'Pedalera virtual', 'Efectos de audio con el micrófono.'],
+      ['arcade', '▤', 'Vista arcade', 'Visualiza las notas de una partitura.'],
       ['bandroom', '⇄', 'Ensayo entre pestañas', 'Controles compartidos en este navegador.'],
       ['stage', '⌘', 'Control MIDI', 'Presets de un dispositivo conectado.'],
       ['spatial', '▣', 'Vista flotante', 'Consulta el contenido de tu canción.']
     ];
-    const cards = list => list.map(([id, symbol, name, desc]) => `<article class="premium-list-item" data-tool="${id}" aria-label="Abrir ${name}"><span class="premium-icon" aria-hidden="true">${symbol}</span><div class="premium-content"><h3>${name}</h3><p>${desc}</p><button type="button" class="tool-preview-action" data-preview-action="open-full" aria-label="Abrir ${name}">Abrir</button></div></article>`).join('');
+    // Las cuatro esenciales llevan un dibujo de lo que hacen, no un emoji.
+    const art = {
+      metronome: '<svg viewBox="0 0 48 48" class="tc-tool-art tc-art-metronome"><path d="M17 42 22 7h4l5 35z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 42h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g class="tc-pendulum"><path d="M24 34 24 12" stroke="var(--tc-pencil)" stroke-width="2" stroke-linecap="round"/><rect x="21" y="18" width="6" height="4" rx="1" fill="var(--tc-pencil)"/></g></svg>',
+      tuner: '<svg viewBox="0 0 48 48" class="tc-tool-art"><path d="M7 32a17 17 0 0 1 34 0" fill="none" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="1.5"><path d="M24 15v4M12 20l2.5 2.6M36 20l-2.5 2.6M9 28h3.5M39 28h-3.5"/></g><path class="tc-needle" d="M24 32 28 17" stroke="var(--tc-pencil)" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="32" r="2.4" fill="currentColor"/><text x="24" y="44" text-anchor="middle" font-size="8" font-family="ui-monospace,monospace" fill="currentColor">A 440</text></svg>',
+      dictionary: '<svg viewBox="0 0 48 48" class="tc-tool-art"><path d="M12 9h24" stroke="currentColor" stroke-width="3"/><g stroke="currentColor" stroke-width="1.2"><path d="M12 9v32M19.2 9v32M26.4 9v32M33.6 9v32M36 9v32"/><path d="M12 17h24M12 25h24M12 33h24M12 41h24"/></g><circle cx="19.2" cy="21" r="3" fill="var(--tc-pencil)"/><circle cx="26.4" cy="29" r="3" fill="var(--tc-pencil)"/><circle cx="33.6" cy="29" r="3" fill="var(--tc-pencil)"/></svg>',
+      vocal: '<svg viewBox="0 0 48 48" class="tc-tool-art"><g fill="currentColor" opacity=".25"><rect x="5" y="28" width="11" height="4" rx="2"/><rect x="18" y="20" width="9" height="4" rx="2"/><rect x="30" y="14" width="13" height="4" rx="2"/></g><path d="M5 31c3-1 6 2 10-1s3-8 7-9 4 2 6-1 3-6 7-5 4 0 8-1" fill="none" stroke="var(--tc-pencil)" stroke-width="2" stroke-linecap="round"/></svg>',
+    };
+    const cards = list => list.map(([id, symbol, name, desc]) => `<article class="premium-list-item ${art[id] ? 'tc-tool-drawn' : ''}" data-tool="${id}" aria-label="Abrir ${name}"><span class="premium-icon" aria-hidden="true">${art[id] || symbol}</span><div class="premium-content"><h3>${name}</h3><p>${desc}</p><button type="button" class="tool-preview-action" data-preview-action="open-full" aria-label="Abrir ${name}">Abrir</button></div></article>`).join('');
     this.container.innerHTML = `
       <div class="tools-view-wrapper tools-surface" role="region" aria-label="Herramientas de práctica">
-        <header class="view-header"><h1>Herramientas del Músico</h1><p>Elige una tarea y practica aquí mismo.</p></header>
+        <header class="view-header"><span class="workspace-eyebrow">Caja de herramientas</span><h1>Herramientas</h1><p>Para afinar, marcar el pulso y entender lo que tocas. Se abren aquí mismo.</p></header>
         <div id="toolModalHost"></div>
         <div class="tools-catalog-section">
           <div class="tools-command-bar" role="search"><label class="tools-search-field"><span aria-hidden="true">⌕</span><input id="toolsSearchInput" type="search" placeholder="Buscar herramienta" aria-label="Buscar una herramienta"></label><span id="toolsSearchSummary" class="tools-search-summary">Cuatro esenciales para empezar</span></div>
