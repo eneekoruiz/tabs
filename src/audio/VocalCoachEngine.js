@@ -39,7 +39,9 @@ export class VocalCoachEngine {
     this.referenceMode = false;
     this.targetProvider = null;
     this.inputLatencyMs = 0;
-    this.centsTolerance = 15; // +/- 15 cents se considera "in-tune" perfecto
+    // Margen de afinación. ±50 cents (medio semitono) es lo que oye como "afinado" una
+    // persona; ±15 solo lo consigue una voz entrenada o un instrumento. Se recuerda.
+    this.centsTolerance = VocalCoachEngine.loadTolerance();
 
     // Buffers de métricas para análisis temporal
     this.pitchHistory = []; // últimas 20 lecturas de frecuencia
@@ -68,6 +70,22 @@ export class VocalCoachEngine {
     this.currentTip = '🎙️ Canta una nota para comenzar el análisis vocal.';
     this.lastTipChangeTime = 0;
     this.tipCooldownMs = 3000;
+  }
+
+  static loadTolerance() {
+    try {
+      const saved = Number(localStorage.getItem('vocal_tolerance_cents'));
+      if (VocalCoachEngine.TOLERANCES.includes(saved)) return saved;
+    } catch (_) { /* almacenamiento no disponible */ }
+    return 50;
+  }
+
+  setTolerance(cents) {
+    const value = Number(cents);
+    if (!VocalCoachEngine.TOLERANCES.includes(value)) return false;
+    this.centsTolerance = value;
+    try { localStorage.setItem('vocal_tolerance_cents', String(value)); } catch (_) {}
+    return true;
   }
 
   /**
@@ -248,7 +266,8 @@ export class VocalCoachEngine {
     const detection = this.detectVocalPitch(this.buffer, this.audioContext.sampleRate);
 
     // Filtrar con umbral de claridad estricto para evitar ruidos de fondo
-    if (detection && detection.clarity > 0.88) {
+    // Una voz real con supresión de ruido ronda 0,85–0,95 de claridad; por debajo suele ser ruido.
+    if (detection && detection.clarity > 0.85) {
       this._handleVocalDetection(detection);
     } else {
       this._handleSilence();
@@ -610,6 +629,8 @@ export class VocalCoachEngine {
     }
   }
 }
+
+VocalCoachEngine.TOLERANCES = [25, 50, 100];
 
 export const vocalCoachEngine = new VocalCoachEngine();
 export default vocalCoachEngine;

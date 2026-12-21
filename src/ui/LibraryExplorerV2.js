@@ -190,21 +190,20 @@ export class LibraryExplorerV2 extends Component {
       <aside class="library-sidebar ${this.isOpen ? '' : 'library-closed'}" aria-label="Biblioteca de canciones y repertorios">
         <div class="library-header">
           <div class="library-title-row">
-            <span class="lib-icon" aria-hidden="true">📚</span>
-            <h2>Mis Tabs & Repertorio</h2>
+                        <h2>Mis canciones</h2>
             <span class="lib-count-badge" aria-label="${totalCount} canciones">${totalCount}</span>
           </div>
 
           <div class="library-search-box">
-            <span class="search-icon" aria-hidden="true">🔍</span>
+            <span class="search-icon" aria-hidden="true">⌕</span>
             <input type="text" id="libSearchInput" placeholder="Buscar canción o artista" value="${escapeHtml(this.searchQuery)}" aria-label="Buscar artista o canción">
             ${this.searchQuery ? '<button id="btnClearSearch" class="btn-clear-search" aria-label="Limpiar búsqueda">✕</button>' : ''}
           </div>
 
           <div class="library-filter-tabs" role="tablist" aria-label="Filtros de biblioteca">
-            <button class="lib-tab ${this.activeFilter === 'favorites' ? 'active' : ''}" data-filter="favorites" role="tab" aria-selected="${this.activeFilter === 'favorites'}">⭐ Favoritas</button>
-            <button class="lib-tab ${this.activeFilter === 'visited' ? 'active' : ''}" data-filter="visited" role="tab" aria-selected="${this.activeFilter === 'visited'}">🔥 Más Visitadas</button>
-            <button class="lib-tab ${this.activeFilter === 'setlists' ? 'active' : ''}" data-filter="setlists" role="tab" aria-selected="${this.activeFilter === 'setlists'}">📋 Setlists</button>
+            <button class="lib-tab ${this.activeFilter === 'favorites' ? 'active' : ''}" data-filter="favorites" role="tab" aria-selected="${this.activeFilter === 'favorites'}">Favoritas</button>
+            <button class="lib-tab ${this.activeFilter === 'visited' ? 'active' : ''}" data-filter="visited" role="tab" aria-selected="${this.activeFilter === 'visited'}">Más visitadas</button>
+            <button class="lib-tab ${this.activeFilter === 'setlists' ? 'active' : ''}" data-filter="setlists" role="tab" aria-selected="${this.activeFilter === 'setlists'}">Setlists</button>
           </div>
 
           ${this.activeFilter === 'all' ? `
@@ -427,13 +426,13 @@ export class LibraryExplorerV2 extends Component {
   renderSongsList() {
     if (this.songs.length === 0) {
       if (this.activeFilter === 'favorites') {
-        return this.renderEmptySongs('⭐', 'No tienes canciones favoritas aún.', 'Marca una canción como favorita para verla aquí.');
+        return this.renderEmptySongs("<svg viewBox='0 0 120 48' width='120' height='48'><g stroke='currentColor' stroke-width='1' opacity='.35'><path d='M0 8h120M0 16h120M0 24h120M0 32h120M0 40h120'/></g><ellipse cx='70' cy='36' rx='6' ry='4.5' transform='rotate(-20 70 36)' fill='var(--tc-pencil)'/><path d='M75.5 34V6' stroke='var(--tc-pencil)' stroke-width='2'/></svg>", 'No tienes canciones favoritas aún.', 'Marca una canción como favorita para verla aquí.');
       }
       if (this.activeFilter === 'visited') {
-        return this.renderEmptySongs('🔥', 'Aún no has visitado ninguna canción.', 'Las canciones que abras aparecerán aquí.');
+        return this.renderEmptySongs("<svg viewBox='0 0 120 48' width='120' height='48'><g stroke='currentColor' stroke-width='1' opacity='.35'><path d='M0 8h120M0 16h120M0 24h120M0 32h120M0 40h120'/></g><ellipse cx='70' cy='36' rx='6' ry='4.5' transform='rotate(-20 70 36)' fill='var(--tc-pencil)'/><path d='M75.5 34V6' stroke='var(--tc-pencil)' stroke-width='2'/></svg>", 'Aún no has visitado ninguna canción.', 'Las canciones que abras aparecerán aquí.');
       }
       return this.renderEmptySongs(
-        '🎸',
+        "<svg viewBox='0 0 120 48' width='120' height='48'><g stroke='currentColor' stroke-width='1' opacity='.35'><path d='M0 8h120M0 16h120M0 24h120M0 32h120M0 40h120'/></g><ellipse cx='70' cy='36' rx='6' ry='4.5' transform='rotate(-20 70 36)' fill='var(--tc-pencil)'/><path d='M75.5 34V6' stroke='var(--tc-pencil)' stroke-width='2'/></svg>",
         this.searchQuery ? `No hay resultados para "${escapeHtml(this.searchQuery)}".` : 'No hay canciones en esta sección.',
         'Importa una partitura o explora el catálogo offline.'
       );
