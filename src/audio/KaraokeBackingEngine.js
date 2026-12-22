@@ -43,6 +43,7 @@ function moveNotes(notes, from, to) {
     return { ...note, startTime };
   });
 }
+
 /** La línea de otra base que toca donde se iba. Cada una puede traer la letra partida a su manera. */
 function sameLine(from, index, to) {
   const text = plain(from[index].text), at = index / Math.max(1, from.length - 1) * (to.length - 1);
@@ -50,6 +51,7 @@ function sameLine(from, index, to) {
   to.forEach((line, i) => { if (plain(line.text) === text && Math.abs(i - at) < far) { best = line; far = Math.abs(i - at); } });
   return best;
 }
+
 const plain = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const bounded = (value, min, max, fallback = min) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
@@ -281,7 +283,7 @@ export class KaraokeBackingEngine {
     await this.store.updateSettings(song, { cues }).catch(() => {});
     if (this.song !== song) return false;
     this.record = { ...this.record, cues };
-    if (!cues.lines.length) return false;
+    if (!cues.lines.length) { this.notify(); return false; }
     // A media canción no se cambia la letra a quien está cantando: entra en la primera pausa.
     if (this.playing) { this.lateLyrics = true; return true; }
     this.readRecording();

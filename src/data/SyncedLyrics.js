@@ -9,7 +9,8 @@ import { parseLrc } from '../audio/KaraokeTimeline.js';
 const plain = text => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** «Zombie (Remastered 2018)» y «Zombie - Live» son «Zombie». */
 const short = title => String(title || '').replace(/\s*[([].*?[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim();
-const alike = (a, b) => { const [x, y] = [plain(a), plain(b)]; return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x)); };
+/** Las mismas palabras, o las de uno dentro del otro: «The Cranberries» y «Cranberries», pero no «Queen» y «Queensrÿche». */
+const alike = (a, b) => { const [x, y] = [a, b].map(text => ` ${plain(text)} `); return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 
 /**
  * @param {{title:string, artist:string}} song
@@ -28,7 +29,8 @@ export async function findSyncedLyrics({ title, artist } = {}, seconds = 0, { ti
       const answer = await request(`https://lrclib.net/api/search?track_name=${encodeURIComponent(name)}&artist_name=${encodeURIComponent(artist)}`, { signal: controller.signal });
       if (!answer.ok) throw new Error(`LRCLIB: ${answer.status}`);
       const list = await answer.json();
-      const far = item => (seconds && item.duration ? Math.abs(item.duration - seconds) : 0);
+      // Primero las que se llaman igual: «Girl» no es «Another Girl», aunque sea del mismo disco.
+      const far = item => (plain(short(item.trackName)) === plain(short(name)) ? 0 : 1e4) + (seconds && item.duration ? Math.abs(item.duration - seconds) : 0);
       const versions = (Array.isArray(list) ? list : [])
         .filter(item => item && !item.instrumental && alike(short(item.trackName), name) && alike(item.artistName, artist))
         .sort((a, b) => far(a) - far(b));

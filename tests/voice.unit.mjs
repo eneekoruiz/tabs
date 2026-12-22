@@ -369,6 +369,10 @@ test('the synced lyrics are those of the closest version of that song and artist
   assert.equal(await findSyncedLyrics({ title: 'Zombie (Remastered 2018)', artist: 'The Cranberries' }, 0, { request: request([]) }), null);
   assert.equal(asked.length, 2, 'prueba también sin el apellido del disco');
   assert.equal(await findSyncedLyrics({ title: 'Mía' }), null, 'sin artista no se pregunta');
+  // Con el mismo artista, un título más largo que contiene al otro es otra canción.
+  const girls = [row({ id: 6, trackName: 'Another Girl', artistName: 'The Beatles', duration: 150 }), row({ id: 7, trackName: 'Girl - Remastered 2009', artistName: 'Beatles', duration: 153 })];
+  assert.equal((await findSyncedLyrics({ title: 'Girl', artist: 'The Beatles' }, 150, { request: request(girls) })).id, 7);
+  assert.equal(await findSyncedLyrics({ title: 'Zombie', artist: 'Queen' }, 0, { request: request([row({ artistName: 'Queensrÿche' })]) }), null);
   await assert.rejects(findSyncedLyrics({ title: 'A', artist: 'B' }, 0, { request: async () => ({ ok: false, status: 500 }) }));
 });
 
