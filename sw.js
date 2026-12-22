@@ -12,7 +12,7 @@ const ASSETS_TO_CACHE = [
   './assets/icons/icon-512.png',
   './assets/css/tokens.css',
   './assets/css/layout.css',
-  './assets/css/components/analytics-dashboard.css',
+  './assets/css/components/practice.css',
   './assets/css/components/arcade-mode.css',
   './assets/css/components/audio-sync.css',
   './assets/css/components/band-room.css',

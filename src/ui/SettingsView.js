@@ -6,7 +6,7 @@ import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { backupSyncEngine } from '../data/BackupSyncEngine.js';
-import { practiceTrackerService } from '../data/PracticeTrackerService.js';
+import { formatMinutes, practiceTrackerService } from '../data/PracticeTrackerService.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { segmented, toggleRow } from './Controls.js';
 import { THEMES, saveTheme, storedTheme } from './Theme.js';
@@ -25,8 +25,7 @@ export class SettingsView extends Component {
 
   render() {
     if (!this.container) return;
-    const practice = practiceTrackerService.getStatsSummary();
-    const streak = Number(practice.currentStreak) || 0;
+    const { totalMinutes, currentStreak: streak } = practiceTrackerService.getSummary();
     this.container.innerHTML = `
       <div class="settings-view-wrapper" role="region" aria-label="Ajustes">
         <h1>Ajustes</h1>
@@ -57,7 +56,7 @@ export class SettingsView extends Component {
         <section class="settings-group" aria-labelledby="settingsPractice">
           <h2 id="settingsPractice">Práctica</h2>
           <button type="button" class="settings-link" id="btnOpenAnalyticsFromSettings">
-            <span><strong>${escapeHTML(practice.totalHours)} h tocando</strong><small>${streak ? `Racha de ${streak} ${streak === 1 ? 'día' : 'días'}` : 'Hoy puede empezar una racha'}</small></span><i aria-hidden="true"></i>
+            <span><strong>Tu práctica</strong><small>${totalMinutes ? `${formatMinutes(totalMinutes)} tocando${streak > 1 ? ` · ${streak} días seguidos` : ''}` : 'Los minutos de cada día y las canciones que más repites'}</small></span><i aria-hidden="true"></i>
           </button>
         </section>
       </div>`;

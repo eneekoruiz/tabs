@@ -311,13 +311,6 @@
   color: var(--text-muted);
 }
 
-.chord-card-name {
-  font-size: 1.4rem;
-  font-weight: 900;
-  color: #ffb300;
-  letter-spacing: -0.02em;
-}
-
 .chord-card-confidence {
   width: 100%;
   display: flex;

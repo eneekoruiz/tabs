@@ -205,7 +205,7 @@ export class BackupSyncEngine {
       }
       if (analytics && ((analytics.stats != null && (typeof analytics.stats !== 'object' || Array.isArray(analytics.stats))) ||
           (analytics.sessions != null && !Array.isArray(analytics.sessions)) ||
-          (analytics.milestones != null && !Array.isArray(analytics.milestones)))) {
+          ['days', 'songs'].some(key => analytics[key] != null && (typeof analytics[key] !== 'object' || Array.isArray(analytics[key]))))) {
         throw new Error('Las analíticas de la copia no son válidas.');
       }
       // Validate every score before opening the write transaction. A malformed later

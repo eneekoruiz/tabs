@@ -31,7 +31,7 @@ export function parseVoiceCommand(transcript) {
 
 const EVENTS = {
   play: ['song:play'], pause: ['song:pause'],
-  faster: ['song:stepAutoScrollSpeed', 10], slower: ['song:stepAutoScrollSpeed', -10],
+  faster: ['song:stepScrollRate', 1], slower: ['song:stepScrollRate', -1],
   up: ['song:transpose', 1], down: ['song:transpose', -1],
   metronome: ['song:toggleMetronome'], top: ['song:toStart'],
   next: ['setlist:step', 1], previous: ['setlist:step', -1],

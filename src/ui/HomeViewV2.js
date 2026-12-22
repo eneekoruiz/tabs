@@ -63,6 +63,7 @@ export class HomeViewV2 extends Component {
   }
 
   initEvents() {
+    this.registerUnsub(events.on('song:open', ({ title, artist }) => { void this.importAndPlaySong(title, artist); }));
     this.registerUnsub(events.on('db:ready', () => this.loadExploreData({ reload: true })));
     this.registerUnsub(events.on('db:songSaved', () => this.loadExploreData({ reload: true })));
     this.registerUnsub(events.on('db:favoriteToggled', () => this.loadExploreData({ reload: true })));

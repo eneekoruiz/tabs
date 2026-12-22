@@ -96,7 +96,13 @@
 #toolModalHost.inline-tool-host [class^="modal-"][class$="-card"], #toolModalHost.inline-tool-host .tool-modal-dialog { width: 100%; max-width: none; max-height: none !important; overflow: visible; box-shadow: none; }
 #tunerDetectedCents { color: var(--accent-primary); }
 .in-tune-mark { color: var(--status-success) !important; }
-.looper-badge, .analytics-badge, .transcriber-badge, .stems-badge-ai, .smartband-badge, .pedalboard-badge, .bandroom-badge, .stage-badge { color: var(--accent-primary) !important; background: var(--bg-surface-raised) !important; }
+.looper-badge,
+.transcriber-badge,
+.stems-badge-ai,
+.smartband-badge,
+.pedalboard-badge,
+.bandroom-badge,
+.stage-badge  { color: var(--accent-primary) !important; background: var(--bg-surface-raised) !important; }
 .looper-section-card,
 .stage-section-card,
 .smartband-section-card,
@@ -109,12 +115,16 @@
 .song-ref-badge  { background: var(--bg-surface) !important; color: var(--text-primary) !important; }
 .smart-tone-text strong { color: var(--accent-primary) !important; }
 
-#toolModalHost.inline-tool-host .analytics-modal-overlay, #toolModalHost.inline-tool-host .transcriber-modal-overlay { position:static !important; display:block; width:100%; height:auto; padding:0; background:none; backdrop-filter:none; }
-#toolModalHost.inline-tool-host .analytics-modal-card, #toolModalHost.inline-tool-host .transcriber-modal-card { width:100%; max-width:none; max-height:none; overflow:visible; box-shadow:none; }
+#toolModalHost.inline-tool-host .transcriber-modal-overlay  { position:static !important; display:block; width:100%; height:auto; padding:0; background:none; backdrop-filter:none; }
+#toolModalHost.inline-tool-host .transcriber-modal-card  { width:100%; max-width:none; max-height:none; overflow:visible; box-shadow:none; }
 
 #toolModalHost.inline-tool-host .looper-modal-body, #toolModalHost.inline-tool-host .smartband-modal-body, #toolModalHost.inline-tool-host .stems-modal-body, #toolModalHost.inline-tool-host .stage-body { padding:16px; gap:16px; }
 #toolModalHost.inline-tool-host .looper-section-card, #toolModalHost.inline-tool-host .smartband-section-card, #toolModalHost.inline-tool-host .stage-section-card { padding:14px; }
-#toolModalHost.inline-tool-host .looper-badge, #toolModalHost.inline-tool-host .stems-badge-ai, #toolModalHost.inline-tool-host .smartband-badge, #toolModalHost.inline-tool-host .pedalboard-badge, #toolModalHost.inline-tool-host .stage-badge, #toolModalHost.inline-tool-host .analytics-badge { display:none; }
+#toolModalHost.inline-tool-host .looper-badge,
+#toolModalHost.inline-tool-host .stems-badge-ai,
+#toolModalHost.inline-tool-host .smartband-badge,
+#toolModalHost.inline-tool-host .pedalboard-badge,
+#toolModalHost.inline-tool-host .stage-badge  { display:none; }
 #toolModalHost.inline-tool-host h2 { font-size:1.35rem; }
 #toolModalHost.inline-tool-host .smartband-modal-body .dict-essential-selects { flex-direction:column; gap:6px; }
 #toolModalHost.inline-tool-host .smartband-modal-body .dict-essential-selects select { min-height:44px; background:var(--bg-surface); color:var(--text-primary); padding:8px; border:1px solid var(--border-strong); border-radius:6px; }

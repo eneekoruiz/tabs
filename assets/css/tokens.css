@@ -239,12 +239,9 @@ button:active:not(:disabled),
 .btn-bpm-step:active,
 .btn-tap-tempo:active,
 .btn-ear-answer:active:not(:disabled),
-.btn-stage-exit:active,
-.btn-stage-autoscroll:active,
 .btn-close-modal:active,
 .btn-close-tuner:active,
-.btn-popover-x-close:active,
-.cmd-item:active   {
+.cmd-item:active     {
   transform: scale(0.96) !important;
   transition: transform var(--duration-instant) var(--ease-spring) !important;
 }

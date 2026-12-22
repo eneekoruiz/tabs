@@ -12,6 +12,7 @@ import { events } from '../core/EventBus.js';
 import { audioFeedback } from '../audio/AudioFeedback.js';
 import { glyph } from './Glyphs.js';
 import { Sheet } from './Sheet.js';
+import { formatRate } from './lyrics/SongAutoScroller.js';
 import { gigRecorder } from '../audio/GigRecorder.js';
 
 export class BottomNav extends Component {
@@ -20,7 +21,8 @@ export class BottomNav extends Component {
     this.activeTab = 'explore'; // 'explore' | 'library' | 'tools' | 'settings' | 'player'
     this.currentTranspose = 0;
     this.isAutoScrolling = false;
-    this.autoScrollSpeed = 50;
+    this.scrollRate = 1;
+    this.isStageMode = false;
     this.isRecording = false;
     this.isRecordingPending = false;
     this.isMetronomeRunning = false;
@@ -51,10 +53,11 @@ export class BottomNav extends Component {
     );
 
     this.registerUnsub(
-      events.on('song:stateChanged', ({ transpose, isAutoScrolling, autoScrollSpeed, isRecording, metronome }) => {
+      events.on('song:stateChanged', ({ transpose, isAutoScrolling, scrollRate, isRecording, metronome, isStageMode }) => {
         if (transpose !== undefined) this.currentTranspose = transpose;
         if (isAutoScrolling !== undefined) this.isAutoScrolling = isAutoScrolling;
-        if (autoScrollSpeed !== undefined) this.autoScrollSpeed = autoScrollSpeed;
+        if (scrollRate !== undefined) this.scrollRate = scrollRate;
+        if (isStageMode !== undefined) this.isStageMode = isStageMode;
         if (isRecording !== undefined) this.isRecording = isRecording;
         if (metronome !== undefined) {
           this.isMetronomeRunning = Boolean(metronome.isRunning);
@@ -373,12 +376,13 @@ export class BottomNav extends Component {
     if (this.activeTab === 'player') {
       // BARRA CONTEXTUAL DE CANCIÓN
       this.container.innerHTML = `
-        <nav class="bottom-nav-bar song-dock ${this.isAutoScrolling ? 'is-scrolling' : ''}" role="toolbar" aria-label="Controles de la canción">
+        <nav class="bottom-nav-bar song-dock ${this.isAutoScrolling ? 'is-scrolling' : ''} ${this.isStageMode ? 'is-stage-dock' : ''}" role="toolbar" aria-label="${this.isStageMode ? 'Controles del atril' : 'Controles de la canción'}">
+          ${this.isStageMode ? '' : `
           <div class="dock-tone" role="group" aria-label="Tono">
             <button type="button" class="dock-step" id="btnBottomTransposeDown" aria-label="Bajar un semitono">${glyph('minus', 22)}</button>
             <span class="dock-value"><b id="lblBottomTranspose">${this.currentTranspose > 0 ? '+' : ''}${this.currentTranspose}</b><small>Tono</small></span>
             <button type="button" class="dock-step" id="btnBottomTransposeUp" aria-label="Subir un semitono">${glyph('plus', 22)}</button>
-          </div>
+          </div>`}
 
           <div class="dock-scroll" role="group" aria-label="Scroll automático">
             <button type="button" class="dock-btn ${this.isAutoScrolling ? 'active' : ''}" id="btnBottomToggleAutoScroll" aria-label="${this.isAutoScrolling ? 'Parar el scroll' : 'Empezar el scroll'}" aria-pressed="${this.isAutoScrolling}">
@@ -386,9 +390,8 @@ export class BottomNav extends Component {
             </button>
             <div class="dock-more" role="group" aria-label="Velocidad del scroll">
               <button type="button" class="dock-step" id="btnBottomScrollSpeedDecr" aria-label="Más despacio">${glyph('minus', 22)}</button>
-              <span class="dock-value"><b id="lblBottomScrollSpeed">${this.autoScrollSpeed || 50}%</b><small>Velocidad</small></span>
+              <span class="dock-value"><b id="lblBottomScrollSpeed">${formatRate(this.scrollRate)}</b><small>Velocidad</small></span>
               <button type="button" class="dock-step" id="btnBottomScrollSpeedIncr" aria-label="Más deprisa">${glyph('plus', 22)}</button>
-              <input type="range" id="rngBottomNavAutoScrollSpeed" min="1" max="100" value="${this.autoScrollSpeed || 50}" class="sr-only" aria-label="Velocidad del scroll">
             </div>
           </div>
 
@@ -410,7 +413,9 @@ export class BottomNav extends Component {
             <span class="dock-record-icon">${glyph(this.isRecording ? 'stop' : 'record', 24)}</span><span data-recording-button-label>${this.isRecording ? this.recordingTime || '00:00' : 'Grabar'}</span>
           </button>
 
-          <button type="button" class="dock-btn" id="btnBottomEnterStage" aria-label="Modo atril a pantalla completa">${glyph('stand', 24)}<span>Atril</span></button>
+          ${this.isStageMode
+            ? `<button type="button" class="dock-btn" id="btnExitStageMode" aria-label="Salir del modo atril">${glyph('close', 24)}<span>Salir</span></button>`
+            : `<button type="button" class="dock-btn" id="btnBottomEnterStage" aria-label="Modo atril a pantalla completa">${glyph('stand', 24)}<span>Atril</span></button>`}
         </nav>
       `;
     } else {
@@ -457,11 +462,6 @@ export class BottomNav extends Component {
 
   bindEvents() {
     if (this.activeTab === 'player') {
-      this.container.querySelector('#btnBottomExitSong')?.addEventListener('click', () => {
-        audioFeedback.playTabSwitch();
-        events.emit('ui:switchTab', 'explore');
-      });
-
       this.container.querySelector('#btnBottomTransposeDown')?.addEventListener('click', () => {
         events.emit('song:transpose', -1);
       });
@@ -475,15 +475,11 @@ export class BottomNav extends Component {
       });
 
       this.container.querySelector('#btnBottomScrollSpeedDecr')?.addEventListener('click', () => {
-        events.emit('song:stepAutoScrollSpeed', -5);
+        events.emit('song:stepScrollRate', -1);
       });
 
       this.container.querySelector('#btnBottomScrollSpeedIncr')?.addEventListener('click', () => {
-        events.emit('song:stepAutoScrollSpeed', 5);
-      });
-
-      this.container.querySelector('#rngBottomNavAutoScrollSpeed')?.addEventListener('input', (event) => {
-        events.emit('song:setAutoScrollSpeed', Number(event.target.value));
+        events.emit('song:stepScrollRate', 1);
       });
 
       this.container.querySelector('#btnBottomMetronomePlay')?.addEventListener('click', () => {
@@ -514,6 +510,7 @@ export class BottomNav extends Component {
       this.container.querySelector('#btnBottomEnterStage')?.addEventListener('click', () => {
         events.emit('song:enterStageMode');
       });
+      this.container.querySelector('#btnExitStageMode')?.addEventListener('click', () => events.emit('song:exitStageMode'));
     } else {
       this.container.querySelectorAll('.nav-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {

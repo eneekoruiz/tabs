@@ -6,6 +6,7 @@
  */
 import { Sheet } from '../Sheet.js';
 import { glyph } from '../Glyphs.js';
+import { SCROLL_RATES, formatRate } from './SongAutoScroller.js';
 import { segmented, toggleRow } from '../Controls.js';
 import { suggestCapo } from '../../tools/chord/CapoAdvisor.js';
 import { events } from '../../core/EventBus.js';
@@ -129,8 +130,8 @@ export class SongMenu {
     on('btnSongCapoUp', () => view.setCapo(view.capoFret + 1));
     on('btnFontDecr', () => view.setFontSizeScale(-10));
     on('btnFontIncr', () => view.setFontSizeScale(10));
-    on('btnAutoScrollDecr', () => view.stepScrollSpeed(-5));
-    on('btnAutoScrollIncr', () => view.stepScrollSpeed(5));
+    on('btnAutoScrollDecr', () => view.autoScroller.stepRate(-1));
+    on('btnAutoScrollIncr', () => view.autoScroller.stepRate(1));
     on('btnEasyCapo', () => view.setCapo(Number(body.querySelector('#btnEasyCapo').dataset.fret)));
     on('btnToggleSimplified', () => view.setSimplified(!view.isSimplified));
     on('btnToggleHideChords', () => view.setHideChords(!view.hideChordsMode));
@@ -157,12 +158,14 @@ export class SongMenu {
     const keys = view.currentInstrument === 'piano';
     put('capo', view.capoFret ? String(view.capoFret) : 'Sin', keys && !view.capoFret ? 'el piano no la usa' : view.capoFret && names.shapes ? `tocas en ${names.shapes}` : 'al aire');
     put('font', `${view.fontSizeScale}%`, matchMedia('(pointer: coarse)').matches ? 'o con dos dedos' : '');
-    put('scroll', `${view.autoScroller.speedPercent}%`, view.autoScroller.isRunning ? 'en marcha' : 'se activa en la barra');
+    const { rate } = view.autoScroller;
+    put('scroll', formatRate(rate), rate === 1 ? 'al ritmo de la canción' : rate > 1 ? 'más deprisa' : 'más despacio');
 
     const disable = (id, off) => { body.querySelector(`#${id}`).disabled = off; };
     disable('btnSongTransposeDown', shift <= -12); disable('btnSongTransposeUp', shift >= 12);
     disable('btnSongCapoDown', view.capoFret <= 0); disable('btnSongCapoUp', view.capoFret >= 7 || keys);
     disable('btnFontDecr', view.fontSizeScale <= 80); disable('btnFontIncr', view.fontSizeScale >= 180);
+    disable('btnAutoScrollDecr', rate <= SCROLL_RATES[0]); disable('btnAutoScrollIncr', rate >= SCROLL_RATES.at(-1));
 
     for (const [name, value] of [['songNotation', view.notationSystem], ['songInstrument', view.currentInstrument]]) {
       const input = body.querySelector(`input[name="${name}"][value="${value}"]`);

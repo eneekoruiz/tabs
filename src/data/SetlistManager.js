@@ -6,7 +6,6 @@
 import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
 import { db } from './Database.js';
-import { audioEngine } from '../core/AudioEngineV2.js';
 import { toast } from '../ui/Toast.js';
 
 const DEFAULT_COUNT_IN_SECONDS = 3;
@@ -34,7 +33,13 @@ class SetlistManager {
 
   initEvents() {
     this.registerDatabaseEvents();
+    // Voz, teclado o pedal: tema siguiente o anterior.
+    this.unsubscribeCallbacks.push(events.on('setlist:step', direction => {
+      if (!this.getActiveSetlist()) { toast.show('Abre un repertorio para pasar de un tema a otro', 'info', { id: 'repertorio' }); return; }
+      void (direction > 0 ? this.playNextSongInSetlist() : this.playPreviousSongInSetlist());
+    }));
     this.unsubscribeCallbacks.push(events.on('playback:finished', () => this.handleSongFinished()));
+    this.unsubscribeCallbacks.push(events.on('song:finished', () => this.handleSongFinished()));
     this.unsubscribeCallbacks.push(
       events.on('playback:state', ({ state: playbackState }) => {
         if (playbackState !== 'stopped') return;
@@ -577,16 +582,11 @@ class SetlistManager {
     return nextIndex < setlist.songIds.length ? db.getSong(setlist.songIds[nextIndex]) : null;
   }
 
-  async loadSongInPlayer(index, directionLabel = '') {
+  /** Abre el tema en la vista que toque: la abre la biblioteca, que sabe de letras y de partituras. */
+  async openSong(index) {
     const selected = await this.selectActiveSong(index);
-    if (!selected?.song?.data) return false;
-    if (!audioEngine.isInitialized || !audioEngine.api) {
-      toast.show('El reproductor todavía no está listo', 'warning');
-      return false;
-    }
-    const { song } = selected;
-    state.set('activeSong', { id: song.id, title: song.title, artist: song.artist });
-    audioEngine.load(song.data);
+    if (!selected) return false;
+    events.emit('setlist:openSong', selected.song.id);
     return true;
   }
 
@@ -597,12 +597,12 @@ class SetlistManager {
       toast.show('Fin del repertorio', 'success');
       return false;
     }
-    return this.loadSongInPlayer(this.activeSongIndex + 1, 'Siguiente tema');
+    return this.openSong(this.activeSongIndex + 1);
   }
 
   async playPreviousSongInSetlist() {
     if (!this.getActiveSetlist() || this.activeSongIndex <= 0) return false;
-    return this.loadSongInPlayer(this.activeSongIndex - 1, 'Tema anterior');
+    return this.openSong(this.activeSongIndex - 1);
   }
 
   handleSongFinished() {
@@ -622,7 +622,7 @@ class SetlistManager {
         setlistId: setlist.id,
         songIndex: this.activeSongIndex,
       });
-      toast.show('Canción terminada. Pasa a la siguiente cuando quieras.');
+      toast.show('Canción terminada', 'info', { id: 'repertorio', action: { label: 'Siguiente', onClick: () => { void this.playNextSongInSetlist(); } } });
       return;
     }
 

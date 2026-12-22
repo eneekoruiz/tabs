@@ -163,8 +163,7 @@
   cursor: pointer;
 }
 
-.song-chord-visual-card svg { display: block; width: 100%; height: auto; margin-top: -14px; }
-.song-chord-visual-card .chord-diagram-title { display: none; }
+.song-chord-visual-card svg { display: block; width: 100%; height: auto; }
 .song-chord-visual-card b { order: -1; font: 700 1rem/1.2 var(--tc-sans); }
 
 /* ---------- Letra ---------- */
@@ -302,6 +301,59 @@
 .song-take audio { flex: 1 1 220px; min-width: 0; height: 44px; }
 .song-take video { flex: 1 1 100%; max-height: 50vh; border-radius: 8px; background: #14110e; }
 .song-take-actions { display: flex; gap: 8px; }
+
+/* ---------- Ficha de un acorde ---------- */
+
+.chord-card {
+  position: fixed;
+  z-index: 10020;
+  right: 0;
+  left: 0;
+  max-height: 86dvh;
+  padding: 6px 20px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--tc-card);
+  color: var(--tc-ink);
+  outline: 0 !important;
+  opacity: 0;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .12s ease;
+}
+
+.chord-card[data-side="bottom"] { bottom: 0; border-top: 1.5px solid var(--tc-ink); border-radius: 16px 16px 0 0; box-shadow: 0 -14px 40px rgba(20, 16, 11, .16); transform: translateY(18px); }
+.chord-card[data-side="top"] { top: 0; border-bottom: 1.5px solid var(--tc-ink); border-radius: 0 0 16px 16px; box-shadow: 0 14px 40px rgba(20, 16, 11, .16); transform: translateY(-18px); }
+.chord-card.is-open { opacity: 1; transform: none; }
+
+.chord-card-head { display: flex; align-items: center; gap: 12px; margin-right: -12px; }
+.chord-card-name { color: var(--tc-pencil); font: 600 2rem/1.25 var(--tc-serif); letter-spacing: -.02em; }
+.chord-card-notes { flex: 1; min-width: 0; color: var(--tc-ink-2); font-size: 1rem; }
+.chord-card .tc-segmented { margin-top: 4px; }
+.chord-card-positions { --tc-option: 92px; }
+
+.chord-card-diagram { display: grid; place-items: center; min-height: 176px; padding: 10px 0 0; }
+.chord-card-diagram svg { width: 178px; height: auto; }
+.chord-card-diagram .piano-svg { width: min(100%, 420px); }
+.chord-card-hint { min-height: 1.5em; margin: 2px 0 10px; color: var(--tc-ink-3); font-size: .9rem; line-height: 1.5; text-align: center; }
+.chord-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+@media (min-width: 681px) {
+  .chord-card[data-side] {
+    top: 84px;
+    right: 24px;
+    bottom: auto;
+    left: auto;
+    width: 332px;
+    max-height: calc(100dvh - 108px);
+    padding-bottom: 20px;
+    border: 1.5px solid var(--tc-ink);
+    border-radius: 14px;
+    box-shadow: 0 16px 48px rgba(20, 16, 11, .18);
+    transform: translateX(14px);
+  }
+  .chord-card.is-open[data-side] { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { .chord-card { transition: none; } }
 
 /* ---------- Menú de la canción ---------- */
 
@@ -509,7 +561,7 @@ button.dock-value { border: 0; border-radius: 10px; background: none; color: var
    Ocupa su mismo sitio y el botón de parar no se mueve de debajo del dedo. */
 @media (max-width: 899px) {
   .song-dock.is-scrolling .dock-tone { display: none; }
-  .song-dock.is-scrolling .dock-scroll > .dock-more { display: grid; order: -1; }
+  .song-dock:is(.is-scrolling, .is-stage-dock) .dock-scroll > .dock-more { display: grid; order: -1; }
 }
 
 @media (max-width: 899px) and (min-width: 600px) {
@@ -532,7 +584,7 @@ button.dock-value { border: 0; border-radius: 10px; background: none; color: var
 /* ---------- Ratón ---------- */
 
 @media (hover: hover) {
-  :is(.song-head-btn:not(.active), .used-chord-pill, .song-chords-toggle, .song-chord-visual-card, .song-step-row button, .song-actions button, .song-action-row, .metro-tempo button, .dock-step, .dock-btn, button.dock-value):hover:not(:disabled) { background: var(--tc-paper-2); }
+  :is(.song-head-btn:not(.active), .stage-head-tools button, .used-chord-pill, .song-chords-toggle, .song-chord-visual-card, .song-step-row button, .song-actions button, .song-action-row, .metro-tempo button, .dock-step, .dock-btn, button.dock-value):hover:not(:disabled) { background: var(--tc-paper-2); }
   .song-action-row:hover { margin-inline: -10px; padding-inline: 10px; width: calc(100% + 20px); }
   .lyrics-chord-word-pair .chord-badge:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
@@ -552,8 +604,78 @@ button.dock-value { border: 0; border-radius: 10px; background: none; color: var
 
 /* ---------- Atril ---------- */
 
-.lyrics-chords-container.stage-mode-view { width: 100%; border-radius: 0; }
-.stage-mode-view :is(.song-head, .song-chords, .song-foot) { display: none; }
+/* Negro puro y letra blanca: se lee de lejos y no deslumbra en un escenario.
+   Con el botón de contraste pasa a papel blanco, para tocar a la luz del día. */
+body.is-stage {
+  color-scheme: dark;
+  --tc-paper: #000;
+  --tc-paper-2: #1d1d1d;
+  --tc-card: #000;
+  --tc-ink: #fff;
+  --tc-ink-2: #dcdcdc;
+  --tc-ink-3: #b3b3b3;
+  --tc-pencil: #ffd700;
+  --tc-pencil-ink: #ffe566;
+  --tc-blue: #7fd4ff;
+  --tc-line: rgba(255, 255, 255, .2);
+  --tc-line-strong: rgba(255, 255, 255, .42);
+  --studio-on-accent: #000;
+  --text-inverse: #000;
+  --status-danger: #ff7d69;
+}
+
+body.is-stage.is-stage-light {
+  color-scheme: light;
+  --tc-paper: #fff;
+  --tc-paper-2: #ececec;
+  --tc-card: #fff;
+  --tc-ink: #000;
+  --tc-ink-2: #2b2b2b;
+  --tc-ink-3: #4d4d4d;
+  --tc-pencil: #a32000;
+  --tc-pencil-ink: #7d1900;
+  --tc-blue: #0b4f8a;
+  --tc-line: rgba(0, 0, 0, .2);
+  --tc-line-strong: rgba(0, 0, 0, .45);
+  --studio-on-accent: #fff;
+  --text-inverse: #fff;
+  --status-danger: #b3170a;
+}
+
+body.is-stage .score-viewport { background-color: var(--tc-card); }
+
+.lyrics-chords-container.stage-mode-view {
+  width: min(100%, 1040px);
+  padding: max(10px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) 50vh max(22px, env(safe-area-inset-left));
+  box-shadow: none;
+}
+
+.stage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--tc-line); }
+.stage-head > div:first-child { min-width: 0; padding-top: 6px; }
+.stage-head-tools { display: flex; flex: none; margin-right: -12px; }
+
+.stage-head-tools button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font: 600 1.5rem/1 var(--tc-serif);
+  cursor: pointer;
+}
+
+.stage-head-tools small { font-size: 1.05rem; }
+
+/* El móvil está en un atril, más lejos que en la mano. */
+.stage-mode-view .lyrics-content-body { font-size: calc(var(--lyrics-font-size) * 1.16); }
+
+/* La barra se aparta mientras corre el scroll. Tocar la letra lo para y la barra vuelve. */
+body.is-stage #bottom-nav-container { position: absolute; z-index: 5; right: 0; bottom: 0; left: 0; transition: opacity .3s ease, visibility 0s; pointer-events: none; }
+body.is-stage #bottom-nav-container > .song-dock { pointer-events: auto; }
+body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
 
 /* ---------- En papel ---------- */
 
@@ -561,7 +683,7 @@ button.dock-value { border: 0; border-radius: 10px; background: none; color: var
   @page { margin: 16mm 15mm; }
   html, body, .app-root, .main-workspace, #score-viewport { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; }
   body > :not(.app-root), .app-root > :not(.main-workspace), .main-workspace > :not(#score-viewport),
-  .song-head-btn, .song-head-tools, .song-head-modes, .song-chords-toggle, .song-foot, .song-take, .sing-stage-workspace, .stage-floating-hud { display: none !important; }
+  .song-head-btn, .song-head-tools, .song-head-modes, .song-chords-toggle, .song-foot, .song-take, .sing-stage-workspace, .stage-head-tools { display: none !important; }
   .lyrics-chords-container { width: 100%; min-height: 0; margin: 0; padding: 0; background: #fff; color: #000; }
   .song-head-bar { display: block; margin: 0; }
   .song-chords-row { flex-wrap: wrap; overflow: visible; margin: 0; -webkit-mask-image: none; mask-image: none; }

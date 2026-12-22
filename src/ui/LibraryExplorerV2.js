@@ -124,6 +124,7 @@ export class LibraryExplorerV2 extends Component {
       this.updateRehearsalDock();
       this.updateInlineRehearsalStatus();
     }));
+    this.registerUnsub(events.on('setlist:openSong', songId => { void this.loadSongById(songId, { switchToPlayer: true }); }));
     this.registerUnsub(events.on('setlist:manualAdvanceRequired', () => {
       this.announce('Tema terminado. El avance está esperando tu confirmación.');
       this.updateRehearsalDock();
@@ -767,8 +768,7 @@ export class LibraryExplorerV2 extends Component {
     this.updateRehearsalDock();
     try {
       const selected = await setlistManager.selectActiveSong(targetIndex);
-      if (!selected) return;
-      await this.loadSongById(selected.song.id, { switchToPlayer: true });
+      if (selected) await this.loadSongById(selected.song.id, { switchToPlayer: true });
     } finally {
       this.isNavigatingRehearsal = false;
       this.updateRehearsalDock();

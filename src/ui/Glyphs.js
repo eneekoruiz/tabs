@@ -34,6 +34,8 @@ const PATHS = {
   book: '<path d="M5 4.500h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.500h5"/>',
   score: '<path d="M4 7h16M4 10.500h16M4 14h16M4 17.500h16"/><path d="M10 15.500V6.500l5-1v9" /><ellipse cx="8.600" cy="15.700" rx="1.700" ry="1.300" fill="currentColor"/><ellipse cx="13.600" cy="14.700" rx="1.700" ry="1.300" fill="currentColor"/>',
   chord: '<path d="M5 4.500h14" stroke-width="2.800"/><path d="M5 4.500v15.500M12 4.500v15.500M19 4.500v15.500M5 12.200h14M5 20h14"/><circle cx="12" cy="8.400" r="2.700" fill="currentColor" stroke="none"/>',
+  strum: '<path d="M5 5.500h14M5 9.500h14M5 13.500h9"/><path d="M18 12v8m-3-3 3 3 3-3"/>',
+  arpeggio: '<circle cx="6" cy="17" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="18" cy="7" r="2" fill="currentColor" stroke="none"/><path d="M4 20.500h16"/>',
   video: '<rect x="3.500" y="6" width="17" height="12" rx="2.500"/><path d="m10.500 9.500 4 2.500-4 2.500z" fill="currentColor"/>',
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   warning: '<path d="M12 4 3.500 19h17z"/><path d="M12 10v4.500M12 17h.01"/>',
@@ -41,6 +43,7 @@ const PATHS = {
   note: '<path d="M10 17V5.500l8-1.500v11"/><ellipse cx="7.800" cy="17.200" rx="2.400" ry="1.900" fill="currentColor"/><ellipse cx="15.800" cy="15.200" rx="2.400" ry="1.900" fill="currentColor"/>',
   undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h9a6 6 0 0 1 0 12h-3"/>',
   trash: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>',
+  contrast: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
   capo: '<path d="M4 8h16M4 12h16M4 16h16"/><rect x="9" y="4.500" width="5" height="15" rx="2" fill="currentColor" stroke="none"/>',
 };
 

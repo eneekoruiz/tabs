@@ -153,37 +153,29 @@
 }
 
 .chord-diagram-svg {
-  color: var(--text-primary);
+  color: var(--tc-ink);
+  touch-action: manipulation;
 }
 
-.chord-diagram-title {
-  fill: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 800;
-}
+.chord-diagram-title { fill: var(--tc-ink); font: 700 14px var(--tc-sans); }
+.chord-fret-number { fill: var(--tc-ink-2); font: 600 12px var(--tc-sans); }
+.chord-fret-line { fill: none; stroke: var(--tc-ink-3); stroke-width: 1; }
+.chord-nut { fill: none; stroke: var(--tc-ink); stroke-width: 4; stroke-linecap: round; }
+.chord-string-line { fill: none; stroke: var(--tc-ink-2); stroke-width: 1.3; }
+.chord-mute { fill: none; stroke: var(--tc-ink-3); stroke-width: 1.6; stroke-linecap: round; }
+.chord-open { fill: none; stroke: var(--tc-ink-2); stroke-width: 1.6; }
+.chord-barre { fill: none; stroke: var(--tc-pencil); stroke-width: 15.2; stroke-linecap: round; }
+.chord-finger-dot { fill: var(--tc-pencil); }
+.chord-finger-number { fill: var(--tc-card); font: 700 10px var(--tc-sans); pointer-events: none; }
 
-.chord-fret-line {
-  stroke: var(--chord-fret-color, rgba(255, 255, 255, 0.45));
-  stroke-width: 1.5;
-}
+.piano-key-rect { fill: #fffefa; stroke: #5d554a; stroke-width: 1; }
+.chord-piano-black-key .piano-key-rect { fill: #26221c; stroke: #26221c; }
+[data-active="true"] > .piano-key-rect { fill: var(--tc-pencil); }
+.piano-key-name { fill: var(--tc-card); font: 700 7px var(--tc-sans); pointer-events: none; }
 
-.chord-string-line {
-  stroke: var(--chord-string-color, rgba(255, 255, 255, 0.85));
-  stroke-width: 1.5;
-}
-
-/* Bolitas de los dedos */
-.chord-finger-dot {
-  fill: var(--accent-primary);
-}
-
-.chord-finger-dot.barre {
-  fill: var(--accent-primary);
-  opacity: 0.95;
-}
-
-/* Texto dentro de los dedos */
+:is(.chord-interactive-string, .chord-interactive-key) { cursor: pointer; }
+.is-ringing .chord-string-line { stroke: var(--tc-pencil); stroke-width: 3; }
+.is-ringing .piano-key-rect { fill: var(--tc-blue); }
 
 /* Footer del Modal */
 .chord-modal-footer {
