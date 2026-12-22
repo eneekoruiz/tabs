@@ -3,6 +3,7 @@
  * @description Biblioteca local y estudio accesible de repertorios.
  */
 
+import { glyph } from './Glyphs.js';
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
@@ -307,6 +308,7 @@ export class LibraryExplorerV2 extends Component {
             <span class="setlist-studio-summary">${pluralize(songCount, 'canción', 'canciones')} · ${escapeHtml(durationLabel)}</span>
           </button>
           <div class="setlist-studio-header-actions">
+            ${songCount ? `<button class="setlist-icon-action" type="button" data-action="print-setlist" data-id="${setlist.id}" aria-label="Imprimir ${escapeHtml(setlist.name)} o guardarlo en PDF" title="Imprimir o PDF">${glyph('print', 20)}</button>` : ''}
             <button class="setlist-icon-action" type="button" data-action="rename-setlist" data-id="${setlist.id}" aria-label="Cambiar nombre de ${escapeHtml(setlist.name)}" title="Cambiar nombre">✎</button>
             <button class="btn-del-setlist setlist-icon-action danger" type="button" data-action="delete-setlist" data-id="${setlist.id}" aria-label="Eliminar ${escapeHtml(setlist.name)}" title="Eliminar">🗑</button>
           </div>
@@ -548,6 +550,9 @@ export class LibraryExplorerV2 extends Component {
         this.render();
         this.container.querySelector(`[data-action="toggle-setlist"][data-id="${id}"]`)?.focus();
       });
+    });
+    this.container.querySelectorAll('[data-action="print-setlist"]').forEach((button) => {
+      button.addEventListener('click', () => { void import('./Songbook.js').then(({ printSetlist }) => printSetlist(Number(button.dataset.id))); });
     });
     this.container.querySelectorAll('[data-action="rename-setlist"]').forEach((button) => {
       button.addEventListener('click', () => {

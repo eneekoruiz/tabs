@@ -49,7 +49,7 @@ if (typeof global.window === 'undefined') {
 import { ChordSvgRenderer } from '../src/tools/chord/ChordSvgRenderer.js';
 import { ChordAudioSynthesizer } from '../src/tools/chord/ChordAudioSynthesizer.js';
 import { VocalScorecardModal } from '../src/ui/lyrics/VocalScorecardModal.js';
-import { exporter } from '../src/data/Exporter.js';
+import { songbookHTML } from '../src/ui/Songbook.js';
 
 test.describe('Certificación de 4 Mejoras Maestras de Nivel Profesional', () => {
 
@@ -113,13 +113,13 @@ test.describe('Certificación de 4 Mejoras Maestras de Nivel Profesional', () =>
   });
 
   test('2. SVG Interactivo: Elementos de pulsación táctil/clic con hit-areas amplias', () => {
-    const guitarSvg = ChordSvgRenderer.renderGuitar('Am');
+    const guitarSvg = ChordSvgRenderer.renderStrings('Am');
     expect(guitarSvg).toContain('class="chord-interactive-string"');
     expect(guitarSvg).toContain('class="chord-string-hitarea"');
     expect(guitarSvg).toContain('data-string-idx="0"');
     expect(guitarSvg).toContain('data-string-idx="5"');
 
-    const ukeSvg = ChordSvgRenderer.renderUkulele('C');
+    const ukeSvg = ChordSvgRenderer.renderStrings('C', { instrument: 'ukulele' });
     expect(ukeSvg).toContain('class="chord-interactive-string"');
     expect(ukeSvg).toContain('class="chord-string-hitarea"');
     expect(ukeSvg).toContain('data-string-idx="3"');
@@ -164,41 +164,34 @@ test.describe('Certificación de 4 Mejoras Maestras de Nivel Profesional', () =>
     bronzeModal.remove();
   });
 
-  test('4. Exportador de Cancionero Completo en PDF: Estructura de Portada, Índice y Repertorio', () => {
-    let openedHtml = '';
-    const originalOpen = global.window.open;
-    global.window.open = () => {
-      return {
-        document: {
-          open: () => {},
-          write: (h) => { openedHtml = h; },
-          close: () => {}
-        }
-      };
-    };
-
-    const songs = [
-      { title: 'Imagine', artist: 'John Lennon', chords: ['C', 'Cmaj7', 'F', 'Am', 'Dm', 'G'], lyricsChords: 'Imagine there\'s no heaven', key: 'C', tempo: 76, capo: 0 },
-      { title: 'Let It Be', artist: 'The Beatles', chords: ['C', 'G', 'Am', 'F'], lyricsChords: 'When I find myself in times of trouble', key: 'C', tempo: 72, capo: 0 },
-      { title: 'Wonderwall', artist: 'Oasis', chords: ['Em7', 'G', 'Dsus4', 'A7sus4'], lyricsChords: 'Today is gonna be the day', key: 'Em', tempo: 87, capo: 2 }
-    ];
-
-    const result = exporter.exportSongbookPDF({
-      title: 'Cancionero Acústico de Ensayo',
-      songs,
-      instrument: 'guitar'
+  test('4. Cancionero: portada, índice, acordes sobre la letra y nada inventado', () => {
+    const html = songbookHTML({
+      title: 'Cancionero de ensayo',
+      author: 'Coro del barrio',
+      songs: [
+        { title: 'Amazing Grace', artist: 'Tradicional', tempo: 84, lyricsChords: '[Verse]\n[G]Amazing [G7]grace, how [C]sweet the [G]sound' },
+        { title: 'Silent Night', artist: 'Tradicional', setlistCapo: 2, lyricsChords: '[Verse]\n[C]Silent night, [G7]holy [C]night' },
+        { title: 'Apunte suelto', artist: 'Artista desconocido', lyricsChords: '' },
+      ],
     });
+    const [cover, ...songs] = html.split('<article class="songbook-song"');
+    expect(cover).toContain('Cancionero de ensayo');
+    expect(cover).toContain('Coro del barrio');
+    expect(cover).toContain('3 canciones');
+    expect(cover.match(/<li>/g)).toHaveLength(3);
+    expect(songs).toHaveLength(3);
 
-    expect(result).toBe(true);
-    expect(openedHtml).toContain('Cancionero Acústico de Ensayo');
-    expect(openedHtml).toContain('3</strong> Canciones preparadas');
-    expect(openedHtml).toContain('Índice del Repertorio');
-    expect(openedHtml).toContain('Imagine');
-    expect(openedHtml).toContain('Let It Be');
-    expect(openedHtml).toContain('Wonderwall');
-    expect(openedHtml).toContain('page-break');
+    // Los acordes van encima de su palabra, no entre corchetes en medio de la frase.
+    expect(songs[0]).toContain('lyrics-chord-word-pair');
+    expect(songs[0]).not.toContain('[G]');
+    expect(songs[0]).toContain('84 BPM');
+    expect(songs[0]).toContain('Tono: G');
+    expect(songs[1]).toContain('Cejilla 2');
 
-    global.window.open = originalOpen;
+    // Lo que no se sabe no se rellena: ni 120 BPM, ni tono de Do, ni un artista genérico.
+    expect(songs[1]).not.toContain('BPM');
+    expect(songs[2]).not.toMatch(/BPM|Tono|Artista desconocido|solo tiene partitura/);
+    expect(songs[2]).toContain('no tiene letra ni acordes');
   });
 
 });

@@ -98,11 +98,8 @@ for (const width of [375, 768, 1440]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
     }
-    await expect(page.getByLabel('Instrumento Predeterminado', { exact: true })).toBeVisible();
-    await page.locator('#settingsAdvanced > summary').click();
-    await expect(page.getByLabel('Frecuencia Maestra de Afinación (A4)', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Notación de Alteraciones', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Estilo Visual Anti-Fatiga', { exact: true })).toBeVisible();
+    for (const group of ['Instrumento', 'Notas alteradas', 'La del afinador', 'Tema']) await expect(page.getByRole('group', { name: group, exact: true })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Toco en zurdo/ })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

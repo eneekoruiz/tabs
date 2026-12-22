@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import {waitForSong, openSongOptions, openToolCatalogAdvanced, useGeneratedGuide } from './helpers/journeys.js';
+import { choose, openSong, openSongOptions, openToolCatalogAdvanced, useGeneratedGuide, waitForSong } from './helpers/journeys.js';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe.configure({ timeout: 90_000 });
@@ -132,110 +132,68 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(lyricsContainer).not.toContainText(/Letra disponible para tocar/i);
   });
 
-  test('4. Modo Multi-Instrumento, Notas Exactas de Piano y Botón [X]', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Wonderwall');
-    const songCard = page.locator('.song-card', { hasText: /Wonderwall/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
+  test('4. Ficha del acorde: notas, tres instrumentos, posiciones y cierre con el foco de vuelta', async ({ page }) => {
+    await openSong(page, 'Wonderwall');
+    const chord = page.locator('#lyricsBodyContent .chord-badge').first();
+    await chord.click();
 
-    // 1. Abrir acorde
-    const chordBtn = page.locator('.chord-badge').first();
-    await expect(chordBtn).toBeVisible();
-    await chordBtn.click();
+    const card = page.locator('#chordPopoverCard');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute('role', 'dialog');
+    await expect(card.locator('.chord-card-name')).toHaveText('Em7');
+    await expect(card.locator('.chord-card-notes')).toHaveText('E · G · B · D');
+    await expect(card.locator('.guitar-svg')).toBeVisible();
 
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
+    await card.locator('[data-popinst="piano"]').click();
+    await expect(card.locator('.piano-svg')).toBeVisible();
+    await expect(card.locator('[data-voicing]')).toHaveText(['Fundamental', '1.ª inversión', '2.ª inversión']);
+    await card.locator('[data-popinst="ukulele"]').click();
+    await expect(card.locator('.ukulele-svg')).toBeVisible();
+    await card.locator('#btnAuditionPopoverChord').click();
 
-    // Verificar botón de cierre [X]
-    const btnX = popover.locator('#btnPopoverXClose');
-    await expect(btnX).toBeVisible();
-
-    // 2. Cambiar a modo Piano en el popover
-    const btnPiano = popover.locator('.btn-popover-inst[data-popinst="piano"]');
-    await btnPiano.click();
-    await expect(popover.locator('.piano-svg')).toBeVisible();
-
-    // 3. Cambiar a modo Ukelele en el popover
-    const btnUke = popover.locator('.btn-popover-inst[data-popinst="ukulele"]');
-    await btnUke.click();
-    await expect(popover.locator('.ukulele-svg')).toBeVisible();
-
-    // 4. Probar botón de escuchar sonido de alta fidelidad
-    const btnAudition = popover.locator('#btnAuditionPopoverChord');
-    await expect(btnAudition).toBeVisible();
-    await btnAudition.click();
-
-    // 5. Cerrar con el botón [X]
-    await btnX.click();
-    await expect(popover).toBeHidden();
+    await card.locator('#btnPopoverXClose').click();
+    await expect(card).toHaveCount(0);
+    await expect(chord).toBeFocused();
   });
 
-  test('5. Modos de Confort Visual Globales configurables desde Ajustes (Anti-Fatiga Ocular: OLED, Ámbar, Papel)', async ({ page }) => {
-    // 1. Ir a Ajustes para cambiar el tema visual de forma global
-    const navSettings = page.locator('.nav-tab-btn[data-tab="settings"]');
-    await navSettings.click();
+  test('5. Tema elegido en Ajustes: se aplica al momento y también dentro de la canción', async ({ page }) => {
+    await page.locator('.nav-tab-btn[data-tab="settings"]').click();
+    await choose(page, 'settingsTheme', 'amber');
+    await expect(page.locator('body')).toHaveClass(/theme-amber/);
 
-    const selTheme = page.locator('#selSettingsVisualTheme');
-    await expect(selTheme).toBeVisible();
-    await selTheme.selectOption('amber');
-
-    // 2. Abrir una canción y verificar que adopta el tema ámbar global
-    const navExplore = page.locator('.nav-tab-btn[data-tab="explore"]');
-    await navExplore.click();
-
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Let It Be');
-    const songCard = page.locator('.song-card', { hasText: /Let It Be/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-
-    const lyricsContainer = page.locator('.lyrics-chords-container');
-    await expect(lyricsContainer).toHaveClass(/theme-amber/);
+    await page.locator('.nav-tab-btn[data-tab="explore"]').click();
+    await openSong(page, 'Let It Be');
+    await expect(page.locator('.lyrics-chords-container')).toHaveClass(/theme-amber/);
+    // El tema elegido se nota de verdad: fondo oscuro y letra clara, no el del papel.
+    const [paper, ink] = await page.evaluate(() => ['--tc-card', '--tc-ink'].map(name => getComputedStyle(document.body).getPropertyValue(name).trim()));
+    expect(paper).not.toBe('#fbf8f1');
+    expect(ink).not.toBe('#1f1b16');
   });
 
-  test('6. Auto-Scroll de Precisión (1% a 100%) con Medidor Porcentual', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Hallelujah');
-    const songCard = page.locator('.song-card', { hasText: /Hallelujah/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-
-    // Abrir el panel de velocidad desde las opciones de lectura
+  test('6. Scroll al ritmo de la canción: 1× por defecto, pasos de velocidad y pausa', async ({ page }) => {
+    await openSong(page, 'Hallelujah');
     await openSongOptions(page);
-    const btnOpenPanel = page.locator('#btnOpenSpeedPanel');
-    await expect(btnOpenPanel).toBeVisible({ timeout: 5000 });
-    await btnOpenPanel.click();
+    const speed = page.locator('#lblAutoScrollPercent');
+    await expect(speed).toHaveText('1×');
+    await expect(page.locator('[data-hint="scroll"]')).toHaveText('al ritmo de la canción');
+    await page.locator('#btnAutoScrollIncr').click();
+    await expect(speed).toHaveText('1,1×');
+    await page.locator('#btnAutoScrollDecr').click();
+    await page.locator('#btnAutoScrollDecr').click();
+    await expect(page.locator('[data-hint="scroll"]')).toHaveText('más despacio');
+    await page.locator('#btnAutoScrollIncr').click();
+    await page.locator('#btnCloseToolsSheet').click();
 
-    // El panel flotante debe mostrarse con el badge de porcentaje visible
-    const speedPanel = page.locator('#autoScrollSpeedPanel');
-    await expect(speedPanel).toBeVisible();
-
-    const percentBadge = page.locator('#lblAutoScrollPercent');
-    await expect(percentBadge).toBeVisible();
-    await expect(percentBadge).toHaveText('25%');
-
-    // Botón +5 dentro del panel
-    const btnIncr = page.locator('#btnAutoScrollIncr');
-    await btnIncr.click();
-    await expect(percentBadge).toHaveText('30%');
-
-    // Slider de rango
-    const speedSlider = page.locator('#rngAutoScrollSpeed');
-    await speedSlider.fill('42');
-    await expect(percentBadge).toHaveText('42%');
-
-    // Botón principal ⚡ activa el scroll
-    const btnAutoScroll = page.locator('#btnToggleAutoScroll');
-    await btnAutoScroll.click();
-    await expect(btnAutoScroll).toHaveClass(/active/);
-    // The header moves with the lyrics; the persistent bottom pause stays reachable.
-    await page.locator('#btnBottomToggleAutoScroll').click();
-    await expect(page.locator('#btnBottomToggleAutoScroll')).toHaveAttribute('aria-pressed', 'false');
-    await expect(btnAutoScroll).not.toHaveClass(/active/);
+    const scroll = page.locator('#btnBottomToggleAutoScroll');
+    const top = () => page.locator('#score-viewport').evaluate(element => element.scrollTop);
+    await scroll.click();
+    await expect(scroll).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(top, { timeout: 5000 }).toBeGreaterThan(8);
+    await scroll.click();
+    await expect(scroll).toHaveAttribute('aria-pressed', 'false');
+    const stopped = await top();
+    await page.waitForTimeout(400);
+    expect(Math.abs(await top() - stopped)).toBeLessThan(2);
   });
 
   test('7. Afinador Cromático Profesional con Clavijeros Reales y Menú de Opciones', async ({ page }) => {
@@ -312,80 +270,46 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(page.locator('.lyrics-song-artist')).toContainText(/Katy Perry/i);
   });
 
-  test('9. Pestaña de Ajustes Globales (Mano Zurdo/Diestro, Calibración 440/432Hz y Copias de Seguridad)', async ({ page }) => {
-    const navSettings = page.locator('.nav-tab-btn[data-tab="settings"]');
-    await expect(navSettings).toBeVisible();
-    await navSettings.click();
+  test('9. Ajustes: zurdo, afinación a 432 Hz y copia de seguridad descargada', async ({ page }) => {
+    await page.locator('.nav-tab-btn[data-tab="settings"]').click();
+    await expect(page.locator('.settings-view-wrapper')).toBeVisible();
 
-    const settingsWrapper = page.locator('.settings-view-wrapper');
-    await expect(settingsWrapper).toBeVisible();
+    const leftHanded = page.locator('#btnSettingsLeftHanded');
+    await expect(leftHanded).toHaveAttribute('aria-checked', 'false');
+    await leftHanded.click();
+    await expect(leftHanded).toHaveAttribute('aria-checked', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('app_lefthanded'))).toBe('true');
 
-    // Probar Switch Zurdo / Diestro
-    const chkLeftHanded = page.locator('#chkSettingsLeftHanded');
-    await expect(chkLeftHanded).toBeVisible();
-    await chkLeftHanded.check();
+    await choose(page, 'settingsTuning', '432');
+    expect(await page.evaluate(() => localStorage.getItem('app_master_tuning'))).toBe('432');
 
-    // Probar Calibración 440/432Hz
-    await page.locator('#settingsAdvanced > summary').click();
-    const selTuning = page.locator('#selSettingsMasterTuning');
-    await expect(selTuning).toBeVisible();
-    await selTuning.selectOption('432');
-
-    // Probar botón de recuperación de contraseña
-    const btnRecover = page.locator('#btnRecoverPassword');
-    await expect(btnRecover).toBeVisible();
-    await btnRecover.click();
+    const [copy] = await Promise.all([page.waitForEvent('download'), page.locator('#btnExportBackup').click()]);
+    expect(copy.suggestedFilename()).toMatch(/\.(agytab|json|tabsbackup)$/);
   });
 
-  test('10. Zoom de Fuente Reactivo con Porcentaje, Botón Volver, Calculadora de Cejilla y Círculo de Quintas', async ({ page }) => {
-    // 1. Abrir canción
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Imagine Dragons');
-    const songCard = page.locator('.song-card', { hasText: /Imagine Dragons|Believer/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
+  test('10. Tamaño de letra, vuelta al catálogo, cejilla y círculo de quintas', async ({ page }) => {
+    await openSong(page, 'Imagine Dragons', /Imagine Dragons|Believer/i);
+    await expect(page.locator('#transport-container')).toBeHidden();
+    await expect(page.locator('#songInfoStrip')).toBeHidden();
 
-    // 2. Verificar que el Top HUD obsoleto NO se muestra
-    const transportHeader = page.locator('#transport-container');
-    await expect(transportHeader).toBeHidden();
-    const songInfoStrip = page.locator('#songInfoStrip');
-    await expect(songInfoStrip).toBeHidden();
-
-    // 3. Probar Zoom de Fuente Reactivo con Porcentaje visible
     await openSongOptions(page);
-    const percentEl = page.locator('#lblFontScalePercent');
-    await expect(percentEl).toBeVisible();
+    const size = () => page.locator('#lyricsBodyContent .lyrics-content-body').evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+    const before = await size();
+    await page.locator('#btnFontIncr').click();
+    await expect(page.locator('#lblFontScalePercent')).toHaveText('110%');
+    expect(await size()).toBeGreaterThan(before);
+    await page.locator('#btnCloseToolsSheet').click();
 
-    const btnFontIncr = page.locator('#btnFontIncr');
-    await expect(btnFontIncr).toBeVisible();
-    await btnFontIncr.click();
-    await expect(percentEl).toHaveText('110%');
+    await page.locator('#btnBackToExplore').click();
+    await expect(page.locator('.explore-hero')).toBeVisible();
 
-    // 4. Probar Botón Volver al Catálogo
-    const btnBack = page.locator('#btnBackToExplore');
-    await expect(btnBack).toBeVisible();
-    await btnBack.click();
-
-    const exploreHero = page.locator('.explore-hero');
-    await expect(exploreHero).toBeVisible();
-
-    // 5. Probar Círculo de Quintas y Calculadora de Cejilla en Herramientas
-    const navTools = page.locator('.nav-tab-btn[data-tab="tools"]');
-    await navTools.click();
+    await page.locator('.nav-tab-btn[data-tab="tools"]').click();
     await openToolCatalogAdvanced(page);
-
-    const capoCard = page.locator('.premium-list-item[data-tool="capo"]');
-    await expect(capoCard).toBeVisible();
-    await capoCard.locator('[data-preview-action="open-full"]').click();
-    await expect(page.locator('#modal-capo')).toBeVisible();
-    await page.locator('#modal-capo .btn-close-modal').click();
-
-    const circleCard = page.locator('.premium-list-item[data-tool="circle"]');
-    await expect(circleCard).toBeVisible();
-    await circleCard.locator('[data-preview-action="open-full"]').click();
-    await expect(page.locator('#modal-circle')).toBeVisible();
-    await page.locator('#modal-circle .btn-close-modal').click();
+    for (const tool of ['capo', 'circle']) {
+      await page.locator(`.premium-list-item[data-tool="${tool}"] [data-preview-action="open-full"]`).click();
+      await expect(page.locator(`#modal-${tool}`)).toBeVisible();
+      await page.locator(`#modal-${tool} .btn-close-modal`).click();
+    }
   });
 
   test('11. Cero Colisiones de Atajos de Teclado al Escribir y Buscar (Texto, Espacio y Letras de Atajos)', async ({ page }) => {
@@ -437,123 +361,93 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(bodyContent).not.toContainText(/Usa la transposición/i);
   });
 
-  test('13. Modo Atril de Escenario (Ocultación Total de Barra Inferior y HUD Flotante Activo)', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Hotel California');
-    const songCard = page.locator('.song-card', { hasText: /Hotel California/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
+  test('13. Atril: contraste de escenario, barra que se aparta y salida', async ({ page }) => {
+    await openSong(page, 'Hotel California');
+    await page.locator('#btnBottomEnterStage').click();
+    await expect(page.locator('.stage-mode-view')).toBeVisible();
 
-    // 1. Abrir Opciones y activar Modo Atril
-    const btnMoreOptions = page.locator('#btnMoreOptions');
-    await expect(btnMoreOptions).toBeVisible();
-    await btnMoreOptions.click();
+    // Negro puro, letra blanca y acordes amarillos: lo que se lee de lejos en un escenario.
+    const colours = await page.evaluate(() => ({
+      background: getComputedStyle(document.querySelector('#score-viewport')).backgroundColor,
+      lyrics: getComputedStyle(document.querySelector('.lyrics-word')).color,
+      chords: getComputedStyle(document.querySelector('.chord-badge')).color,
+    }));
+    expect(colours).toEqual({ background: 'rgb(0, 0, 0)', lyrics: 'rgb(255, 255, 255)', chords: 'rgb(255, 215, 0)' });
 
-    const btnEnterStage = page.locator('#btnEnterStageMode');
-    await page.locator('.song-advanced-options summary').click();
-    await expect(btnEnterStage).toBeVisible();
-    await btnEnterStage.click();
+    // La navegación desaparece y queda la barra del atril.
+    await expect(page.locator('.nav-tab-btn').first()).toBeHidden();
+    const dock = page.locator('.song-dock.is-stage-dock');
+    await expect(dock).toBeVisible();
 
-    // 2. Verificar que la barra inferior está COMPLETAMENTE OCULTA
-    const bottomNav = page.locator('.bottom-nav-bar');
-    await expect(bottomNav).toBeHidden();
+    // Al correr el scroll la barra se aparta; tocar la letra lo para y la barra vuelve.
+    await page.locator('#btnBottomToggleAutoScroll').click();
+    await expect(page.locator('body')).toHaveClass(/is-stage-quiet/, { timeout: 6000 });
+    await expect(dock).toBeHidden();
+    await page.locator('.lyrics-section-header').first().dispatchEvent('click');
+    await expect(dock).toBeVisible();
+    await expect(page.locator('#btnBottomToggleAutoScroll')).toHaveAttribute('aria-pressed', 'false');
 
-    // 3. Verificar que aparece el HUD flotante de Modo Atril
-    const stageHud = page.locator('.stage-floating-hud');
-    await expect(stageHud).toBeVisible();
+    // Con la letra andando, tocar un acorde también la para; con ella quieta, enseña cómo se pone.
+    const chord = page.locator('#lyricsBodyContent .chord-badge').first();
+    await page.locator('#btnBottomToggleAutoScroll').click();
+    await chord.dispatchEvent('click');
+    await expect(page.locator('#btnBottomToggleAutoScroll')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#chordPopoverCard')).toHaveCount(0);
+    await chord.click();
+    await expect(page.locator('#chordPopoverCard')).toBeVisible();
+    await page.keyboard.press('Escape');
 
-    // 4. Probar salir de Modo Atril
-    const btnExitStage = page.locator('#btnExitStageMode');
-    await expect(btnExitStage).toBeVisible();
-    await btnExitStage.click();
+    await page.locator('#btnStageLight').click();
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('#score-viewport')).backgroundColor)).toBe('rgb(255, 255, 255)');
 
-    // 5. Verificar que la barra inferior vuelve a estar visible
-    await expect(bottomNav).toBeVisible();
-    await expect(stageHud).toBeHidden();
+    await page.locator('#btnExitStageMode').click();
+    await expect(page.locator('.stage-mode-view')).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveClass(/is-stage/);
   });
 
-  test('14. Cifrado Latino (Do, Re, Mi) y Selección de Notación', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Let It Be');
-    const songCard = page.locator('.song-card', { hasText: /Let It Be/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-
-    // Esperar que la canción cargue y no haya toasts bloqueantes
-    await page.waitForFunction(() => document.querySelectorAll('.toast-visible').length === 0, null, { timeout: 15_000 });
-
-    // 1. Abrir el dropdown de Opciones
-    const btnMoreOptions = page.locator('#btnMoreOptions');
-    await expect(btnMoreOptions).toBeVisible({ timeout: 5000 });
-    await btnMoreOptions.click();
-
-    const selNotation = page.locator('#selSongNotation');
-    await expect(selNotation).toBeVisible({ timeout: 5000 });
-    await selNotation.selectOption('latin');
-
-    // 2. Verificar que los acordes cambian a notación latina
-    const chordBadge = page.locator('.chord-badge').first();
-    await expect(chordBadge).toBeVisible();
-    const chordText = await chordBadge.textContent();
-    expect(chordText).toMatch(/Do|Sol|La|Fa|Re|Mi|Si/);
-  });
-
-  test('15. Patrón de Rasgueo Prominente y Acordes Utilizados Interactivos con Diagramas Desplegables', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Wonderwall');
-    const songCard = page.locator('.song-card', { hasText: /Wonderwall/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-
-    // 1. Verificar presencia de la Franja de Ritmo & Acordes Utilizados
-    const rhythmStrip = page.locator('.song-meta-rhythm-strip');
-    await expect(rhythmStrip).toBeVisible();
-
-    // 2. Verificar presencia de la barra de rasgueo y los acordes utilizados
-    await page.locator('.practice-strumming > summary').click();
-    await expect(page.locator('.strumming-pattern-card')).toBeVisible();
-    await expect(page.locator('.song-used-chords-bar')).toBeVisible();
-
-    // 3. Abrir el acordeón para ver diagramas completos si se desea
-    const diagramsAccordion = page.locator('.chords-diagrams-accordion');
-    await expect(diagramsAccordion).toBeVisible();
-    await diagramsAccordion.locator('summary').click();
-
-    const chordCards = diagramsAccordion.locator('.song-chord-visual-card');
-    await expect(chordCards.first()).toBeVisible();
-    const count = await chordCards.count();
-    expect(count).toBeGreaterThan(2);
-
-    // 4. Verificar que los diagramas SVG están renderizados
-    const svgDiagram = chordCards.first().locator('svg.chord-diagram-svg');
-    await expect(svgDiagram).toBeVisible();
-
-    // 5. Probar clic en tarjeta para escuchar sonido
-    await chordCards.first().click();
-  });
-
-  test('16. Grabador de Audio de Ensayos / Directos (Grabación, Temporizador y Descarga de Toma)', async ({ page }) => {
-    const heroSearch = page.locator('#exploreSearchInput');
-    await heroSearch.fill('Perfect');
-    const songCard = page.locator('.song-card', { hasText: /Perfect/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-
-    // Esperar que no haya toasts bloqueantes
-    await page.waitForFunction(() => document.querySelectorAll('.toast-visible').length === 0, null, { timeout: 15_000 });
-
-    // 1. Probar botón de Grabación Rápida con la interacción del usuario.
+  test('14. Cifrado latino y en grados desde el menú, sin cerrarlo', async ({ page }) => {
+    await openSong(page, 'Let It Be');
     await openSongOptions(page);
-    const btnRecord = page.locator('#btnQuickRecordAction');
-    await expect(btnRecord).toBeVisible({ timeout: 5000 });
-    await btnRecord.click();
+    await choose(page, 'songNotation', 'latin');
+    const chord = page.locator('#lyricsBodyContent .chord-badge').first();
+    await expect(chord).toHaveText('Do');
+    await expect(chord).toHaveAttribute('aria-label', /Ver acorde Do/);
+    // Cambia con el menú abierto: no se cierra ni se pierde el sitio.
+    await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toBeVisible();
+    await choose(page, 'songNotation', 'degrees');
+    await expect(chord).toHaveText('I');
+  });
 
-    // 2. El botón debe seguir siendo visible
-    await expect(btnRecord).toBeVisible();
+  test('15. Diagramas de los acordes de la canción y práctica del rasgueo', async ({ page }) => {
+    await openSong(page, 'Wonderwall');
+    const strip = page.locator('.song-chords');
+    await expect(strip.locator('.used-chord-pill').first()).toBeVisible();
+    await page.locator('#btnToggleDiagrams').click();
+    const cards = strip.locator('.song-chord-visual-card');
+    expect(await cards.count()).toBeGreaterThan(2);
+    await expect(cards.first().locator('svg.chord-diagram-svg')).toBeVisible();
+    await cards.first().click();
+
+    const strumming = page.locator('.practice-strumming');
+    await strumming.locator('summary').click();
+    expect(await strumming.locator('.strum-cells i').count()).toBeGreaterThanOrEqual(8);
+    const before = await strumming.locator('.strum-cells').getAttribute('aria-label');
+    await strumming.locator('label:has(> input:not(:checked))').first().click();
+    expect(await strumming.locator('.strum-cells').getAttribute('aria-label')).not.toBe(before);
+    await strumming.locator('#btnPreviewStrumming').click();
+    await expect(strumming.locator('#btnPreviewStrumming')).toHaveText('Parar');
+    await strumming.locator('#btnPreviewStrumming').click();
+  });
+
+  test('16. Grabar: se elige audio o vídeo y se puede cancelar', async ({ page }) => {
+    await openSong(page, 'Perfect');
+    await page.locator('#btnBottomToggleRecord').click();
+    const sheet = page.locator('#recordingChoice');
+    await expect(sheet.getByRole('dialog')).toBeVisible();
+    await expect(sheet.locator('[data-recording-choice]')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('#btnBottomToggleRecord')).toBeFocused();
   });
 
   test('17. Catálogo Precargado Masivo de Ariana Grande y Búsqueda Universal Instantánea', async ({ page }) => {
@@ -727,17 +621,14 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
   test('23. Preferencia sostenidos/bemoles persistente en Ajustes', async ({ page }) => {
     await page.locator('.nav-tab-btn[data-tab="settings"]').click();
-    await page.locator('#settingsAdvanced > summary').click();
-    const preference = page.locator('#selSettingsAccidentals');
-    await expect(preference).toBeVisible();
-    await preference.selectOption('flats');
+    await choose(page, 'settingsAccidentals', 'flats');
     await expect.poll(() => page.evaluate(() => localStorage.getItem('app_accidental_preference'))).toBe('flats');
 
     await page.evaluate(() => localStorage.removeItem('tabs_chords_music_session_v1'));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('.nav-tab-btn[data-tab="settings"]'));
     await page.evaluate(() => document.querySelector('.nav-tab-btn[data-tab="settings"]')?.click());
-    await expect(page.locator('#selSettingsAccidentals')).toHaveValue('flats');
+    await expect(page.locator('input[name="settingsAccidentals"][value="flats"]')).toBeChecked();
   });
 
   test('24. Metrónomo integrado en visor de canciones: control compacto, ajustes y count-in', async ({ page }) => {
@@ -807,203 +698,73 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(btnMetroPlay).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('25. Reproducción simultánea: Metrónomo + YouTube + Auto-scroll + Modo Atril', async ({ page }) => {
-    await page.locator('#exploreSearchInput').fill('Blackbird');
-    const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-    await expect(page.locator('.lyrics-chords-container')).toBeVisible({ timeout: 10000 });
+  test('25. Metrónomo, scroll, vídeo original y atril a la vez', async ({ page }) => {
+    await openSong(page, 'Blackbird');
+    const metronome = page.locator('#btnBottomMetronomePlay');
+    const scroll = page.locator('#btnBottomToggleAutoScroll');
+    await metronome.click();
+    await expect(metronome).toHaveAttribute('aria-pressed', 'true');
+    await scroll.click();
+    await expect(scroll).toHaveAttribute('aria-pressed', 'true');
 
-    // 1. Iniciar Metrónomo
-    await page.locator('#btnBottomMetronomePlay').click();
-    await expect(page.locator('#btnBottomMetronomePlay')).toHaveAttribute('aria-pressed', 'true');
-
-    // 2. Iniciar Auto-Scroll
-    await page.locator('#btnBottomToggleAutoScroll').click();
-    await expect(page.locator('#btnBottomToggleAutoScroll')).toHaveClass(/active/);
-
-    // Focusing a control pauses auto-scroll so it remains reachable by keyboard.
-    await page.locator('#btnToggleYouTube').focus();
-    await expect(page.locator('#btnBottomToggleAutoScroll')).toHaveAttribute('aria-pressed', 'false');
-    // 3. Abrir reproductor YouTube modal
+    // El vídeo original se abre encima sin perder la canción.
     await page.locator('#btnToggleYouTube').click();
     await expect(page.locator('#youtubeCompanion')).toBeVisible();
     await page.locator('#btnCloseYouTube').click();
 
-    // 4. Entrar en Modo Atril
+    // En el atril siguen el metrónomo y sus controles.
     await page.locator('#btnBottomEnterStage').click();
     await expect(page.locator('.stage-mode-view')).toBeVisible();
-
-    const stageMetroToggle = page.locator('#btnStageMetronomeToggle');
-    await expect(stageMetroToggle).toBeVisible();
-    await expect(stageMetroToggle).toHaveAttribute('aria-pressed', 'true');
-
-    // Ajustar BPM en modo atril
-    await page.locator('#btnStageMetronomeIncr').click();
-    await expect(page.locator('#lblStageMetronomeBpm')).toBeVisible();
-
-    // Salir de Modo Atril
+    await expect(metronome).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#btnExitStageMode').click();
-    await expect(page.locator('.stage-mode-view')).not.toBeVisible();
+    await expect(page.locator('.stage-mode-view')).toHaveCount(0);
 
-    // 5. Detener Auto-Scroll y Metrónomo
-    const scrollControl = page.locator('#btnBottomToggleAutoScroll');
-    if (await scrollControl.getAttribute('aria-pressed') === 'true') await scrollControl.click();
-    await expect(scrollControl).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('#btnBottomMetronomePlay').click();
-    await expect(page.locator('#btnBottomMetronomePlay')).toHaveAttribute('aria-pressed', 'false');
-
-    // Volver a explorar detiene cualquier actividad
+    // Volver a explorar lo para todo.
     await page.locator('#btnBackToExplore').click();
     await expect(page.locator('#explore-view-container')).toHaveClass(/active-view/);
   });
 
-  test('26. Validación completa: Letra real de Killer Queen de Queen sin puntos, metrónomo superior, scroll cluster y botón Abrir', async ({ page }) => {
-    // 1. Tarjetas del repertorio muestran solo 'Abrir'
-    const openButtons = page.locator('.btn-select-song');
-    await expect(openButtons.first()).toBeVisible();
-    const firstButtonText = await openButtons.first().locator('.song-open-label').innerText();
-    expect(firstButtonText.trim()).toBe('Abrir');
+  test('26. Killer Queen: letra guardada completa y metrónomo desde el menú', async ({ page }) => {
+    await openSong(page, 'Killer Queen');
+    const lyrics = page.locator('#lyricsBodyContent');
+    for (const word of [/Moët/i, /Chandon/i, /caviar/i, /cigarettes/i, /Killer/i, /Queen/i]) await expect(lyrics).toContainText(word);
+    await expect(lyrics).not.toContainText(/Letra disponible para tocar/i);
 
-    // 2. Cargar Killer Queen de Queen
-    await page.locator('#exploreSearchInput').fill('Killer Queen');
-    const songCard = page.locator('.song-card', { hasText: /Killer Queen/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
-    await expect(page.locator('.lyrics-chords-container')).toBeVisible({ timeout: 10000 });
-
-    // 3. Verificar que la letra tiene el texto real de Queen y NO texto de relleno ni puntos de compás
-    const lyricsContainer = page.locator('#lyricsBodyContent');
-    await expect(lyricsContainer).toBeVisible();
-    await expect(lyricsContainer).toContainText(/Moët/i);
-    await expect(lyricsContainer).toContainText(/Chandon/i);
-    await expect(lyricsContainer).toContainText(/caviar/i);
-    await expect(lyricsContainer).toContainText(/cigarettes/i);
-    await expect(lyricsContainer).toContainText(/Killer/i);
-    await expect(lyricsContainer).toContainText(/Queen/i);
-    await expect(lyricsContainer).not.toContainText(/Letra disponible para tocar/i);
-
-    // 4. Botón de Metrónomo en la cabecera superior de la canción
     await openSongOptions(page);
-    const topMetroBtn = page.locator('#btnSongTopMetronome');
-    await expect(topMetroBtn).toBeVisible();
-    await topMetroBtn.click();
-    const metroOverlay = page.locator('#songMetronomeOverlay');
-    await expect(metroOverlay).toBeVisible();
+    await page.locator('#btnSongTopMetronome').click();
+    await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toHaveCount(0);
+    const metronome = page.locator('#songMetronomeOverlay');
+    await expect(metronome).toBeVisible();
     await page.locator('#btnCloseSongMetronome').click();
-    await expect(metroOverlay).not.toBeVisible();
-
-    // 5. Cluster de Auto-Scroll en barra inferior con controles de velocidad
-    const scrollCluster = page.locator('.nav-player-autoscroll-cluster');
-    await expect(scrollCluster).toBeVisible();
-    await page.locator('#btnOpenSpeedPanel').click();
-    const speedBadge = page.locator('#lblAutoScrollPercent');
-    await expect(speedBadge).toBeVisible();
-    const btnSpeedIncr = page.locator('#btnAutoScrollIncr');
-    const btnSpeedDecr = page.locator('#btnAutoScrollDecr');
-
-    const initialSpeedText = await speedBadge.innerText();
-    const initialSpeed = parseInt(initialSpeedText, 10);
-    await btnSpeedIncr.click();
-    await expect(speedBadge).toHaveText(`${initialSpeed + 5}%`);
-    await btnSpeedDecr.click();
-    await expect(speedBadge).toHaveText(`${initialSpeed}%`);
-
-    // Iniciar y pausar scroll desde el cluster
-    const btnToggleScroll = page.locator('#btnBottomToggleAutoScroll');
-    await btnToggleScroll.click();
-    await expect(btnToggleScroll).toHaveClass(/active/);
-    await btnToggleScroll.click();
-    await expect(btnToggleScroll).not.toHaveClass(/active/);
+    await expect(metronome).toHaveCount(0);
   });
 
-  test('26. Verificación de Jerarquía Header y Diccionario de Voicings Moderno', async ({ page }) => {
-    await page.locator('#exploreSearchInput').fill('Blackbird');
-    const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
+  test('26. Un solo selector Tocar/Cantar y posiciones del acorde', async ({ page }) => {
+    await openSong(page, 'Blackbird');
+    // Tocar y Cantar están en un solo sitio, no repetidos en el menú.
+    const modes = page.locator('#btnPlaySingToggle');
+    await expect(modes).toHaveCount(1);
+    await expect(modes).toHaveAttribute('aria-checked', 'false');
+    await expect(modes.locator('[data-mode="play"]')).toHaveText('Tocar');
+    await expect(modes.locator('[data-mode="sing"]')).toHaveText('Cantar');
+    await openSongOptions(page, { advanced: true });
+    const menu = page.locator('#lyricsToolsBottomSheetOverlay');
+    await expect(menu.getByText(/^(Tocar|Cantar|Modo cantar)$/)).toHaveCount(0);
+    await expect(menu.locator('#btnQuickExportPdf')).toBeVisible();
+    await page.locator('#btnCloseToolsSheet').click();
 
-    await expect(page.locator('.lyrics-chords-container')).toBeVisible({ timeout: 10000 });
-
-    // 1. Verificar que el Toggle Tocar / Cantar está en la fila del título (lyrics-hero-row)
-    const heroRow = page.locator('.lyrics-hero-row');
-    await expect(heroRow).toBeVisible();
-    const heroModeToggle = heroRow.locator('.performance-mode-segmented-control');
-    await expect(heroModeToggle).toBeVisible();
-    const btnPlayMode = heroModeToggle.locator('.btn-mode-toggle[data-mode="play"]');
-    const btnSingMode = heroModeToggle.locator('.btn-mode-toggle[data-mode="sing"]');
-    await expect(btnPlayMode).toBeVisible();
-    await expect(btnSingMode).toBeVisible();
-    await expect(btnPlayMode).toHaveText(/Tocar/i);
-    await expect(btnSingMode).toHaveText(/Cantar/i);
-
-    // 2. Verificar que la extensión de instrumento está acoplada al modo tocar
-    const instExtension = heroRow.locator('#heroInstrumentExtension');
-    await expect(instExtension).toBeVisible();
-    await expect(instExtension).toHaveClass(/is-expanded/);
-    const instPills = instExtension.locator('.btn-hero-inst-pill');
-    await expect(instPills).toHaveCount(3);
-
-    // 3. Verificar botones directos en la barra superior
-    const navToolsRow = page.locator('.lyrics-nav-tools-row');
-    if (await navToolsRow.locator('#btnToggleScoreView').isVisible()) {
-      await expect(navToolsRow.locator('#btnToggleScoreView')).toBeVisible();
-      await openSongOptions(page);
-      await expect(page.locator('#btnQuickExportPdf')).toBeVisible();
-      await page.locator('#btnCloseToolsSheet').click();
-    }
-
-    // 4. Abrir Popover de Acorde
-    const chordBadge = page.locator('.chord-badge').first();
-    await chordBadge.click();
-
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
-
-    // 4. Verificar encabezado, coincidencia exacta de nombre en diagrama y botón [X]
-    await expect(popover.locator('.chord-popover-badge')).toHaveText(/DICCIONARIO DE VOICINGS/i);
-    const popoverTitle = await popover.locator('.chord-popover-name').textContent();
-    const diagramTitle = await popover.locator('.chord-diagram-title').textContent();
-    expect(diagramTitle).toContain(popoverTitle.trim());
-
-    const btnCloseX = popover.locator('#btnPopoverXClose');
-    await expect(btnCloseX).toBeVisible();
-
-    // 5. Verificar sección de Posiciones en el Mástil (Plegable por defecto)
-    const voicingsSection = popover.locator('.chord-popover-voicings-section');
-    await expect(voicingsSection).toBeVisible();
-    
-    // Desplegar más opciones si está plegado
-    const btnFold = voicingsSection.locator('#btnToggleVoicingsFold');
-    if (await btnFold.isVisible()) {
-      await btnFold.click();
-    }
-
-    const voicingCards = voicingsSection.locator('.btn-voicing-card');
-    const count = await voicingCards.count();
-    expect(count).toBeGreaterThanOrEqual(1);
-
-    // Primera posición activa por defecto
-    await expect(voicingCards.first()).toHaveClass(/active/);
-
-    // Si hay más de una posición, hacer clic en la segunda y verificar cambio de estado
-    if (count > 1) {
-      await voicingCards.nth(1).click();
-      await expect(voicingCards.nth(1)).toHaveClass(/active/);
-      await expect(voicingCards.first()).not.toHaveClass(/active/);
-    }
-
-    // 6. Cambiar a Piano y verificar que las posiciones cambian a Inversiones
-    const btnPiano = popover.locator('.btn-popover-inst[data-popinst="piano"]');
-    await btnPiano.click();
-    await expect(popover.locator('.voicings-section-title')).toContainText(/Inversiones/i);
-
-    // 7. Cerrar con [X]
-    await btnCloseX.click();
-    await expect(popover).toBeHidden();
+    await page.locator('#lyricsBodyContent .chord-badge').first().click();
+    const card = page.locator('#chordPopoverCard');
+    const positions = card.locator('[data-voicing]');
+    await expect(positions.first()).toHaveAttribute('aria-pressed', 'true');
+    const drawing = () => card.locator('#popoverDiagramBox').innerHTML();
+    const first = await drawing();
+    await positions.nth(1).click();
+    await expect(positions.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(positions.first()).toHaveAttribute('aria-pressed', 'false');
+    expect(await drawing()).not.toBe(first);
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
   });
 
   test('27. Unificación total de alteraciones: coherencia estricta entre título y diagrama (# vs b)', async ({ page }) => {

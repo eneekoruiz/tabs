@@ -3,6 +3,7 @@
 // entrenador de tempo del Play Along.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { choose } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(90000);
@@ -29,7 +30,7 @@ test('la canción muestra su tonalidad y los acordes como grados, también trans
   expect(await badges()).toEqual(['C', 'G7', 'C', 'C']);
 
   await openOptions(page);
-  await page.locator('#selSongNotation').selectOption('degrees');
+  await choose(page, 'songNotation', 'degrees');
   await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toBeVisible();
   expect(await badges()).toEqual(['I', 'V7', 'I', 'I']); // intro C G7 C, luego «Silent night»
   await expect(page.locator('#lyricsBodyContent .chord-badge').nth(1)).toHaveAttribute('aria-label', 'Ver acorde G7 (V7)');
@@ -44,7 +45,7 @@ test('la canción muestra su tonalidad y los acordes como grados, también trans
   // Al pulsar un grado se ve el acorde real.
   await page.locator('#btnCloseToolsSheet').click();
   await page.locator('#lyricsBodyContent .chord-badge').nth(1).click();
-  await expect(page.locator('.chord-popover, [role="dialog"]').filter({ hasText: /A7/ }).first()).toBeVisible();
+  await expect(page.locator('#chordPopoverCard .chord-card-name')).toHaveText('A7');
   expect(errors).toEqual([]);
 });
 

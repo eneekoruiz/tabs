@@ -7,11 +7,25 @@ export async function waitForSong(page) {
   await expect(page.locator('.lyrics-song-title')).not.toHaveText('Selecciona una canción');
 }
 
+/** Busca una canción y la abre como lo haría cualquiera: escribir y tocar el primer resultado. */
+export async function openSong(page, query, title = query) {
+  await page.locator('#exploreSearchInput').fill(query);
+  const card = page.locator('.song-card', { hasText: title instanceof RegExp ? title : new RegExp(title, 'i') }).locator('.btn-select-song').first();
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await card.click();
+  await waitForSong(page);
+}
+
+/** Elige una opción de un grupo de segmentos (los radios están ocultos bajo su etiqueta). */
+export async function choose(page, group, value) {
+  await page.locator(`label:has(> input[name="${group}"][value="${value}"])`).click();
+  await expect(page.locator(`input[name="${group}"][value="${value}"]`)).toBeChecked();
+}
+
 export async function openSongOptions(page, { advanced = false } = {}) {
   await waitForSong(page);
   await page.locator('#btnMoreOptions').click();
-  const reading = page.locator('#songReadingOptions');
-  if (await reading.count() && !(await reading.evaluate(element => element.open))) await reading.locator('summary').click();
+  await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toBeVisible();
   if (advanced) {
     const details = page.locator('.song-advanced-options');
     if (!(await details.evaluate(element => element.open))) await details.locator('summary').click();

@@ -119,7 +119,7 @@ async function inspectLayout() {
         const topElement = document.elementFromPoint(x, y);
         const isNativeRange = element.matches('input[type="range"]');
         const isScrollableContentUnderNav = Boolean(topElement?.closest('.bottom-nav-bar') && element.closest('.view-container'));
-        const isModalOccluded = Boolean(topElement?.closest('[role="dialog"], [aria-modal="true"], .youtube-companion-overlay, .song-metronome-overlay'));
+        const isModalOccluded = Boolean(topElement?.closest('[role="dialog"], [aria-modal="true"], .tc-sheet-overlay'));
         const usable = isNativeRange
           || isScrollableContentUnderNav
           || isModalOccluded
@@ -268,14 +268,11 @@ try {
       await search.sendKeys('Blackbird');
       await clickSongByText('Blackbird', 10_000);
       await waitForVisible('.lyrics-chords-container', 15_000);
-      const fontIncrease = await waitForVisible('#btnFontIncr', 10_000);
-      await driver.executeScript(
-        (element) => element.closest('.font-scaler-group')?.scrollIntoView({ block: 'nearest', inline: 'start' }),
-        fontIncrease
-      );
+      await clickFresh('#btnMoreOptions', 10_000);
       await new Promise((resolve) => setTimeout(resolve, 350));
-      await fontIncrease.click();
-      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      await clickFresh('#btnFontIncr', 10_000);
+      await clickFresh('#btnCloseToolsSheet', 10_000);
+      await new Promise((resolve) => setTimeout(resolve, 350));
 
       await clickFresh('#btnToggleYouTube', 10_000);
       await waitForVisible('#youtubeCompanion', 10_000);

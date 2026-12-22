@@ -59,6 +59,8 @@
 
 .lyrics-song-meta-line { margin-top: 2px; color: var(--tc-ink-3); font-size: .92rem; line-height: 1.42; }
 .lyrics-song-meta-line > span + span::before { content: "·"; margin-inline: .3em .5em; }
+/* «Tono: C» y «Cejilla 5» no se parten; un nombre de grupo largo, sí. */
+.lyrics-song-meta-line > span + span { white-space: nowrap; }
 
 .song-head-modes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 
@@ -643,6 +645,7 @@ body.is-stage.is-stage-light {
 }
 
 body.is-stage .score-viewport { background-color: var(--tc-card); }
+body.is-stage .song-take { display: none; }
 
 .lyrics-chords-container.stage-mode-view {
   width: min(100%, 1040px);
@@ -679,8 +682,22 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
 
 /* ---------- En papel ---------- */
 
+#songbookPrint { display: none; }
+
 @media print {
   @page { margin: 16mm 15mm; }
+  /* En papel siempre hay tinta oscura sobre blanco, sea cual sea el tema de la pantalla. */
+  html body[class] {
+    --tc-paper: #fff;
+    --tc-paper-2: #fff;
+    --tc-card: #fff;
+    --tc-ink: #000;
+    --tc-ink-2: #222;
+    --tc-ink-3: #555;
+    --tc-pencil: #8f2a14;
+    --tc-line: #ccc;
+    --tc-line-strong: #999;
+  }
   html, body, .app-root, .main-workspace, #score-viewport { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; }
   body > :not(.app-root), .app-root > :not(.main-workspace), .main-workspace > :not(#score-viewport),
   .song-head-btn, .song-head-tools, .song-head-modes, .song-chords-toggle, .song-foot, .song-take, .sing-stage-workspace, .stage-head-tools { display: none !important; }
@@ -692,4 +709,23 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
   .lyrics-stanza { break-inside: avoid; }
   .lyrics-song-title, .lyrics-song-meta-line, .lyrics-section-header, .lyrics-word { color: #000; }
   .chord-badge, .used-chord-pill, .song-chord-visual-card { color: #8f2a14 !important; }
+
+  /* Cancionero: una portada, un índice y una canción por hoja. */
+  body.prints-songbook > * { display: none !important; }
+  body.prints-songbook > #songbookPrint { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
+  .songbook-cover { margin: 42mm 0 14mm; }
+  .songbook-cover h1 { margin-bottom: 6mm; font: 600 34pt/1.1 var(--tc-serif); letter-spacing: -.02em; text-wrap: balance; }
+  .songbook-cover p { font-size: 12pt; }
+  .songbook-index { margin: 0; padding: 7mm 0 0 9mm; border-top: .4pt solid #999; }
+  .songbook-index li { padding: 1.6mm 0 1.6mm 2mm; break-inside: avoid; }
+  .songbook-index li::marker { color: #8f2a14; font-variant-numeric: tabular-nums; }
+  .songbook-index span, .songbook-facts span { color: #444; }
+  .songbook-index span::before, .songbook-facts span + span::before { content: " · "; }
+  .songbook-song { break-before: page; }
+  .songbook-song h2:not(.lyrics-section-header) { font: 600 20pt/1.15 var(--tc-serif); letter-spacing: -.015em; }
+  .songbook-chords { display: flex; flex-wrap: wrap; gap: 3mm 5mm; margin: 5mm 0 7mm; }
+  .songbook-chords figure { width: 15mm; margin: 0; text-align: center; break-inside: avoid; }
+  .songbook-chords svg { width: 100%; height: auto; }
+  .songbook-chords figcaption { color: #8f2a14; font-size: 9.5pt; font-weight: 700; }
+  .songbook-note { margin-top: 8mm; }
 }

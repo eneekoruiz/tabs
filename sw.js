@@ -819,6 +819,7 @@ const ASSETS_TO_CACHE = [
   './src/ui/PianoVisualizer.js',
   './src/ui/ProToolbox.js',
   './src/ui/SettingsView.js',
+  './src/ui/Songbook.js',
   './src/ui/SongImporterModal.js',
   './src/ui/SpatialXRHudView.js',
   './src/ui/SpeedTrainer.js',

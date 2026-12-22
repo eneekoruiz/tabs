@@ -1691,6 +1691,8 @@ ${this.isStageMode ? `
     this.container.querySelector('.lyrics-chords-container')?.addEventListener('click', event => {
       const badge = event.target.closest('.chord-badge');
       const card = event.target.closest('.song-chord-visual-card');
+      // En el atril, con la letra andando, tocar es parar aunque el dedo caiga en un acorde.
+      if (badge && this.isStageMode && this.autoScroller.isRunning) { this.autoScroller.stop('toque'); return; }
       if (!badge && !card) { this.handlePageTap(event); return; }
       event.stopPropagation();
       if (card) chordEngine.auditionChord(card.dataset.chord, this.currentInstrument);
@@ -1733,14 +1735,10 @@ ${this.isStageMode ? `
     }
   }
 
+  /** Imprime el repertorio abierto, con el instrumento y el cifrado de ahora. */
   async exportSongbook() {
-    const [{ exporter }, { setlistManager }] = await Promise.all([import('../data/Exporter.js'), import('../data/SetlistManager.js')]);
-    const setlist = setlistManager.getActiveSetlistSongs?.() || [];
-    exporter.exportSongbookPDF({
-      title: setlistManager.getActiveSetlist?.()?.name || 'Cancionero y Repertorio',
-      songs: setlist.length ? setlist : [this.currentSong].filter(Boolean),
-      instrument: this.currentInstrument,
-    });
+    const [{ printSetlist }, { setlistManager }] = await Promise.all([import('./Songbook.js'), import('../data/SetlistManager.js')]);
+    await printSetlist(setlistManager.activeSetlistId, { instrument: this.currentInstrument, notation: this.notationSystem });
   }
 
   async toggleLiveListening() {

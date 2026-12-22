@@ -62,8 +62,13 @@ export class ChordSvgRenderer {
       }
     }
     if (!rows.length) add(this._findSlashVoicing(spec, instrument));
-    voicingCache.set(cacheKey, rows);
-    return rows;
+    // La primera es la que se aprende antes, salvo que quede arriba del todo habiendo otra
+    // junto a la cejuela; las demás, subiendo por el mástil.
+    const isHigh = rows.length && lowestFret(rows[0].frets) > (instrument === 'ukulele' ? 4 : 5);
+    const byFret = (a, b) => lowestFret(a.frets) - lowestFret(b.frets);
+    const ordered = (isHigh ? rows.sort(byFret) : [...rows.slice(0, 1), ...rows.slice(1).sort(byFret)]).map((row, index) => ({ ...row, index }));
+    voicingCache.set(cacheKey, ordered);
+    return ordered;
   }
 
   /** Dedo de cada cuerda: la cejilla con el 1 y el resto en orden de traste, como se escribe siempre. */

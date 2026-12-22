@@ -218,7 +218,7 @@ class AppV2 {
   setupGestureControls() {
     // Evitar zoom involuntario en botones de interfaz con doble clic
     document.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.chord-badge, .btn-popover-inst, button, .lyrics-line, .lyrics-chords-container, .nav-tab-btn')) {
+      if (e.target.closest('.chord-badge, button, .lyrics-line, .lyrics-chords-container, .nav-tab-btn')) {
         e.preventDefault();
       }
     });

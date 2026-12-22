@@ -87,13 +87,15 @@ test('dialogs trap focus, close with Escape and return to their trigger', async 
   await openSongOptions(page);
   await page.locator('#btnSongTopMetronome').click();
   await expect(page.locator('#btnCloseSongMetronome')).toBeFocused();
+  // Hacia atrás desde el primero se llega al último, y de ahí otra vez al primero.
   await page.keyboard.press('Shift+Tab');
-  await expect(page.locator('#btnSongMetroToggle')).toBeFocused();
+  await expect(page.locator('[data-metro-countin="4"]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#btnCloseSongMetronome')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#songMetronomeOverlay')).toBeHidden();
-  await expect(page.locator('#btnSongTopMetronome')).toBeFocused();
+  // El menú ya se cerró al elegir: el foco vuelve al botón que lo abrió.
+  await expect(page.locator('#btnMoreOptions')).toBeFocused();
   await page.locator('#btnToggleYouTube').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#youtubeCompanion')).toBeHidden();
@@ -161,7 +163,7 @@ for (const width of [375, 768, 834, 1440]) {
     testInfo.setTimeout(120000);
     await page.setViewportSize({ width, height: 960 });
     await loadPractice(page);
-    const bounds = await page.locator('.lyrics-header-tools-group').evaluate(element => [...element.querySelectorAll('button, select')]
+    const bounds = await page.locator('.song-head').evaluate(element => [...element.querySelectorAll('button, select')]
       .filter(node => node.getClientRects().length).map(node => ({ id: node.id, left: node.getBoundingClientRect().left, right: node.getBoundingClientRect().right })));
     for (const control of bounds) {
       expect(control.left, control.id).toBeGreaterThanOrEqual(0);
@@ -178,13 +180,17 @@ for (const width of [375, 768, 834, 1440]) {
     await page.screenshot({ path: testInfo.outputPath('karaoke.png') });
     await page.locator('#btnMoreOptions').click();
     await expect(page.locator('#btnCloseToolsSheet')).toBeFocused();
-    await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toHaveAttribute('role','region');
+    const menu = page.locator('#lyricsToolsBottomSheetOverlay');
+    await expect(menu.getByRole('dialog', { name: 'Ensayo de sincronización' })).toHaveAttribute('aria-modal', 'true');
+    // El foco da la vuelta dentro de la ventana, sin salir a la canción de detrás.
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('.song-advanced-options > summary')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#btnGuiderPlay')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#btnGuiderSing')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#songReadingOptions > summary')).toBeFocused();
+    await expect(page.locator('#btnCloseToolsSheet')).toBeFocused();
+    const card = await menu.getByRole('dialog').boundingBox();
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(width);
+    await page.waitForTimeout(350);
     const optionsAudit = await new AxeBuilder({ page }).include('#lyricsToolsBottomSheetOverlay').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(optionsAudit.violations).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('options.png') });

@@ -4,6 +4,7 @@
  * No guarda estado propio: lee la vista en `sync()` y le pide los cambios. Al vivir fuera
  * de ella, transponer o cambiar de cifrado repinta la letra sin cerrar ni mover el menú.
  */
+import { setlistManager } from '../../data/SetlistManager.js';
 import { Sheet } from '../Sheet.js';
 import { glyph } from '../Glyphs.js';
 import { SCROLL_RATES, formatRate } from './SongAutoScroller.js';
@@ -58,6 +59,7 @@ export class SongMenu {
   actions() {
     const { view } = this;
     const tool = name => () => events.emit(name);
+    const setlist = setlistManager.getActiveSetlist();
     return {
       // Atril, scroll y grabar no se repiten aquí: están siempre a la vista en la barra de abajo.
       main: [
@@ -88,7 +90,7 @@ export class SongMenu {
         ]],
         ['Exportar', [
           ['btnExportChordPro', 'file', 'ChordPro (.cho), con la transposición actual', () => view.exportChordPro()],
-          ['btnExportSongbookPDF', 'book', 'Cancionero completo en PDF', () => view.exportSongbook()],
+          ...(setlist?.songIds.length ? [['btnExportSongbookPDF', 'book', `Repertorio «${setlist.name}» en PDF`, () => view.exportSongbook()]] : []),
         ]],
       ],
     };

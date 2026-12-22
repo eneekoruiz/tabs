@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import {waitForSong, openSongOptions, useGeneratedGuide } from './helpers/journeys.js';
+import { choose, openSongOptions, useGeneratedGuide, waitForSong } from './helpers/journeys.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -59,51 +59,26 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
   });
 
   test('3. Menú móvil: acciones de ensayo accesibles y tres instrumentos sin recortes', async ({ page }) => {
-    // Abrir una canción
-    const firstCard = page.locator('.discovery-song-card').first();
-    await firstCard.click();
+    await page.locator('.discovery-song-card').first().click();
     await waitForSong(page);
 
-    const lyricsContainer = page.locator('.lyrics-chords-container');
-    await expect(lyricsContainer).toBeVisible({ timeout: 10000 });
-
-    // La barra móvil conserva metrónomo, grabación y zoom; las acciones
-    // secundarias siguen disponibles en el menú, sin ocupar la cabecera.
-    const desktopTools = page.locator('.desktop-header-tool:not(#btnToggleScoreView):not(#btnSongTopMetronome):not(#btnQuickRecordAction):not(.tool-font)');
-    const count = await desktopTools.count();
-    for (let i = 0; i < count; i++) {
-      await expect(desktopTools.nth(i)).toBeHidden();
-    }
-    await openSongOptions(page);
-    for (const id of ['btnSongTopMetronome', 'btnQuickRecordAction', 'btnFontIncr']) {
-      const action = page.locator(`#${id}`);
-      await expect(action).toBeVisible();
-      const box = await action.boundingBox();
+    // Grabar y el metrónomo están siempre a mano, abajo; el resto, en el menú.
+    const inside = async locator => {
+      await expect(locator).toBeVisible();
+      const box = await locator.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(375);
-    }
+      expect(box.height).toBeGreaterThanOrEqual(40);
+    };
+    for (const id of ['btnBottomToggleRecord', 'btnBottomMetronomePlay', 'btnBottomToggleAutoScroll', 'btnBottomEnterStage']) await inside(page.locator(`#${id}`));
 
-    // Comprobar selector de instrumentos visible con los 3 botones en grid
-    const instExtension = page.locator('#heroInstrumentExtension');
-    await expect(instExtension).toBeVisible();
-
-    const guitarBtn = page.locator('.btn-hero-inst-pill[data-inst="guitar"]');
-    const ukeBtn = page.locator('.btn-hero-inst-pill[data-inst="ukulele"]');
-    const pianoBtn = page.locator('.btn-hero-inst-pill[data-inst="piano"]');
-
-    await expect(guitarBtn).toBeVisible();
-    await expect(ukeBtn).toBeVisible();
-    await expect(pianoBtn).toBeVisible();
-
-    // Comprobar que los tres están en pantalla (ninguno cortado fuera del ancho)
-    const boxGuitar = await guitarBtn.boundingBox();
-    const boxPiano = await pianoBtn.boundingBox();
-    expect(boxGuitar.x).toBeGreaterThanOrEqual(0);
-    expect(boxPiano.x + boxPiano.width).toBeLessThanOrEqual(375);
-
-    // Cambiar a Piano
-    await pianoBtn.click();
-    await expect(pianoBtn).toHaveClass(/active/);
+    await openSongOptions(page);
+    for (const id of ['btnSongTopMetronome', 'btnFontIncr', 'btnSongTransposeUp', 'btnSongCapoUp']) await inside(page.locator(`#${id}`));
+    for (const instrument of ['guitar', 'ukulele', 'piano']) await inside(page.locator(`label:has(> input[name="songInstrument"][value="${instrument}"])`));
+    await choose(page, 'songInstrument', 'piano');
+    await page.locator('#btnCloseToolsSheet').click();
+    await page.locator('#btnToggleDiagrams').click();
+    await expect(page.locator('.song-chord-visual-card .piano-svg').first()).toBeVisible();
   });
 
   test('4. Modo Canto / Karaoke: Base armónica y score pausado cuando no reproduce', async ({ page }) => {
@@ -116,44 +91,24 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     // Cambiar a modo cantar
     await page.locator('#btnPlaySingToggle').click();
 
-    // Verificar en el contexto del navegador que el motor de VFX y PitchLane tienen control de reproducción
-    const checkState = await page.evaluate(async () => {
-      const { VFXEngine } = await import('./src/ui/lyrics/VFXEngine.js');
-      const canvas = document.createElement('canvas');
-      const vfx = new VFXEngine(canvas);
-      vfx.start();
-
-      // Al iniciar, isPlaying es false
-      const initialPlaying = vfx.isPlaying;
-      const initialScore = vfx.score;
-
-      // Simular pitch in-tune mientras está en pausa -> el score NO debe avanzar
-      vfx._handlePitch({ accuracyStatus: 'in-tune', centsOffset: 0 });
-      const scoreAfterPausedPitch = vfx.score;
-
-      // Activar reproducción -> registerHit suma puntos
-      vfx.setPlaying(true);
-      vfx.registerHit();
-      const scoreAfterPlayHit = vfx.score;
-
-      // Pausar de nuevo -> no suma
-      vfx.setPlaying(false);
-      vfx.registerHit();
-      const scoreAfterRepause = vfx.score;
-
-      return {
-        initialPlaying,
-        initialScore,
-        scoreAfterPausedPitch,
-        scoreAfterPlayHit,
-        scoreAfterRepause,
+    // Cantar con la canción parada no cuenta para la nota final; sonando, sí.
+    const scored = await page.evaluate(async () => {
+      const { vocalCoachEngine: coach } = await import('/src/audio/VocalCoachEngine.js');
+      const sing = () => {
+        const before = coach.sessionStats.inTuneFrames;
+        for (let i = 0; i < 8; i++) coach._handleVocalDetection({ frequency: 440, clarity: 0.98, rms: 0.2 });
+        return coach.sessionStats.inTuneFrames - before;
       };
+      const wasActive = coach.isPlaybackActive;
+      const paused = sing();
+      coach.isPlaybackActive = true;
+      const playing = sing();
+      coach.isPlaybackActive = wasActive;
+      return { wasActive, paused, playing };
     });
-
-    expect(checkState.initialPlaying).toBe(false);
-    expect(checkState.scoreAfterPausedPitch).toBe(0); // Cero puntos sumados en pausa
-    expect(checkState.scoreAfterPlayHit).toBeGreaterThan(0); // Sumó puntos al reproducir y acertar
-    expect(checkState.scoreAfterRepause).toBe(checkState.scoreAfterPlayHit); // No sumó en pausa
+    expect(scored.wasActive).toBe(false);
+    expect(scored.paused).toBe(0);
+    expect(scored.playing).toBeGreaterThan(0);
 
     // Pulsar reproducir en modo cantar
     await useGeneratedGuide(page);
@@ -162,12 +117,12 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     await btnSingPlay.click();
 
     // Comprobar que AutoScroll NO se activa automáticamente al reproducir en modo cantar
-    const btnAutoScroll = page.locator('#btnToggleAutoScroll');
-    await expect(btnAutoScroll).not.toHaveClass(/active/);
+    const btnAutoScroll = page.locator('#btnBottomToggleAutoScroll');
+    if (await btnAutoScroll.count()) await expect(btnAutoScroll).toHaveAttribute('aria-pressed', 'false');
 
     // Pausar
     await btnSingPlay.click();
-    await expect(btnAutoScroll).not.toHaveClass(/active/);
+    if (await btnAutoScroll.count()) await expect(btnAutoScroll).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('5. Mis Tabs: Favoritas seleccionadas por defecto y sin pestaña Todas', async ({ page }) => {
@@ -186,22 +141,18 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     await expect(allTab).toHaveCount(0);
   });
 
-  test('6. Ajustes Móvil: Interruptor de mano dominante en 1 sola fila horizontal estilo iOS', async ({ page }) => {
-    const navSettings = page.locator('.nav-tab-btn[data-tab="settings"]');
-    await navSettings.click();
-
-    await page.waitForSelector('#chkSettingsLeftHanded', { timeout: 10000 });
-
-    const toggleRow = page.locator('.settings-row-item', { has: page.locator('#chkSettingsLeftHanded') });
-    await expect(toggleRow).toBeVisible();
-
-    // Comprobar que están en la misma fila horizontal (centros Y alineados aproximadamente)
-    const infoBox = await toggleRow.locator('.settings-row-info').boundingBox();
-    const switchBox = await toggleRow.locator('.switch-toggle').boundingBox();
-
-    expect(Math.abs((infoBox.y + infoBox.height / 2) - (switchBox.y + switchBox.height / 2))).toBeLessThan(25);
-    // El switch está a la derecha del texto
-    expect(switchBox.x).toBeGreaterThan(infoBox.x);
+  test('6. Ajustes en el móvil: el interruptor de zurdo es una sola fila y se toca entera', async ({ page }) => {
+    await page.locator('.nav-tab-btn[data-tab="settings"]').click();
+    const row = page.locator('#btnSettingsLeftHanded');
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute('role', 'switch');
+    const [text, knob, whole] = await Promise.all([row.locator('span').first().boundingBox(), row.locator('> i').boundingBox(), row.boundingBox()]);
+    expect(Math.abs((text.y + text.height / 2) - (knob.y + knob.height / 2))).toBeLessThan(25);
+    expect(knob.x).toBeGreaterThan(text.x + text.width - 1);
+    // Se toca la fila entera, no solo el interruptor.
+    expect(whole.height).toBeGreaterThanOrEqual(44);
+    await page.mouse.click(whole.x + 24, whole.y + whole.height / 2);
+    await expect(row).toHaveAttribute('aria-checked', 'true');
   });
 
   test('7. Patrón de Rasgueo Acústico: Ganancia calibrada y audición sin distorsión', async ({ page }) => {
