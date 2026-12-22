@@ -1,4 +1,6 @@
 // All times are milliseconds in the original song, independent of playback speed.
+import { isSung } from '../playalong/PlayAlongModel.js';
+
 const CHORD = /\[([A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\d|\+|\(|\)|°)*)(?:\/[A-G][#b]?)?)\]/g;
 
 export function getKaraokeTempo(value) {
@@ -26,9 +28,11 @@ export function buildKaraokeTimeline(song = {}) {
   for (const raw of source.split(/\r?\n/)) {
     if (!raw.trim() || /^\s*\{.*\}\s*$/.test(raw)) continue;
     const markers = [...raw.matchAll(CHORD)];
-    const text = raw.replace(/\[[^\]]*\]/g, '').trim();
+    const written = raw.replace(/\[[^\]]*\]/g, '').trim();
     // Section labels do not introduce phantom bars; chord-only lines do.
-    if (!text && !markers.length) continue;
+    if (!written && !markers.length) continue;
+    // «♪» es música sin letra: ocupa su compás, pero no es una línea que cantar.
+    const text = isSung(written) ? written : '';
     const words = text ? text.split(/\s+/).length : 0;
     const bars = Math.max(1, markers.length, Math.ceil(words / beatsPerBar));
     const duration = bars * barMs;

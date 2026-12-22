@@ -699,8 +699,16 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
     --tc-line-strong: #999;
   }
   html, body, .app-root, .main-workspace, #score-viewport { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; }
-  body > :not(.app-root), .app-root > :not(.main-workspace), .main-workspace > :not(#score-viewport),
-  .song-head-btn, .song-head-tools, .song-head-modes, .song-chords-toggle, .song-foot, .song-take, .sing-stage-workspace, .stage-head-tools { display: none !important; }
+  body > :not(.app-root),
+.app-root > :not(.main-workspace),
+.main-workspace > :not(#score-viewport),
+.song-head-btn,
+.song-head-tools,
+.song-head-modes,
+.song-chords-toggle,
+.song-foot,
+.song-take,
+.stage-head-tools  { display: none !important; }
   .lyrics-chords-container { width: 100%; min-height: 0; margin: 0; padding: 0; background: #fff; color: #000; }
   .song-head-bar { display: block; margin: 0; }
   .song-chords-row { flex-wrap: wrap; overflow: visible; margin: 0; -webkit-mask-image: none; mask-image: none; }

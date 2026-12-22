@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { openSongOptions, openKaraokeOptions, seekKaraoke, useGeneratedGuide } from './helpers/journeys.js';
+import { choose, openSinging, openSingMusic, openSingSettings, openSongOptions, pauseSinging, playSinging, seekKaraoke, useBand } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120000);
@@ -30,21 +30,31 @@ function silentWav(seconds = 12) {
 
 test('karaoke: real audio clock, LRC import, tempo, seek, pause and persisted recovery', async ({ page }) => {
   await loadPractice(page);
-  await page.locator('#btnPlaySingToggle').click();
-  await expect(page.locator('#btnImportKaraokeBacking')).toBeEnabled();
+  await openSinging(page);
   await page.locator('#karaokeBackingFile').setInputFiles({ name: 'ensayo.wav', mimeType: 'audio/wav', buffer: silentWav() });
-  await expect(page.locator('#karaokeBackingStatus')).toContainText('ensayo.wav');
+  await expect(page.locator('#singBaseStatus')).toContainText('ensayo.wav');
+  await expect(page.locator('input[name="singBase"][value="karaoke"]')).toBeChecked();
+  await openSingMusic(page);
+  await expect(page.locator('#karaokeTimingNote')).toContainText('avanza por cálculo');
+  await expect(page.locator('#karaokeTimingNote')).toContainText('no se puntúa');
+  await page.locator('#btnCloseSingMusic').click();
   await page.locator('#karaokeLyricsFile').setInputFiles({ name: 'ensayo.lrc', mimeType: 'text/plain', buffer: Buffer.from('[00:01.25]Primera frase\n[00:04.00]Segunda frase\n[00:09.50]Final') });
-  await expect(page.locator('#karaokeTimingNote')).toContainText('tiempos aportados');
-  await expect(page.locator('#karaokeTimingNote')).toContainText('sin evaluación de la melodía original');
-  await openKaraokeOptions(page);
-  await page.locator('#karaokeTempo').fill('60');
-  await page.locator('#karaokeTempo').press('Tab');
-  await page.locator('#karaokeOffset').fill('0.5');
-  await page.locator('#karaokeOffset').press('Tab');
-  await seekKaraoke(page,5);
-  await expect(page.locator('#karaokeCurrentLine')).toHaveText('Segunda frase');
-  await page.locator('#btnSingPlayPause').click();
+  await expect(page.locator('.sing-line').first()).toHaveText('Primera frase');
+  await openSingMusic(page);
+  await expect(page.locator('#karaokeTimingNote')).toContainText('lleva sus tiempos');
+  for (let i = 0; i < 5; i += 1) await page.locator('#btnLyricsLater').click();
+  await expect(page.locator('#karaokeOffset')).toHaveText('0,5 s');
+  await page.locator('#btnCloseSingMusic').click();
+  await openSingSettings(page);
+  for (let i = 0; i < 10; i += 1) await page.locator('#btnSingSlower').click();
+  await expect(page.locator('#lblSingSpeed')).toHaveText('50 %');
+  await expect(page.locator('#btnSingSlower')).toBeDisabled();
+  // Una grabación se queda en su tono: el botón lo dice en vez de no hacer nada.
+  await expect(page.locator('#btnSingKeyUp')).toBeDisabled();
+  await page.locator('#btnCloseSingSettings').click();
+  await seekKaraoke(page, 5);
+  await expect(page.locator('.sing-line.is-now')).toHaveText('Segunda frase');
+  await playSinging(page);
   await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs)).toBeGreaterThan(5100);
   const timing = await page.evaluate(() => {
     const v = window.__ACTIVE_LYRICS_VIEW__;
@@ -53,23 +63,42 @@ test('karaoke: real audio clock, LRC import, tempo, seek, pause and persisted re
   });
   expect(timing.difference).toBeLessThan(120);
   expect(timing.rate).toBe(0.5); expect(timing.notes).toBe(0); expect(timing.playing).toBe(true);
-  await page.locator('#btnSingPlayPause').click();
+  await pauseSinging(page);
   const paused = await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs)).toBeCloseTo(paused, 0);
-  // An unrelated render must not reset the transport or the supplied cues.
+  // Cambiar otra cosa de la canción no mueve la música ni borra los tiempos aportados.
   await openSongOptions(page);
   await page.locator('#btnFontIncr').click();
   expect(Math.abs(await page.evaluate(() => window.__PITCH_LANE_INSTANCE__.currentTime) - (paused - 500))).toBeLessThan(34);
   await loadPractice(page);
-  await page.locator('#btnPlaySingToggle').click();
-  await expect(page.locator('#karaokeBackingStatus')).toContainText('ensayo.wav');
-  await openKaraokeOptions(page);
-  await expect(page.locator('#karaokeTempo')).toHaveValue('60');
-  await expect(page.locator('#karaokeOffset')).toHaveValue('0.5');
-  await expect(page.locator('#karaokeTimingNote')).toContainText('tiempos aportados');
-  await seekKaraoke(page,5);
+  await openSinging(page);
+  await expect(page.locator('#singBaseStatus')).toContainText('ensayo.wav');
+  await expect(page.locator('.sing-line').first()).toHaveText('Primera frase');
+  await openSingSettings(page);
+  await expect(page.locator('#lblSingSpeed')).toHaveText('50 %');
+  await page.locator('#btnCloseSingSettings').click();
+  await openSingMusic(page);
+  await expect(page.locator('#karaokeOffset')).toHaveText('0,5 s');
+  await page.locator('#btnCloseSingMusic').click();
+  await seekKaraoke(page, 5);
+  // Sin haber cantado no hay nada que resumir.
+  await expect(page.locator('#btnFinishVocalSession')).toBeHidden();
+  await page.locator('#btnSingRestart').click();
+  await expect(page.locator('#karaokeTime')).toHaveText('0:00');
+});
+
+test('the summary counts what was sung and singing again starts from the top', async ({ page }) => {
+  await page.addInitScript(() => { window.__IS_TESTING__ = true; });
+  await loadPractice(page);
+  await openSinging(page);
+  await page.locator('#btnKaraokeMic').click();
+  await expect(page.locator('#btnKaraokeMic')).toHaveText('Te oigo');
+  await playSinging(page);
+  await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.sing.heardEnough), { timeout: 20_000 }).toBe(true);
+  await pauseSinging(page);
   await page.locator('#btnFinishVocalSession').click();
+  await expect(page.locator('#vocalScorecardModal')).toBeVisible();
   await page.evaluate(() => {
     const backing = window.__ACTIVE_LYRICS_VIEW__.backing;
     const seek = backing.seek.bind(backing);
@@ -77,9 +106,8 @@ test('karaoke: real audio clock, LRC import, tempo, seek, pause and persisted re
     backing.seek = position => { window.retryPositions.push(position); return seek(position); };
   });
   await page.locator('#btnScorecardRetry').click();
-  // Verify the actual restart command before elapsed playback changes the clock.
   expect(await page.evaluate(() => window.retryPositions)).toContain(0);
-  await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.playing)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.playing), { timeout: 20_000 }).toBe(true);
 });
 
 test('dialogs trap focus, close with Escape and return to their trigger', async ({ page }) => {
@@ -102,7 +130,7 @@ test('dialogs trap focus, close with Escape and return to their trigger', async 
   await expect(page.locator('#btnToggleYouTube')).toBeFocused();
 });
 
-test('transpose follows synth and supplied melody; exact practice session resumes after reload', async ({ page }) => {
+test('the band follows the key, a recording keeps its own, and the practice session resumes after reload', async ({ page }) => {
   await loadPractice(page);
   await page.evaluate(async () => {
     const { events } = await import('/src/core/EventBus.js');
@@ -112,49 +140,49 @@ test('transpose follows synth and supplied melody; exact practice session resume
       vocalMelody: [{ startTime: 0, duration: 60000, midi: 60, text: 'Voz' }] });
   });
   await expect(page.locator('.lyrics-word').filter({ hasText: 'acústica' }).first()).toBeVisible();
-  await page.locator('#btnPlaySingToggle').click();
-  await useGeneratedGuide(page);
-  await page.locator('#btnSingPlayPause').click();
-  await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.playing)).toBe(true);
-  await page.locator('#btnMoreOptions').click();
-  await page.locator('#btnSongTransposeUp').click();
-  await page.locator('#btnSongTransposeUp').press('Enter');
-  await expect.poll(()=>page.evaluate(()=>[...window.__ACTIVE_LYRICS_VIEW__.backing.voices].filter(o=>Number.isFinite(o.baseFrequency)).every(o=>Math.abs(o.frequency.value/o.baseFrequency - 2**(2/12))<.005))).toBe(true);
-  const music = await page.evaluate(() => {
-    const v = window.__ACTIVE_LYRICS_VIEW__;
-    return { transpose: v.backing.transposeSemitones, playing: v.backing.playing,
-      midi: v.pitchLane.targetBlocks[0].midi, frequencies: [...v.backing.voices].filter(o=>Number.isFinite(o.baseFrequency)).map(o => o.frequency.value / o.baseFrequency) };
-  });
-  expect(music.transpose).toBe(2);
-  expect(music.playing).toBe(true);
-  expect(music.midi).toBe(62);
-  expect(music.frequencies.length).toBeGreaterThan(0);
-  for (const ratio of music.frequencies) expect(ratio).toBeCloseTo(2 ** (2 / 12), 2);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toBeHidden();
+  await openSinging(page);
+  await useBand(page);
+  await playSinging(page);
+  // Cada nota que se apunta en el reloj de audio, con los semitonos que se mueve.
   await page.evaluate(() => {
-    const v = window.__ACTIVE_LYRICS_VIEW__;
-    v.setCapo(2); v.pauseSinging(); v.savePracticeSession();
+    const { voices } = window.__ACTIVE_LYRICS_VIEW__.backing.band;
+    const play = voices.play.bind(voices);
+    window.playedShifts = [];
+    voices.play = (event, when, beat, shift) => { if (event.p === undefined) window.playedShifts.push(shift); return play(event, when, beat, shift); };
   });
-  expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.pitchLane.targetBlocks[0].midi)).toBe(62);
+  await openSingSettings(page);
+  await page.locator('#btnSingKeyUp').click();
+  await page.locator('#btnSingKeyUp').press('Enter');
+  await expect(page.locator('[data-hint="key"]')).toHaveText('+2 semitonos');
+  await page.locator('#btnCloseSingSettings').click();
+  await expect.poll(() => page.evaluate(() => window.playedShifts.at(-1))).toBe(2);
+  const music = await page.evaluate(() => {
+    const { backing, transposeSemitones } = window.__ACTIVE_LYRICS_VIEW__;
+    return { sheet: transposeSemitones, engine: backing.transposeSemitones, band: backing.band.semitones, playing: backing.playing };
+  });
+  expect(music).toEqual({ sheet: 2, engine: 2, band: 2, playing: true });
+  await expect(page.locator('#singKeyName')).toHaveText('D');
+  // La melodía de referencia es de una grabación: con la banda, que va a su ritmo, no se enseña.
+  await expect(page.locator('#singLane')).toBeHidden();
+  await page.evaluate(() => { const v = window.__ACTIVE_LYRICS_VIEW__; v.setCapo(2); v.pauseSinging(); v.savePracticeSession(); });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-resume-snapshot="true"]').click();
-  await expect(page.locator('#pitchLaneCanvas')).toBeVisible();
-  expect(await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.currentSong.lyricsChords)).toContain('Versión acústica guardada');
+  await expect(page.locator('#singStageWorkspace')).toBeVisible();
+  expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.currentSong.lyricsChords)).toContain('Versión acústica guardada');
   await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.ready)).toBe(true);
   const recovered = await page.evaluate(() => {
     const v = window.__ACTIVE_LYRICS_VIEW__;
-    return { transpose: v.transposeSemitones, capo: v.capoFret, midi: v.pitchLane.targetBlocks[0].midi,
-      version: v.currentSong.versionId, playing: v.backing.playing };
+    return { transpose: v.transposeSemitones, capo: v.capoFret, base: v.backing.base, version: v.currentSong.versionId, playing: v.backing.playing };
   });
-  expect(recovered).toEqual({ transpose: 2, capo: 2, midi: 62, version: 'acoustic', playing: false });
-  // A local recording and its vocal reference stay at original pitch.
+  expect(recovered).toEqual({ transpose: 2, capo: 2, base: 'band', version: 'acoustic', playing: false });
+  // Una grabación y su melodía se quedan en el tono original.
   await page.locator('#karaokeBackingFile').setInputFiles({ name: 'original.wav', mimeType: 'audio/wav', buffer: silentWav() });
-  await expect(page.locator('#karaokeSourceNote')).toContainText('no se transponen');
+  await expect(page.locator('#singBaseStatus')).toContainText('original.wav');
+  await expect(page.locator('#pitchLaneCanvas')).toBeVisible();
   expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.pitchLane.targetBlocks[0].midi)).toBe(60);
-  await openKaraokeOptions(page);
-  await page.locator('[name="karaokeSource"][value="synth"]').check();
-  expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.pitchLane.targetBlocks[0].midi)).toBe(62);
+  await expect(page.locator('#btnSingKey')).toBeHidden();
+  await openSingSettings(page);
+  await expect(page.locator('[data-hint="key"]')).toHaveText('solo con la banda');
 });
 
 for (const width of [375, 768, 834, 1440]) {
@@ -170,12 +198,12 @@ for (const width of [375, 768, 834, 1440]) {
       expect(control.right, control.id).toBeLessThanOrEqual(width);
     }
     await page.screenshot({ path: testInfo.outputPath('player.png') });
-    await page.locator('#btnPlaySingToggle').click();
-    await expect(page.locator('#karaokeTimingNote')).toContainText('avance estimado');
-    const transportBounds = await page.locator('.karaoke-mic-row').boundingBox();
+    await openSinging(page);
+    await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+    const transportBounds = await page.locator('.sing-transport').boundingBox();
     expect(transportBounds.x).toBeGreaterThanOrEqual(0);
     expect(transportBounds.x + transportBounds.width).toBeLessThanOrEqual(width);
-    const audit = await new AxeBuilder({ page }).include('#karaokeAudioCompanion').include('.karaoke-mic-row').withTags(['wcag2a', 'wcag2aa']).analyze();
+    const audit = await new AxeBuilder({ page }).include('#singStageWorkspace').withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('karaoke.png') });
     await page.locator('#btnMoreOptions').click();
@@ -200,7 +228,7 @@ for (const width of [375, 768, 834, 1440]) {
       for (const theme of ['theme-charcoal', 'theme-amber']) {
         await page.evaluate(theme => { document.body.className = theme; }, theme);
         await page.waitForTimeout(250);
-        const darkAudit = await new AxeBuilder({ page }).include('#karaokeAudioCompanion').include('.karaoke-mic-row').withTags(['wcag2a', 'wcag2aa']).analyze();
+        const darkAudit = await new AxeBuilder({ page }).include('#singStageWorkspace').withTags(['wcag2a', 'wcag2aa']).analyze();
         expect(darkAudit.violations, theme).toEqual([]);
         await page.screenshot({ path: testInfo.outputPath(`${theme}.png`) });
       }
@@ -222,35 +250,53 @@ test('tool catalogue has accessible buttons and keyboard-operated dialogs', asyn
   await expect(open).toBeFocused();
 });
 
-for (const [width, height] of [[375,667], [390,844], [412,915]]) {
-  test('local karaoke essentials fit the first view at ' + width + 'px', async ({ page }, info) => {
+for (const [width, height] of [[375, 667], [390, 844], [412, 915], [844, 390]]) {
+  test(`singing: everything needed fits the first view at ${width}×${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await loadPractice(page);
-    await page.locator('#btnPlaySingToggle').click();
-    await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.loading)).toBe(false);
+    await openSinging(page);
+    await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
     const geometry = await page.evaluate(() => {
-      const ids = ['btnSingPlayPause','btnKaraokeMic','btnFinishVocalSession','btnImportKaraokeBacking'];
+      const box = id => { const r = document.getElementById(id).getBoundingClientRect(); return { id, top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
       return {
-        controls: ids.map(id => { const r=document.getElementById(id).getBoundingClientRect(); return { id, top:r.top, bottom:r.bottom }; }),
-        sourceLink:document.querySelector('.karaoke-online-actions a').getBoundingClientRect().bottom,
-        pitchTop:document.querySelector('.singer-pitch-lane-wrapper').getBoundingClientRect().top,
-        scroll:document.getElementById('score-viewport').scrollTop,
+        controls: ['btnSingRestart', 'btnKaraokeMic', 'btnSingPlayPause', 'btnSingKey', 'btnSingSettings', 'karaokeSeek', 'btnSingMusic'].map(box),
+        lyrics: box('singLyrics'), line: document.querySelector('.sing-line').getBoundingClientRect().top,
+        wide: document.documentElement.scrollWidth, scroll: document.getElementById('score-viewport').scrollTop,
       };
     });
-    await info.attach('first-view-controls.json',{body:JSON.stringify(geometry,null,2),contentType:'application/json'});
+    await info.attach('first-view-controls.json', { body: JSON.stringify(geometry, null, 2), contentType: 'application/json' });
     expect(geometry.scroll).toBe(0);
+    expect(geometry.wide).toBeLessThanOrEqual(width);
     for (const control of geometry.controls) {
       expect(control.top, control.id).toBeGreaterThanOrEqual(0);
       expect(control.bottom, control.id).toBeLessThanOrEqual(height);
+      expect(control.left, control.id).toBeGreaterThanOrEqual(0);
+      expect(control.right, control.id).toBeLessThanOrEqual(width);
+      // Con el dedo hacen falta 44 px.
+      expect(control.height, control.id).toBeGreaterThanOrEqual(43.5);
     }
-    expect(geometry.sourceLink).toBeLessThanOrEqual(height);
-    // The pitch lane is the stage: it sits above the transport and starts inside the first view.
-    expect(geometry.pitchTop).toBeLessThan(geometry.controls.find(control=>control.id==='btnSingPlayPause').top);
-    expect(geometry.pitchTop).toBeLessThan(height / 2);
-    await expect(page.locator('#btnSingPlayPause')).toBeDisabled();
-    await expect(page.locator('#btnImportKaraokeBacking')).toBeEnabled();
+    expect(geometry.lyrics.height).toBeGreaterThan(height * .25);
+    expect(geometry.line).toBeLessThan(height / 2);
     await page.locator('#btnKaraokeMic').focus();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#btnFinishVocalSession')).toBeFocused();
+    await expect(page.locator('#btnSingPlayPause')).toBeFocused();
   });
 }
+
+test('each base says what it plays or what is missing', async ({ page }) => {
+  await loadPractice(page);
+  await openSinging(page);
+  await expect(page.locator('input[name="singBase"][value="band"]')).toBeChecked();
+  await expect(page.locator('#singBaseStatus')).toContainText(':', { timeout: 30_000 });
+  await choose(page, 'singBase', 'voiceless');
+  await expect(page.locator('#singSetup')).toContainText('Quítale la voz a la canción');
+  await expect(page.locator('#btnSingPlayPause')).toBeHidden();
+  // La letra se queda para cantar a capela.
+  await expect(page.locator('#singLyrics')).toContainText('Uno dos tres cuatro');
+  await choose(page, 'singBase', 'karaoke');
+  await expect(page.locator('#singSetup')).toContainText('No hay karaoke grabado');
+  await expect(page.locator('#singSetup').getByRole('link', { name: 'Buscarla en internet' })).toHaveAttribute('href', /karaokenerds\.com/);
+  await choose(page, 'singBase', 'band');
+  await expect(page.locator('#singSetup')).toBeHidden();
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+});

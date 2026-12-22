@@ -248,7 +248,7 @@ export class SessionRecovery {
       isSimplified: Boolean(snapshot.isSimplified),
       viewMode: snapshot.viewMode === 'score' ? 'score' : 'lyrics',
       performanceMode: snapshot.performanceMode === 'sing' ? 'sing' : 'play',
-      karaokeMode: snapshot.karaokeMode === 'synth' ? 'synth' : 'local',
+      karaokeBase: ['band', 'voiceless', 'karaoke'].includes(snapshot.karaokeBase) ? snapshot.karaokeBase : null,
       karaokePositionMs: Math.max(0, finiteNumber(snapshot.karaokePositionMs, 0)),
       activeSectionId: boundedString(snapshot.activeSectionId, 120),
       autoScroll: {

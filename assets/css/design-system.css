@@ -628,15 +628,6 @@ button:active:not(:disabled),
 .tool-preview-action:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-primary) 30%, transparent); outline-offset: 2px; }
 
 /* Karaoke: source selection is a compact control, while the practice transport remains primary. */
-.karaoke-video-block { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--studio-radius-md); background: var(--bg-surface-raised); }
-.karaoke-video-block iframe { display: block; width: 100%; max-height: min(34vw, 220px); border: 0; }
-.karaoke-track-switch { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--border-subtle); }
-.karaoke-track-switch button { flex: 1; min-height: 36px; border: 1px solid var(--border-subtle); border-radius: 10px; background: transparent; color: var(--text-secondary); font-weight: 800; cursor: pointer; }
-.karaoke-track-switch button.active { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
-.karaoke-track-switch button:disabled { opacity: .45; cursor: not-allowed; }
-.karaoke-mixer { align-items: end; }
-.karaoke-mixer label { color: var(--text-secondary); font-size: .78rem; font-weight: 750; }
-.karaoke-mixer input[type="number"] { width: 100%; min-height: 38px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-raised); color: var(--text-primary); }
 
 .lyrics-empty-state { display: grid; gap: 6px; place-items: center; min-height: 180px; padding: 28px; text-align: center; color: var(--text-muted); }
 .lyrics-empty-state strong { color: var(--text-primary); font-size: 1rem; }
@@ -647,20 +638,8 @@ button:active:not(:disabled),
 
 /* Player and sheets */
 
-.karaoke-audio-companion-panel,
-.karaoke-lyrics {
-  border-radius: var(--studio-radius-md) !important;
-  border-color: var(--border-subtle) !important;
-  background: var(--bg-surface-solid) !important;
-  box-shadow: none !important;
-}
-
-.karaoke-audio-companion-panel input[type="range"] { accent-color: var(--accent-primary); }
-
 /* Explicit feedback states shared by every module. */
 [aria-busy="true"]  { cursor: progress; }
-
-.status-success  { color: var(--status-success, #19734e) !important; }
 
 [role="alert"]  { color: var(--status-danger, #ad3028); }
 
@@ -702,8 +681,6 @@ select:disabled { filter: saturate(.55); }
   .tools-search-field { width: 100%; }
   .tools-search-summary { display: block; margin-top: 8px; }
   .tool-preview-action { width: 100%; }
-  .karaoke-video-block iframe { max-height: 180px; }
-  .karaoke-mixer { grid-template-columns: 1fr !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -739,73 +716,6 @@ select:disabled { filter: saturate(.55); }
 .discovery-song-card { border-radius: 12px !important; }
 .song-card-main { text-align: left; padding: 18px 20px; min-height: 100px; }
 .song-card-main > span:last-child { font-size: .78rem; color: var(--accent-primary); font-weight: 700; }
-
-.singer-pitch-lane-wrapper { height: clamp(220px, 30vh, 340px) !important; box-shadow: none !important; }
-.sing-stage-workspace { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 4px; }
-.karaoke-audio-companion-panel { padding: clamp(14px, 2.5vw, 22px) !important; margin-top: 8px; }
-.karaoke-backing-status-text { margin: 0; font-size: .83rem; font-weight: 650; color: var(--text-secondary); }
-.karaoke-comfort-pill {
-  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 44px;
-  border-radius: var(--studio-radius-sm); font: inherit; font-size: .83rem; font-weight: 700;
-  background: var(--bg-surface-raised); border: 1px solid var(--border-strong); color: var(--text-primary); cursor: pointer;
-}
-.karaoke-comfort-pill.active,
-.karaoke-comfort-pill[aria-pressed="true"] { border-color: var(--accent-primary); color: var(--accent-primary); background: var(--bg-surface-hover); }
-.karaoke-secondary-drawer { margin-top: 12px; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
-.karaoke-drawer-summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  cursor: pointer; padding: 8px 4px; font-size: .85rem; font-weight: 700; color: var(--text-secondary); min-height: 44px; user-select: none;
-}
-.karaoke-drawer-summary:hover { color: var(--text-primary); }
-.karaoke-drawer-sub { font-size: .78rem; font-weight: 500; color: var(--text-secondary); opacity: .85; }
-.karaoke-drawer-content {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px; margin-top: 10px; padding-top: 4px;
-}
-.karaoke-card-group {
-  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
-  background: var(--bg-surface-raised); border: 1px solid var(--border-subtle); border-radius: var(--studio-radius-sm);
-}
-.karaoke-group-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: var(--text-secondary); }
-.karaoke-actions-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.karaoke-audio-companion-panel button {
-  min-height: 44px;
-  border-radius: var(--studio-radius-sm);
-  padding: 10px 14px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface-solid);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: .85rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.karaoke-audio-companion-panel input[type="number"] {
-  width: 100%; min-height: 44px; padding: 10px 12px;
-  border: 1px solid var(--border-strong); border-radius: var(--studio-radius-sm);
-  background: var(--bg-surface-solid); color: var(--text-primary); font: inherit;
-}
-.karaoke-source-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.karaoke-source-switch label {
-  display: flex; align-items: center; gap: 8px; padding: 10px 14px; min-height: 44px;
-  border: 1px solid var(--border-subtle); border-radius: var(--studio-radius-sm);
-  font-size: .85rem; cursor: pointer;
-}
-.karaoke-source-switch label:has(:checked) { border-color: var(--accent-primary); background: var(--bg-surface-hover); }
-.karaoke-source-switch input { accent-color: var(--accent-primary); }
-.karaoke-mixer { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end; }
-.karaoke-mixer label { display: grid; gap: 6px; font-size: .8rem; color: var(--text-secondary); }
-.karaoke-mixer #btnRemoveKaraokeBacking { grid-column: 1 / -1; justify-self: start; color: var(--studio-danger); }
-.karaoke-timeline { display: grid; gap: 4px; margin-block: 0; }
-.karaoke-timeline output { font: 650 .83rem ui-monospace, monospace; color: var(--text-secondary); }
-.karaoke-audio-companion-panel input[type="range"] { width: 100%; min-height: 36px; }
-.karaoke-mic-row { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.karaoke-mic-row span { font-size: .83rem; }
-.karaoke-source-note, .karaoke-lyrics-import p { font-size: .8rem; line-height: 1.5; color: var(--text-secondary); margin: 0; }
-.karaoke-lyrics-import { display: flex; flex-direction: column; gap: 8px; }
-.karaoke-lyrics { padding: 16px 12px; text-align: center; }
-#karaokeCurrentLine { font-size: clamp(1.25rem, 3vw, 2rem); font-weight: 750; letter-spacing: -.025em; min-height: 1.4em; margin: 0; }
-#karaokeNextLine { color: var(--text-secondary); font-size: .95rem; margin: 4px 0 0 0; }
 .scorecard-reference-note { color: var(--text-secondary); font-size: .8rem; line-height: 1.6; margin: 0 0 20px; }
 .premium-list-item [data-preview-action="open-full"] { display: inline-flex !important; }
 
@@ -828,15 +738,10 @@ select:disabled { filter: saturate(.55); }
   .trending-summary-hint { display: none; }
   .explore-songs-section { margin-top: 16px; }
   .discovery-detail-panel { display: none; }
-
-  .karaoke-mixer { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .karaoke-mixer label:first-child { grid-column: 1 / -1; }
-  .karaoke-source-switch label { flex: 1; }
 }
 
 @media print {
-  #btnToggleYouTube,
-.karaoke-audio-companion-panel   { display: none !important; }
+  #btnToggleYouTube    { display: none !important; }
 }
 
 .catalog-audit-panel { margin-block: 12px 20px; border-block: 1px solid var(--border-subtle); color: var(--text-secondary); }

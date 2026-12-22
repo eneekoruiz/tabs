@@ -9,6 +9,7 @@ const PATHS = {
   minus: '<path d="M6 12h12"/>',
   plus: '<path d="M6 12h12M12 6v12"/>',
   play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
+  restart: '<path d="M6.5 5.500v13"/><path d="M18 6v12l-8.500-6z" fill="currentColor"/>',
   pause: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3"/>',
   scroll: '<path d="M5 6h14M5 10.5h14M5 15h7"/><path d="M17 13v7m-3-3 3 3 3-3"/>',
   metronome: '<path d="M7 20 10 4h4l3 16zM6 20h12"/><path d="m12 15 5-8"/>',

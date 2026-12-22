@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v7.1';
+const CACHE_NAME = 'tabs-chords-pro-v7.2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -54,6 +54,7 @@ const ASSETS_TO_CACHE = [
   './assets/css/playalong.css',
   './assets/css/sheet.css',
   './assets/css/song-view.css',
+  './assets/css/sing-stage.css',
   './assets/vendor/fonts/fraunces/fraunces-latin-opsz-normal.woff2',
   './assets/vendor/fonts/fraunces/fraunces-latin-wght-italic.woff2',
   './assets/vendor/alphatab/1.8.4/alphaTab.min.js',
@@ -72,6 +73,13 @@ const ASSETS_TO_CACHE = [
   './src/audio/GamificationEngine.js',
   './src/audio/GigRecorder.js',
   './src/audio/KaraokeBackingEngine.js',
+  './src/audio/band/BandArranger.js',
+  './src/audio/band/BandKit.js',
+  './src/audio/band/BandMixer.js',
+  './src/audio/band/BandPlayer.js',
+  './src/audio/band/BandSong.js',
+  './src/audio/band/BandStyles.js',
+  './src/audio/band/BandVoices.js',
   './src/audio/KaraokeTimeline.js',
   './src/audio/VocalReference.js',
   './assets/vendor/pitchy/4.1.0/pitchy.js',
@@ -832,9 +840,13 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/ChordProParser.js',
   './src/ui/lyrics/SheetFormats.js',
   './src/ui/lyrics/PitchLaneCanvas.js',
+  './src/ui/lyrics/SingStage.js',
+  './src/ui/lyrics/SingSheets.js',
+  './src/ui/lyrics/SungLyrics.js',
   './src/ui/PlayAlongView.js',
   './src/playalong/PlayAlongModel.js',
   './src/playalong/RecordingTiming.js',
+  './src/playalong/SongTiming.js',
   './src/data/catalog/PlayAlongTiming.js',
   './src/data/catalog/PlayAlongFeel.js',
   './src/playalong/PlayAlongEngine.js',
@@ -866,7 +878,21 @@ const ASSETS_TO_CACHE = [
   './src/ui/tools/StemSeparatorTool.js',
   './src/ui/tools/TunerTool.js',
   './src/ui/tools/VocalCoachTool.js',
-  './src/utils/sanitize.js'
+  './src/utils/sanitize.js',
+  './assets/band/bass.mp3',
+  './assets/band/bassrock.mp3',
+  './assets/band/crunch.mp3',
+  './assets/band/kit.json',
+  './assets/band/nylon.mp3',
+  './assets/band/organ.mp3',
+  './assets/band/patterns.json',
+  './assets/band/piano.mp3',
+  './assets/band/rock.mp3',
+  './assets/band/steel.mp3',
+  './assets/band/strat.mp3',
+  './assets/band/strings.mp3',
+  './assets/band/studio.mp3',
+  './assets/band/ukulele.mp3'
 ];
 
 async function precacheAssets() {

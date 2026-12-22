@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { choose, openSong, openSongOptions, openToolCatalogAdvanced, useGeneratedGuide, waitForSong } from './helpers/journeys.js';
+import { choose, openSinging, openSong, openSongOptions, openToolCatalogAdvanced, pauseSinging, playSinging, waitForSong } from './helpers/journeys.js';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe.configure({ timeout: 90_000 });
@@ -815,89 +815,40 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(overlay).toBeHidden();
   });
 
-  test('28. Karaoke: referencia de vídeo, guía estimada y ausencia de melodía inventada', async ({ page }) => {
-    // 1. Cargar Bohemian Rhapsody
-    await page.locator('#exploreSearchInput').fill('Bohemian Rhapsody');
-    const songCard = page.locator('.song-card', { hasText: /Bohemian Rhapsody/i }).locator('.btn-select-song').first();
-    await expect(songCard).toBeVisible({ timeout: 10000 });
-    await songCard.click();
-    await waitForSong(page);
+  test('28. Cantar: la banda toca la hoja, la letra avanza y no se inventa ninguna melodía', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openSong(page, 'Bohemian Rhapsody');
+    await openSinging(page);
+    await expect(page.locator('#singStageWorkspace')).toHaveAccessibleName('Cantar');
+    await expect(page.locator('input[name="singBase"][value="band"]')).toBeChecked();
+    await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
 
-    await expect(page.locator('.lyrics-chords-container')).toBeVisible({ timeout: 10000 });
-
-    // 2. Activar Modo Cantar (Karaoke)
-    const btnPlaySingToggle = page.locator('#btnPlaySingToggle');
-    await expect(btnPlaySingToggle).toBeVisible();
-    await btnPlaySingToggle.click();
-
-    // 3. Verificar que el Canvas y el Panel de Pista Real están visibles
-    const canvas = page.locator('#pitchLaneCanvas');
-    await expect(canvas).toBeVisible({ timeout: 10000 });
-
-    const audioCompanion = page.locator('#karaokeAudioCompanion');
-    await expect(audioCompanion).toBeVisible();
-    await expect(audioCompanion).toHaveAccessibleName('Base de canto');
-    await expect(page.locator('#karaokeTimingNote')).toContainText(/avance estimado/i);
-    await expect(page.locator('#karaokeTimingNote')).toContainText(/sin evaluación de la melodía original/i);
-
-    const settingsDrawer = page.locator('#karaokeSecondaryDrawer');
-    if (!(await settingsDrawer.evaluate(element => element.open))) await settingsDrawer.locator('summary').click();
-
-    // 4. Verificar conmutador de audio (Original vs Instrumental)
-    const btnOriginal = page.locator('#btnKaraokeTrackOriginal');
-    const btnInstrumental = page.locator('#btnKaraokeTrackInstrumental');
-    await expect(btnOriginal).toBeVisible();
-    await expect(btnInstrumental).toBeVisible();
-    await expect(btnOriginal).toHaveClass(/active/);
-
-    // 5. Verificar que el iframe de YouTube está incrustado con el ID de Bohemian Rhapsody
-    const iframe = page.locator('#karaokeYouTubeIframe');
-    await expect(iframe).toBeVisible();
-    const iframeSrc = await iframe.getAttribute('src');
-    expect(iframeSrc).toContain('fJ9rUzIMcZQ'); // Referencia almacenada en el catálogo.
-
-    // 6. Cambiar a Modo Pista Karaoke (Instrumental)
-    await expect(btnInstrumental).toBeDisabled();
-    expect(iframeSrc).not.toContain('1G4isv_Fylg'); // That ID is Coldplay's Paradise, not Queen karaoke.
-
-    // 7. Verificar el contrato de timing: la letra sí se dibuja, pero no se
-    // inventan notas vocales cuando el catálogo no aporta una melodía real.
-    await expect(page.locator('#btnSingPlayPause')).toBeDisabled();
-    await useGeneratedGuide(page);
-    const timelineData = await page.evaluate(() => {
-      const lane = window.__PITCH_LANE_INSTANCE__;
-      const view = window.__ACTIVE_LYRICS_VIEW__;
+    const sheet = await page.evaluate(() => {
+      const { backing, pitchLane } = window.__ACTIVE_LYRICS_VIEW__;
       return {
-        targetBlocks: lane?.targetBlocks || [],
-        lyricLines: lane?.lyricLines || [],
-        estimated: lane?.timingIsEstimated,
-        duration: view?.backing?.durationMs,
-        timelineDuration: view?.backing?.timeline?.durationMs,
-        beatMs: view?.backing?.getBeatMs?.(),
-        tempo: view?.backing?.baseTempoBpm,
+        notes: pitchLane.targetBlocks.length, lines: backing.timeline.lyricLines.length, estimated: backing.timeline.timingIsEstimated,
+        duration: backing.durationMs, sheetDuration: backing.timeline.durationMs, beat: backing.timeline.beatMs, tempo: backing.baseTempoBpm,
       };
     });
+    expect(sheet.lines).toBeGreaterThan(5);
+    expect(sheet.notes).toBe(0);
+    expect(sheet.estimated).toBe(true);
+    expect(sheet.duration).toBe(sheet.sheetDuration);
+    expect(sheet.beat).toBeCloseTo(60000 / sheet.tempo, 3);
+    await expect(page.locator('#singLyrics')).toContainText('reality');
+    await expect(page.locator('#singLyrics')).toContainText('Open');
+    await expect(page.locator('#singLane')).toBeHidden();
 
-    expect(timelineData.lyricLines.length).toBeGreaterThan(5);
-    expect(timelineData.targetBlocks).toHaveLength(0);
-    expect(timelineData.estimated).toBe(true);
-    const allTexts = timelineData.lyricLines.map(line => line.text).join(' ');
-    expect(allTexts).toContain('reality');
-    expect(allTexts).toContain('Open');
-    expect(timelineData.duration).toBe(timelineData.timelineDuration);
-    expect(timelineData.beatMs).toBeCloseTo(60000 / timelineData.tempo, 3);
+    await playSinging(page);
+    await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs), { timeout: 15_000 }).toBeGreaterThan(600);
+    await pauseSinging(page);
+    const paused = await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs);
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs)).toBe(paused);
 
-    // 8. Verificar botones de control flotante (Play / Pausa)
-    const btnPlayPause = page.locator('#btnSingPlayPause');
-    await expect(btnPlayPause).toBeVisible();
-    await btnPlayPause.click(); // Iniciar reproducción
-
-    // Verificar que el indicador de estado cambia
-    const statusLabel = page.locator('#singerPitchNoteLabel');
-    await expect(statusLabel).toContainText(/Escuchando tu voz|Canta|Base en reproducción/i);
-
-    // Pausar
-    await btnPlayPause.click();
+    // El karaoke que se ofrece es el de esta canción: 1G4isv_Fylg es «Paradise», de Coldplay.
+    await choose(page, 'singBase', 'karaoke');
+    expect(await page.locator('#singSetup').innerHTML()).not.toContain('1G4isv_Fylg');
   });
 
 });

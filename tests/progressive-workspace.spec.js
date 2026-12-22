@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { choose, openTool, waitForSong } from './helpers/journeys.js';
+import { choose, openSingMusic, openSingSettings, openTool, waitForSong } from './helpers/journeys.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 test.use({serviceWorkers:'block',reducedMotion:'reduce'});
@@ -26,8 +26,9 @@ for(const width of [375,768,1440])test('essentials and advanced controls across 
   await page.locator('.nav-tab-btn[data-tab="settings"]').click();await expect(page.locator('[data-segmented="settingsInstrument"]')).toBeVisible();await audit(page,'settings',info);await choose(page,'settingsTuning','432');
   await page.locator('.nav-tab-btn[data-tab="explore"]').click();await page.locator('.discovery-song-card').first().click();await waitForSong(page);await audit(page,'song',info);
   await page.locator('#btnMoreOptions').click();const menu=page.locator('#lyricsToolsBottomSheetOverlay');await expect(menu.getByRole('dialog')).toHaveAttribute('aria-modal','true');expect(await menu.evaluate(e=>getComputedStyle(e).position)).toBe('fixed');await expect(page.locator('#btnSongCapoUp')).toBeVisible();await page.waitForTimeout(350);await audit(page,'song-menu',info);await page.locator('#btnCloseToolsSheet').click();await expect(page.locator('#btnMoreOptions')).toBeFocused();
-  await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#karaokeSecondaryDrawer')).not.toHaveAttribute('open','');await expect(page.locator('#btnKaraokeMic')).toBeVisible();await expect(page.locator('#btnImportKaraokeBacking')).toBeVisible();await audit(page,'karaoke',info);
-  await page.locator('#karaokeSecondaryDrawer > summary').click();await expect(page.locator('#karaokeTolerance')).toBeVisible();await expect(page.locator('#btnImportVocalReference')).toBeVisible();expect(errors).toEqual([]);
+  await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#btnKaraokeMic')).toBeVisible();await expect(page.locator('#btnSingPlayPause')).toBeVisible();await audit(page,'karaoke',info);
+  await openSingSettings(page);await expect(page.locator('[data-segmented="singMargin"]')).toBeVisible();await page.waitForTimeout(350);await audit(page,'sing-settings',info);await page.locator('#btnCloseSingSettings').click();await expect(page.locator('#btnSingSettings')).toBeFocused();
+  await openSingMusic(page);await expect(page.locator('[name="bandStyle"]')).toHaveCount(12);await page.waitForTimeout(350);await audit(page,'sing-music',info);await page.locator('#btnCloseSingMusic').click();await expect(page.locator('#btnSingMusic')).toBeFocused();expect(errors).toEqual([]);
 });
 test('all bundled public references parse with valid timing and retain traceable provenance',async({page},info)=>{
   test.setTimeout(120000);await page.goto('/tests/fixtures/audio-harness.html');
@@ -37,9 +38,9 @@ test('all bundled public references parse with valid timing and retain traceable
   });expect(result.references).toBeGreaterThan(500);expect(result.notes).toBeGreaterThan(100000);await info.attach('public-reference-summary.json',{body:JSON.stringify(result),contentType:'application/json'});
 });
 test('ready licensed song plays with supplied notes, lyrics, instrumental and recovery',async({page},info)=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('#btnTryReadyKaraoke').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible({timeout:30000});await expect(page.locator('#karaokeBackingStatus')).toContainText('Shearer');
+  test.setTimeout(120000);await page.goto('/');await page.locator('#btnTryReadyKaraoke').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible({timeout:30000});await expect(page.locator('#singBaseStatus')).toContainText('Grabación con la voz original');
   await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(373);await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.ready)).toBe(true);
-  const duration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(duration).toBeGreaterThan(180000);await page.locator('#btnSingPlayPause').click();await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs),{timeout:30000}).toBeGreaterThan(2100);await expect(page.locator('#karaokeCurrentLine')).not.toHaveText('Introducción instrumental');await page.locator('#btnSingPlayPause').click();
-  await page.locator('#karaokeSecondaryDrawer > summary').click();await page.locator('[data-practice-audio="instrumental"]').click();await expect(page.locator('#karaokeBackingStatus')).toContainText('instrumental',{timeout:30000});const instrumentalDuration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(Math.abs(duration-instrumentalDuration)).toBeLessThan(100);
-  await page.reload();await page.locator('[data-resume-snapshot]').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible();await expect(page.locator('#karaokeBackingStatus')).toContainText('instrumental');await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(373);await info.attach('ready-song.json',{body:JSON.stringify({duration,instrumentalDuration,notes:373}),contentType:'application/json'});
+  const duration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(duration).toBeGreaterThan(180000);await page.locator('#btnSingPlayPause').click();await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs),{timeout:30000}).toBeGreaterThan(2100);await expect(page.locator('.sing-line').first()).toBeVisible();await page.locator('#btnSingPlayPause').click();
+  await openSingMusic(page);await choose(page,'practiceAudio','instrumental').catch(()=>{});await expect(page.locator('#singBaseStatus')).toContainText('Grabación sin voz',{timeout:30000});const instrumentalDuration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(Math.abs(duration-instrumentalDuration)).toBeLessThan(100);
+  await page.reload();await page.locator('[data-resume-snapshot]').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible();await expect(page.locator('#singBaseStatus')).toContainText('Grabación sin voz');await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(373);await info.attach('ready-song.json',{body:JSON.stringify({duration,instrumentalDuration,notes:373}),contentType:'application/json'});
 });

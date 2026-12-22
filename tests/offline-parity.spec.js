@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openSinging, playSinging } from './helpers/journeys.js';
 
 const FALLBACK_BASE_URL = 'http://127.0.0.1:3000';
 const APP_SHELL = '.bottom-nav-bar';
@@ -141,6 +142,13 @@ test.describe('Paridad offline del catalogo', () => {
         return { notes:song.vocalMelody.length, chartBytes:file.size, lyrics:song.lyricCues.length };
       });
       expect(karaoke.notes).toBe(373); expect(karaoke.chartBytes).toBeGreaterThan(1000); expect(karaoke.lyrics).toBeGreaterThan(50);
+
+      // La banda también toca sin red: sus instrumentos ya están guardados.
+      await page.locator(LOCAL_CATALOG_RESULT + ':visible', { hasText: new RegExp(KNOWN_OFFLINE_SONG, 'i') }).first().click();
+      await expect(page.locator('.lyrics-chords-container')).toBeVisible({ timeout: 15_000 });
+      await openSinging(page);
+      await playSinging(page);
+      await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs), { timeout: 15_000 }).toBeGreaterThan(500);
     } finally {
       await context.setOffline(false);
     }

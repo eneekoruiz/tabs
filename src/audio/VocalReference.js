@@ -4,11 +4,13 @@
  */
 const MAX_MS = 6 * 60 * 60 * 1000;
 const MAX_NOTES = 20000;
+/** En UltraStar, «~» alarga la sílaba anterior con otra nota: se canta, pero no se escribe. */
+export const withoutHolds = text => String(text ?? '').replace(/~/g, '');
 function validateNotes(notes) {
   if (!Array.isArray(notes) || !notes.length || notes.length > MAX_NOTES) throw new Error('La referencia debe contener entre 1 y 20000 notas.');
   const clean = notes.map((n, i) => {
     if (!n || !Number.isFinite(n.startTime) || n.startTime < 0 || !Number.isFinite(n.duration) || n.duration <= 0 || n.startTime + n.duration > MAX_MS || !Number.isInteger(n.midi) || n.midi < 24 || n.midi > 108) throw new Error('Nota inválida en posición ' + (i + 1) + '. Usa tiempos en milisegundos y notas MIDI 24–108.');
-    return { startTime: n.startTime, duration: n.duration, midi: n.midi, text: String(n.text || '').slice(0, 2048), isInterlude: Boolean(n.isInterlude) };
+    return { startTime: n.startTime, duration: n.duration, midi: n.midi, text: withoutHolds(n.text).slice(0, 2048), isInterlude: Boolean(n.isInterlude) };
   }).sort((a, b) => a.startTime - b.startTime);
   for (let i = 1; i < clean.length; i++) if (clean[i].startTime < clean[i-1].startTime + clean[i-1].duration - 0.002) throw new Error('Las notas se solapan. Importa una sola voz.');
   if (!clean.some(n => !n.isInterlude)) throw new Error('No hay notas afinables en esta referencia.');
@@ -70,6 +72,6 @@ export function parseVocalReference(text, { normalizeLegacyOctave = false } = {}
   // any sung octave; the original chart and chosen shift remain traceable.
   const timed = n => ({ startTime: gap + n.beat * beatMs, duration: n.length * beatMs, midi: n.isInterlude ? 60 : 60 + n.pitch + octaveShiftSemitones, text: n.text, isInterlude: n.isInterlude });
   const vocalMelody = validateNotes(rows.map(timed));
-  const lyricCues = phrases.map(p => ({ startTime: timed(p[0]).startTime, duration: timed(p.at(-1)).startTime + timed(p.at(-1)).duration - timed(p[0]).startTime, text: p.map(n => n.text).join('') }));
+  const lyricCues = phrases.map(p => ({ startTime: timed(p[0]).startTime, duration: timed(p.at(-1)).startTime + timed(p.at(-1)).duration - timed(p[0]).startTime, text: withoutHolds(p.map(n => n.text).join('')) }));
   return { vocalMelody, lyricCues, source: 'ultrastar', title: headers.get('TITLE') || '', artist: headers.get('ARTIST') || '', referenceInfo: referenceInfo({title:headers.get('TITLE'),artist:headers.get('ARTIST'),octaveShiftSemitones}) };
 }

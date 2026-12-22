@@ -30,6 +30,7 @@
     "test:sync": "node --test tests/sync-robustness.unit.mjs",
     "test:harmony": "node --test tests/harmony-verification.unit.mjs tests/sheet-formats.unit.mjs",
     "test:song": "node --test tests/song-screen.unit.mjs",
+    "test:band": "node --test tests/band.unit.mjs",
     "audit:harmony": "node scripts/audit-harmony.mjs --all"
   },
   "devDependencies": {

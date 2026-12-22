@@ -46,7 +46,7 @@ const normal = text => String(text).toLowerCase().normalize('NFD').replace(/[^a-
  */
 export function songShape(model) {
   let parts = model.sections.map(s => ({ startBar: s.startBar, endBar: s.endBar, role: roleOf(s.label) }));
-  const labelled = parts.some(p => p.role === 'chorus') || parts.length > 2;
+  const labelled = parts.some(p => p.role === 'chorus') || parts.filter(p => p.role !== 'intro').length > 2;
   if (!labelled && model.lyricLines.length >= 6) {
     const seen = new Map();
     for (const line of model.lyricLines) { const key = normal(line.text); if (key.length > 8) seen.set(key, (seen.get(key) || 0) + 1); }
@@ -192,6 +192,9 @@ class Session {
   }
 }
 
+// Piezas que un músico usa en su toma y la batería que suena no tiene grabadas: se toca la más parecida.
+const STAND_INS = { all: { rim: 'snare', crash2: 'crash' }, rock: { loose: 'open', half: 'open', pedal: 'closed' } };
+
 function drums(s, part) {
   const { patterns, rnd, beatsPerBar: N } = s;
   const name = Object.fromEntries(patterns.pieces.map((p, i) => [p, i]));
@@ -218,7 +221,7 @@ function drums(s, part) {
     const put = (t, piece, v, extra = {}) => {
       const label = patterns.pieces[piece];
       if (label === 'kick' && v > 45) kicks.push({ t, v });
-      s.add({ t: start + t, d: 0, ch: 'drums', inst: kit, p: label === 'rim' ? 'snare' : label === 'crash2' ? 'crash' : label, v: clamp(v * force, 1, 127), ...extra });
+      s.add({ t: start + t, d: 0, ch: 'drums', inst: kit, p: STAND_INS[kit]?.[label] || STAND_INS.all[label] || label, v: clamp(v * force, 1, 127), ...extra });
     };
     // Redoble en el último compás antes de cambiar de sección, o cada ocho en las largas.
     const last = bar === section.endBar - 1 && bar < s.ending;
@@ -245,8 +248,6 @@ function drums(s, part) {
         if (hush && (label === 'snare' || label === 'rim')) { if (v < 62) continue; piece = name.stick; v *= .92; }
         else if (hush) v *= .86;
         else if (loud && chosen === full && calm === full && label === 'closed' && v > 66) piece = name.loose;
-        if (kit === 'rock' && (patterns.pieces[piece] === 'loose' || patterns.pieces[piece] === 'half')) piece = name.open;
-        if (kit === 'rock' && patterns.pieces[piece] === 'pedal') piece = name.closed;
         put(t, piece, v, piece === name.loose && kit !== 'rock' ? { soft: 1 } : {});
       }
     }

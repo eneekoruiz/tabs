@@ -150,3 +150,74 @@ test('no sheet carries lyrics that are not from the song', () => {
     .filter(([, match]) => match !== undefined && match < 80);
   assert.deepEqual(wrong, [], 'versos inventados o de otra canción');
 });
+
+// ── Trozos sin letra ─────────────────────────────────────────────────────────
+const verse = ['[C]one two three [G]four five six [Am]seven eight nine [F]ten eleven', '[C]twelve and more [G]than one word [F]here we go [C]again'];
+const chordsOf = m => m.bars.map(b => b.slots.filter(s => !s.held).map(s => s.chord).join(' '));
+
+test('chords without words last what they last under the voice', () => {
+  // Dos acordes por compás en la estrofa: la introducción va igual, no a compás por acorde.
+  const m = buildPlayAlong({ lyricsChords: ['[Intro]', '[C] [G] [Am] [F]', '[Verse]', ...verse].join('\n'), tempo: 100, lineBeats: [8, 8] });
+  assert.deepEqual(chordsOf(m).slice(0, 2), ['C G', 'Am F']);
+  assert.equal(m.lyricLines[0].startBar, 2);
+  // Sin cantar nada con lo que comparar, un compás por acorde.
+  assert.equal(buildPlayAlong({ lyricsChords: '[C] [G] [Am] [F]', tempo: 100 }).bars.length, 4);
+  // La fila siempre llena sus compases.
+  const odd = buildPlayAlong({ lyricsChords: ['[C] [G] [Am]', ...verse].join('\n'), tempo: 100, lineBeats: [8, 8] });
+  assert.equal(odd.lyricLines[0].startBar, 2);
+  assert.equal(odd.bars[1].slots.at(-1).endCell, 8);
+});
+
+test('a chord line marked x2 is played twice, and the mark is not sung', () => {
+  for (const mark of ['x2', '(x2)', 'x 2', '×2']) {
+    const m = buildPlayAlong({ lyricsChords: `[C] [G] [Am] [F] ${mark}`, tempo: 100 });
+    assert.equal(m.bars.length, 8, mark);
+    assert.ok(m.bars.every(b => !b.lyrics.length), mark);
+    assert.equal(m.lyricLines.length, 0);
+  }
+});
+
+test('the introduction lasts what it lasts on the record', () => {
+  const sheet = intro => ({ lyricsChords: ['[Intro]', intro, '[Verse]', ...verse].join('\n'), tempo: 100 });
+  const lead = (intro, leadBeats) => buildPlayAlong(sheet(intro), { timing: { tempo: 100, syllablesPerBeat: 1.5, lineBeats: [8, 8], leadBeats, breakBeats: {} } });
+  assert.equal(lead('[C] [G] [Am] [F]', 32).lyricLines[0].startBar, 8, 'la hoja escribe una vuelta y suenan cuatro');
+  assert.equal(lead('[C] [G] [Am] [F]', 9).lyricLines[0].startBar, 2);
+  const short = lead('[C] [G] [Am] [F] [C] [G] [F] [E] [Am] [G] [F] [E]', 8);
+  assert.equal(short.lyricLines[0].startBar, 2, 'la hoja escribe tres vueltas y suena una');
+  assert.deepEqual(chordsOf(short).slice(0, 2), ['Am G', 'F E'], 'se queda la que lleva a la letra');
+  assert.ok(lead('[C] [G] [Am] [F] [C] [G]', 1).lyricLines[0].startBar * 2.4 >= 4.5, 'siempre queda tiempo para coger el tono');
+  assert.equal(short.sections[0].label, 'Intro');
+});
+
+test('a break between verses is as long as on the record, and the line before is not stretched', () => {
+  const song = { title: 'Prueba', artist: 'Nadie', tempo: 60, lyricsChords: [...verse, ...verse, '[Solo]', '[C] [G] [Am] [F]', '[Verse]', ...verse].join('\n') };
+  const words = song.lyricsChords.split('\n').filter(l => /[a-z]{3}/.test(l) && !/^\[(Solo|Verse)/.test(l)).map(l => l.replace(/\[[^\]]*\]/g, ''));
+  // Ocho segundos por línea y, tras la cuarta, 32 de solo.
+  const starts = [8, 16, 24, 32, 72, 80];
+  const synced = words.map((text, i) => `[${String(Math.floor(starts[i] / 60)).padStart(2, '0')}:${String(starts[i] % 60).padStart(2, '0')}.00]${text}`).join('\n');
+  const timing = toTiming(measureTiming(song, { synced, duration: 95 }));
+  assert.equal(timing.leadBeats, 8);
+  assert.equal(timing.lineBeats[3], null, 'lo que sigue a la línea no es solo cantar');
+  assert.ok(Math.abs(timing.breakBeats[3] - 32) <= 3, `${timing.breakBeats[3]}`);
+  const m = buildPlayAlong(song, { timing });
+  const gap = m.lyricLines[4].startBar - m.lyricLines[3].endBar;
+  assert.ok(Math.abs(gap * 4 - 32) <= 4, `${gap} compases de solo`);
+  assert.equal(m.sections.find(s => s.label === 'Solo').endBar, m.lyricLines[4].startBar);
+});
+
+test('most introductions of the catalog last about what they last on the record', () => {
+  const off = [];
+  let counted = 0;
+  for (const song of catalog) {
+    const timing = timingFor(song);
+    if (!timing?.leadBeats) continue;
+    const m = buildPlayAlong(song, { timing });
+    const mine = m.lyricLines[0].startBar * m.meter.beatsPerBar;
+    if (!mine) continue;
+    counted += 1;
+    const want = Math.max(timing.leadBeats * m.tempo / timing.tempo, 4.5 * m.tempo / 60);
+    if (Math.abs(Math.log2(mine / want)) > .5) off.push(`${song.title}: ${mine} pulsos, disco ${want.toFixed(0)}`);
+  }
+  assert.ok(counted >= 20, `${counted}`);
+  assert.ok(off.length <= 3, off.join('\n'));
+});

@@ -61,6 +61,8 @@ for (const song of songs) {
   for (const recording of recordings) {
     const result = measure(song, recording);
     if (result.spb && (!best || result.usable > best.usable)) best = { ...result, artist: recording.artist };
+    // Una canción tradicional no tiene un disco de referencia: la entrada de uno cualquiera no es la suya.
+    if (best && /tradicional|traditional/i.test(song.artist)) best.lead = null;
   }
   if (best) out[timingKey(song)] = best;
   const match = Math.max(-1, ...recordings.map(r => lyricsMatch(song, r.synced) ?? -1));
@@ -70,12 +72,13 @@ for (const song of songs) {
 if (cachePath) fs.writeFileSync(cachePath, JSON.stringify(cache));
 
 const body = Object.entries(out).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) =>
-  `  ${JSON.stringify(key)}: { spb: ${v.spb}, tempo: ${v.tempo}, lineCount: ${v.lineCount}, recording: ${v.recording}, lines: [${v.lines.map(x => (x === null ? 'null' : x)).join(', ')}] },`).join('\n');
+  `  ${JSON.stringify(key)}: { spb: ${v.spb}, tempo: ${v.tempo}, lineCount: ${v.lineCount}, recording: ${v.recording}, ${v.lead ? `lead: ${v.lead}, ` : ''}${Object.keys(v.breaks).length ? `breaks: { ${Object.entries(v.breaks).map(([line, beats]) => `${line}: ${beats}`).join(', ')} }, ` : ''}lines: [${v.lines.map(x => (x === null ? 'null' : x)).join(', ')}] },`).join('\n');
 const matchBody = Object.entries(matches).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => `  ${JSON.stringify(key)}: ${v},`).join('\n');
 const file = `// Generado por scripts/playalong-timing.mjs: no editar a mano.
-// Cuántos pulsos dura cada línea cantada de la hoja en la grabación (null: sin medir) y
-// el ritmo de canto de la canción en sílabas por pulso. Medido con las letras
-// sincronizadas de LRCLIB (lrclib.net); aquí solo hay números, ninguna letra.
+// Cuántos pulsos dura cada línea cantada de la hoja en la grabación (null: sin medir), los
+// que suenan antes de cantar (lead) y entre dos líneas (breaks), y el ritmo de canto en
+// sílabas por pulso. Medido con las letras sincronizadas de LRCLIB (lrclib.net); aquí solo
+// hay números, ninguna letra.
 
 export const PLAYALONG_TIMING = Object.freeze({
 ${body}
@@ -95,7 +98,7 @@ export function timingKey(song) {
 /** Datos de ritmo real de una canción del catálogo, o null. */
 export function timingFor(song) {
   const entry = PLAYALONG_TIMING[timingKey(song)];
-  return entry ? { syllablesPerBeat: entry.spb, lineBeats: entry.lines, lineCount: entry.lineCount, tempo: entry.tempo } : null;
+  return entry ? { syllablesPerBeat: entry.spb, lineBeats: entry.lines, leadBeats: entry.lead ?? null, breakBeats: entry.breaks || {}, lineCount: entry.lineCount, tempo: entry.tempo } : null;
 }
 `;
 fs.writeFileSync(path.join(root, 'src/data/catalog/PlayAlongTiming.js'), file);

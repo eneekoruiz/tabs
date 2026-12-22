@@ -1,64 +1,65 @@
 // Generado por scripts/playalong-timing.mjs: no editar a mano.
-// Cuántos pulsos dura cada línea cantada de la hoja en la grabación (null: sin medir) y
-// el ritmo de canto de la canción en sílabas por pulso. Medido con las letras
-// sincronizadas de LRCLIB (lrclib.net); aquí solo hay números, ninguna letra.
+// Cuántos pulsos dura cada línea cantada de la hoja en la grabación (null: sin medir), los
+// que suenan antes de cantar (lead) y entre dos líneas (breaks), y el ritmo de canto en
+// sílabas por pulso. Medido con las letras sincronizadas de LRCLIB (lrclib.net); aquí solo
+// hay números, ninguna letra.
 
 export const PLAYALONG_TIMING = Object.freeze({
-  "7 rings|ariana grande": { spb: 1.27, tempo: 140, lineCount: 16, recording: 179, lines: [7.75, 8, 7.25, 8.5, 8.75, 7.25, 8.25, 7.5, 8, 8, 8, 7.5, 8.25, 8.5, 7.5, null] },
+  "7 rings|ariana grande": { spb: 1.27, tempo: 140, lineCount: 16, recording: 179, lead: 32, lines: [7.75, 8, 7.25, 8.5, 8.75, 7.25, 8.25, 7.5, 8, 8, 8, 7.5, 8.25, 8.5, 7.5, null] },
   "amazing grace|tradicional": { spb: 0.48, tempo: 84, lineCount: 16, recording: 204, lines: [11.25, 14, 18.25, 14.25, 18.25, 14.25, 16.75, 12.5, 18.5, 12.5, 16.75, 14, 16.75, 14.25, 17.25, null] },
   "auld lang syne|tradicional": { spb: 0.92, tempo: 80, lineCount: 16, recording: 142, lines: [7.75, 7.5, 7.5, 7.5, 7.25, 7.25, 7.75, 11, null, 5.5, 7, null, 6.5, 6.25, 6.75, null] },
   "bella ciao|tradicional": { spb: 1.48, tempo: 120, lineCount: 12, recording: 127, lines: [6.25, 7.25, 6.5, 13.5, 6, 7.25, 6.5, null, 6.5, 6.75, 7.25, null] },
-  "blackbird|the beatles": { spb: 1.12, tempo: 94, lineCount: 16, recording: 138, lines: [7, 8.25, 2.25, 19.75, 7.25, 8.25, 2.25, 11.75, null, 7, null, 6.75, 8, 2.25, 11.75, null] },
-  "break free|ariana grande": { spb: 0.99, tempo: 130, lineCount: 6, recording: 214, lines: [15.75, null, 11, 6, 9.75, null] },
+  "blackbird|the beatles": { spb: 1.12, tempo: 94, lineCount: 16, recording: 138, lead: 7, lines: [7, 8.25, 2.25, 19.75, 7.25, 8.25, 2.25, 11.75, null, 7, null, 6.75, 8, 2.25, 11.75, null] },
+  "break free|ariana grande": { spb: 0.99, tempo: 130, lineCount: 6, recording: 214, lead: 14, lines: [15.75, null, 11, 6, 9.75, null] },
   "camptown races|tradicional": { spb: 1.3, tempo: 120, lineCount: 12, recording: 122, lines: [9.75, 10.25, 10.25, 10.5, 9.5, 20.5, 9.5, 10.75, 10, 10.25, 10.25, null] },
   "cielito lindo|tradicional": { spb: 0.53, tempo: 150, lineCount: 12, recording: 227, lines: [22, null, 19.25, 21.75, 19.75, 62.5, null, 21.5, 19, 21.5, 19.5, null] },
-  "clavado en un bar|mana": { spb: 0.82, tempo: 132, lineCount: 8, recording: 311, lines: [15.75, 12, 16.25, null, 18, 11, 14.25, null] },
-  "come as you are|nirvana": { spb: 0.75, tempo: 120, lineCount: 6, recording: 215, lines: [9.75, 8, 8, null, 16.75, null] },
-  "creep|radiohead": { spb: 0.76, tempo: 92, lineCount: 7, recording: 239, lines: [7.5, 8, 8, null, 15.25, 9.25, null] },
+  "clavado en un bar|mana": { spb: 0.82, tempo: 132, lineCount: 8, recording: 311, lead: 30, lines: [15.75, 12, 16.25, null, 18, 11, 14.25, null] },
+  "come as you are|nirvana": { spb: 0.75, tempo: 120, lineCount: 6, recording: 215, lead: 34, lines: [9.75, 8, 8, null, 16.75, null] },
+  "creep|radiohead": { spb: 0.76, tempo: 92, lineCount: 7, recording: 239, lead: 29, lines: [7.5, 8, 8, null, 15.25, 9.25, null] },
   "de colores|tradicional": { spb: 0.9, tempo: 116, lineCount: 10, recording: 170, lines: [25.5, 22.75, 23, 16.25, 55.25, 25.75, 21, 16.5, 22.5, null] },
-  "de musica ligera|soda stereo": { spb: 0.73, tempo: 124, lineCount: 6, recording: 213, lines: [15.75, 15.5, 16.5, 15.25, 16.5, null] },
+  "de musica ligera|soda stereo": { spb: 0.73, tempo: 124, lineCount: 6, recording: 213, lead: 49, lines: [15.75, 15.5, 16.5, 15.25, 16.5, null] },
   "deck the halls|tradicional": { spb: 1.45, tempo: 120, lineCount: 16, recording: 75, lines: [6.25, 6.25, 5.75, 6.25, 6.25, 5.75, 6, 6.25, 5.75, 6.25, 5.5, 6.25, 5.5, 5.75, 5.75, null] },
   "drunken sailor|tradicional": { spb: 2.21, tempo: 116, lineCount: 20, recording: 177, lines: [5.5, 4.25, null, null, 4.75, 3, null, null, 4.5, 4.5, null, null, 4.25, 3.25, null, null, null, null, null, null] },
-  "god is a woman|ariana grande": { spb: 1.09, tempo: 145, lineCount: 8, recording: 198, lines: [9.5, 14.75, null, null, null, 8, null, null] },
+  "god is a woman|ariana grande": { spb: 1.09, tempo: 145, lineCount: 8, recording: 198, lead: 4, lines: [9.5, 14.75, null, null, null, 8, null, null] },
   "greensleeves|tradicional": { spb: 1.91, tempo: 52, lineCount: 16, recording: 189, lines: [4.5, 4.5, 4.25, 5, 3.75, 5.5, 4, null, 4.25, 4.5, 4.5, 5, null, null, 4.25, null] },
   "happy birthday to you|tradicional": { spb: 0.94, tempo: 100, lineCount: 4, recording: 789, lines: [6.25, 6.5, 6.25, null] },
   "home on the range|tradicional": { spb: 0.88, tempo: 96, lineCount: 12, recording: 162, lines: [11, 11.5, 11.5, 11.5, 10.25, 11.5, 11.75, 12, 11.25, 11.5, 11.75, null] },
-  "hotel california|eagles": { spb: 1.54, tempo: 75, lineCount: 8, recording: 391, lines: [7.75, 8.25, 8, null, 7.25, 8.5, 7.75, null] },
+  "hotel california|eagles": { spb: 1.54, tempo: 75, lineCount: 8, recording: 391, lead: 66, lines: [7.75, 8.25, 8, null, 7.25, 8.5, 7.75, null] },
   "house of the rising sun|tradicional": { spb: 0.77, tempo: 76, lineCount: 8, recording: 281, lines: [10.25, 11, 9.75, null, null, null, null, null] },
-  "into you|ariana grande": { spb: 1.45, tempo: 110, lineCount: 6, recording: 244, lines: [16.25, null, 8.25, 7.75, null, null] },
+  "into you|ariana grande": { spb: 1.45, tempo: 110, lineCount: 6, recording: 244, lead: 3, lines: [16.25, null, 8.25, 7.75, null, null] },
   "jingle bells|tradicional": { spb: 1.2, tempo: 120, lineCount: 16, recording: 167, lines: [11.25, 9, 10, 11, 9.25, 12, 10, 9.5, 10, 10.75, 10.25, 12.75, 9.25, 10, 10, null] },
   "joy to the world|tradicional": { spb: 1.05, tempo: 100, lineCount: 10, recording: 81, lines: [7.75, 7.75, 8, 8, 8.5, 7.5, 7.75, 8.25, 8, null] },
-  "knockin on heavens door|bob dylan": { spb: 1.16, tempo: 68, lineCount: 6, recording: 151, lines: [7.5, 7.75, 8, 7.75, 7.75, null] },
+  "knockin on heavens door|bob dylan": { spb: 1.16, tempo: 68, lineCount: 6, recording: 151, lead: 33, lines: [7.5, 7.75, 8, 7.75, 7.75, null] },
   "la cucaracha|tradicional": { spb: 1.09, tempo: 132, lineCount: 8, recording: 119, lines: [12.75, 9, 6, 7.25, 4, 9.25, 6, null] },
-  "let it be|the beatles": { spb: 1.28, tempo: 75, lineCount: 12, recording: 232, lines: [9.25, 7.5, 8.25, 6.75, 9.5, 8.75, 7.75, 7.75, 8.5, 7, 10, null] },
+  "let it be|the beatles": { spb: 1.28, tempo: 75, lineCount: 12, recording: 232, lead: 16, lines: [9.25, 7.5, 8.25, 6.75, 9.5, 8.75, 7.75, 7.75, 8.5, 7, 10, null] },
   "los peces en el rio|tradicional": { spb: 1.27, tempo: 120, lineCount: 16, recording: 156, lines: [7.75, 7.5, 7.5, 7, 7.75, 8.5, 7.25, 8, 8, 7.5, 7.5, 7.25, 8, null, 7.5, null] },
   "michael row the boat ashore|tradicional": { spb: 0.76, tempo: 100, lineCount: 8, recording: 167, lines: [15.5, 14.5, null, null, null, 14.5, 15.25, null] },
   "my bonnie lies over the ocean|tradicional": { spb: 0.77, tempo: 112, lineCount: 12, recording: 247, lines: [11, 9.5, 10, 11.25, 10, 12.5, 9.5, 10.5, 30, 9.5, 9.5, null] },
-  "no tears left to cry|ariana grande": { spb: 1.09, tempo: 122, lineCount: 7, recording: 206, lines: [10.75, 9.25, null, null, 6.5, 4.75, null] },
-  "nothing else matters|metallica": { spb: 2, tempo: 47, lineCount: 7, recording: 388, lines: [4, 4, 3.5, 6, null, 4, null] },
+  "no tears left to cry|ariana grande": { spb: 1.09, tempo: 122, lineCount: 7, recording: 206, lead: 1, lines: [10.75, 9.25, null, null, 6.5, 4.75, null] },
+  "nothing else matters|metallica": { spb: 2, tempo: 47, lineCount: 7, recording: 388, lead: 47, lines: [4, 4, 3.5, 6, null, 4, null] },
   "oh susanna|tradicional": { spb: 1.38, tempo: 120, lineCount: 12, recording: 109, lines: [10.25, null, 10, 10.25, 10, 20.5, 10.25, null, 9.5, null, 9.5, null] },
   "old macdonald had a farm|tradicional": { spb: 1.53, tempo: 120, lineCount: 10, recording: 177, lines: [10.75, 11, 6.25, 5.5, null, 10.25, null, 6.5, 5.25, null] },
-  "one last time|ariana grande": { spb: 1.42, tempo: 125, lineCount: 7, recording: 197, lines: [7, null, 16.5, 16.5, 8, 7.75, null] },
-  "perfect|ed sheeran": { spb: 1.5, tempo: 63, lineCount: 17, recording: 263, lines: [7.5, 8, 8, 6.75, 5.25, 4.25, 7.75, 4, 4, 7, 7.75, 4, 3.75, 3.25, 4, 3.75, null] },
-  "positions|ariana grande": { spb: 1.45, tempo: 144, lineCount: 9, recording: 172, lines: [30.25, 9.5, 8.5, 6.5, 11.75, 7.5, 8.25, 7.25, null] },
+  "one last time|ariana grande": { spb: 1.42, tempo: 125, lineCount: 7, recording: 197, lead: 19, lines: [7, null, 16.5, 16.5, 8, 7.75, null] },
+  "perfect|ed sheeran": { spb: 1.5, tempo: 63, lineCount: 17, recording: 263, lead: 3, lines: [7.5, 8, 8, 6.75, 5.25, 4.25, 7.75, 4, 4, 7, 7.75, 4, 3.75, 3.25, 4, 3.75, null] },
+  "positions|ariana grande": { spb: 1.45, tempo: 144, lineCount: 9, recording: 172, lead: 16, lines: [30.25, 9.5, 8.5, 6.5, 11.75, 7.5, 8.25, 7.25, null] },
   "red river valley|tradicional": { spb: 0.89, tempo: 96, lineCount: 16, recording: 235, lines: [19.75, 11.25, 10, null, 9.75, 10, 11, null, null, 11.25, null, 11.5, 11.5, 19.5, null, null] },
-  "riptide|vance joy": { spb: 1.5, tempo: 102, lineCount: 5, recording: 202, lines: [8.25, null, 6, 4, null] },
-  "santa tell me|ariana grande": { spb: 1.57, tempo: 96, lineCount: 6, recording: 204, lines: [6.5, 4.25, 5.25, 6.25, 4.5, null] },
+  "riptide|vance joy": { spb: 1.5, tempo: 102, lineCount: 5, recording: 202, lead: 17, lines: [8.25, null, 6, 4, null] },
+  "santa tell me|ariana grande": { spb: 1.57, tempo: 96, lineCount: 6, recording: 204, lead: 17, lines: [6.5, 4.25, 5.25, 6.25, 4.5, null] },
   "scarborough fair|tradicional": { spb: 0.56, tempo: 104, lineCount: 12, recording: 171, lines: [11, 17.75, 12.75, 16.5, 14.75, 17.75, 14.5, 16, 13, 19.25, 12.75, null] },
   "she ll be coming round the mountain|tradicional": { spb: 1.6, tempo: 120, lineCount: 12, recording: 230, lines: [7.5, 8.5, 8.5, 8.5, 7.25, 8.5, 8.25, null, null, 9.5, 8.5, null] },
   "shenandoah|tradicional": { spb: 1.66, tempo: 66, lineCount: 15, recording: 247, lines: [5.75, 4.25, 5.25, 3.75, null, 4.5, 5.5, 4.25, 3.5, null, null, 4.25, null, 4, null] },
   "silent night|tradicional": { spb: 0.52, tempo: 88, lineCount: 18, recording: 208, lines: [11.75, 11.75, 12, 11.75, 14.25, 12, 11.5, 12, 11.75, 11.75, 16.5, null, 11.25, 11.75, 11.5, 12, 16.25, null] },
-  "smells like teen spirit|nirvana": { spb: 1.16, tempo: 116, lineCount: 9, recording: 275, lines: [8, 8, 8, null, null, 7.75, 8.25, 7.75, null] },
+  "smells like teen spirit|nirvana": { spb: 1.16, tempo: 116, lineCount: 9, recording: 275, lead: 65, lines: [8, 8, 8, null, null, 7.75, 8.25, 7.75, null] },
   "swing low sweet chariot|tradicional": { spb: 1.78, tempo: 72, lineCount: 16, recording: 194, lines: [6, 4.25, 6, null, 5.5, 4.5, 5.5, 4, 6, 4, 6, null, 5, 4.5, 5.5, null] },
-  "tears in heaven|eric clapton": { spb: 0.79, tempo: 78, lineCount: 8, recording: 277, lines: [8.25, 8, 8, 8.75, 8.25, 4, 8.5, null] },
-  "thank u next|ariana grande": { spb: 1.47, tempo: 107, lineCount: 12, recording: 207, lines: [7.75, 8, 7.5, 8.25, 7.5, 7.75, 8.5, 11.25, 4, 4, 3, null] },
+  "tears in heaven|eric clapton": { spb: 0.79, tempo: 78, lineCount: 8, recording: 277, lead: 18, lines: [8.25, 8, 8, 8.75, 8.25, 4, 8.5, null] },
+  "thank u next|ariana grande": { spb: 1.47, tempo: 107, lineCount: 12, recording: 207, lead: 15, lines: [7.75, 8, 7.5, 8.25, 7.5, 7.75, 8.5, 11.25, 4, 4, 3, null] },
   "the wellerman|tradicional": { spb: 2.08, tempo: 104, lineCount: 16, recording: 134, lines: [4.25, 4.25, 3.75, 5.25, 4.25, 4, 4, 5, 3.75, 4.5, 4.25, 4.5, 4.5, 4.25, 4, null] },
   "twinkle twinkle little star|tradicional": { spb: 0.74, tempo: 100, lineCount: 12, recording: 196, lines: [7.25, 6, 9.75, 5.75, 7, null, 10.5, 10.75, 10.75, 10.75, 11, null] },
-  "we can t be friends wait for your love|ariana grande": { spb: 1, tempo: 116, lineCount: 8, recording: 229, lines: [16, 15.5, 8.25, null, 14, 8, 8, null] },
+  "we can t be friends wait for your love|ariana grande": { spb: 1, tempo: 116, lineCount: 8, recording: 229, lead: 14, lines: [16, 15.5, 8.25, null, 14, 8, 8, null] },
   "we wish you a merry christmas|tradicional": { spb: 2, tempo: 112, lineCount: 12, recording: 134, lines: [3, 4, 4.5, 3.75, 3.25, null, null, null, 3.5, 4, 3.75, null] },
   "when the saints go marching in|tradicional": { spb: 1.11, tempo: 132, lineCount: 16, recording: 132, lines: [8.25, 8.5, 8.75, null, null, null, 9, null, null, null, 8.75, null, null, 8.5, 8.75, null] },
-  "yesterday|the beatles": { spb: 0.96, tempo: 96, lineCount: 8, recording: 126, lines: [13.5, 6, 8.75, 11.75, 7, 8.75, 15.5, null] },
-  "zombie|the cranberries": { spb: 1.09, tempo: 84, lineCount: 6, recording: 306, lines: [6.5, 9.5, 7.25, null, null, null] },
+  "yesterday|the beatles": { spb: 0.96, tempo: 96, lineCount: 8, recording: 126, lead: 8, lines: [13.5, 6, 8.75, 11.75, 7, 8.75, 15.5, null] },
+  "zombie|the cranberries": { spb: 1.09, tempo: 84, lineCount: 6, recording: 306, lead: 69, lines: [6.5, 9.5, 7.25, null, null, null] },
 });
 
 // Porcentaje de la letra de la hoja que aparece en la grabación, en orden. Una hoja por
@@ -139,5 +140,5 @@ export function timingKey(song) {
 /** Datos de ritmo real de una canción del catálogo, o null. */
 export function timingFor(song) {
   const entry = PLAYALONG_TIMING[timingKey(song)];
-  return entry ? { syllablesPerBeat: entry.spb, lineBeats: entry.lines, lineCount: entry.lineCount, tempo: entry.tempo } : null;
+  return entry ? { syllablesPerBeat: entry.spb, lineBeats: entry.lines, leadBeats: entry.lead ?? null, breakBeats: entry.breaks || {}, lineCount: entry.lineCount, tempo: entry.tempo } : null;
 }

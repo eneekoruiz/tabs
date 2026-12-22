@@ -8,24 +8,13 @@ import { setlistManager } from '../../data/SetlistManager.js';
 import { Sheet } from '../Sheet.js';
 import { glyph } from '../Glyphs.js';
 import { SCROLL_RATES, formatRate } from './SongAutoScroller.js';
-import { segmented, toggleRow } from '../Controls.js';
+import { segmented, stepper, toggleRow } from '../Controls.js';
 import { suggestCapo } from '../../tools/chord/CapoAdvisor.js';
 import { events } from '../../core/EventBus.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 
 const NOTATIONS = [['anglo', 'C D E', 'Cifrado americano: C, D, E'], ['latin', 'Do Re Mi', 'Cifrado latino: Do, Re, Mi'], ['degrees', 'I IV V', 'Grados: I, IV, V']];
 const INSTRUMENTS = [['guitar', 'Guitarra'], ['ukulele', 'Ukelele'], ['piano', 'Piano']];
-
-const step = ({ label, name, down, up, value, hint = '' }) => `
-  <div class="song-step" role="group" aria-label="${label}">
-    <span class="song-step-label">${label}</span>
-    <div class="song-step-row">
-      <button type="button" id="${down[0]}" aria-label="${down[1]}">${glyph('minus', 22)}</button>
-      <output id="${value}" data-field="${name}" aria-live="polite"></output>
-      <button type="button" id="${up[0]}" aria-label="${up[1]}">${glyph('plus', 22)}</button>
-    </div>
-    <span class="song-step-hint" data-hint="${name}">${hint}</span>
-  </div>`;
 
 export class SongMenu {
   constructor(view) {
@@ -101,10 +90,10 @@ export class SongMenu {
     const row = ([id, icon, label]) => `<button type="button" class="song-action-row" id="${id}">${glyph(icon, 20)}<span>${escapeHTML(label)}</span></button>`;
     return `
       <div class="song-steps">
-        ${step({ label: 'Tono', name: 'key', down: ['btnSongTransposeDown', 'Bajar un semitono'], up: ['btnSongTransposeUp', 'Subir un semitono'], value: 'lblSongKey' })}
-        ${step({ label: 'Cejilla', name: 'capo', down: ['btnSongCapoDown', 'Bajar la cejilla un traste'], up: ['btnSongCapoUp', 'Subir la cejilla un traste'], value: 'lblSongCapo' })}
-        ${step({ label: 'Letra', name: 'font', down: ['btnFontDecr', 'Reducir letra'], up: ['btnFontIncr', 'Aumentar letra'], value: 'lblFontScalePercent' })}
-        ${step({ label: 'Velocidad del scroll', name: 'scroll', down: ['btnAutoScrollDecr', 'Bajar la velocidad del scroll'], up: ['btnAutoScrollIncr', 'Subir la velocidad del scroll'], value: 'lblAutoScrollPercent' })}
+        ${stepper({ label: 'Tono', name: 'key', down: ['btnSongTransposeDown', 'Bajar un semitono'], up: ['btnSongTransposeUp', 'Subir un semitono'], value: 'lblSongKey' })}
+        ${stepper({ label: 'Cejilla', name: 'capo', down: ['btnSongCapoDown', 'Bajar la cejilla un traste'], up: ['btnSongCapoUp', 'Subir la cejilla un traste'], value: 'lblSongCapo' })}
+        ${stepper({ label: 'Letra', name: 'font', down: ['btnFontDecr', 'Reducir letra'], up: ['btnFontIncr', 'Aumentar letra'], value: 'lblFontScalePercent' })}
+        ${stepper({ label: 'Velocidad del scroll', name: 'scroll', down: ['btnAutoScrollDecr', 'Bajar la velocidad del scroll'], up: ['btnAutoScrollIncr', 'Subir la velocidad del scroll'], value: 'lblAutoScrollPercent' })}
       </div>
       <button type="button" class="song-capo-tip" id="btnEasyCapo" hidden></button>
       ${segmented('songNotation', 'Cifrado', NOTATIONS)}

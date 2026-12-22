@@ -68,23 +68,35 @@ export function measureTiming(song, recording) {
     return (starts[next] - starts[i]) * model.tempo / 60;
   });
   const syllables = sheet.map(line => countSyllables(line.text, english));
-  const rates = raw.map((beats, i) => (beats > 0 ? syllables[i] / beats : null)).filter(Boolean);
+  // Líneas a las que sigue un trozo instrumental: lo que pasa hasta la siguiente no es solo cantar.
+  const played = sheet.map((line, i) => i + 1 < sheet.length && sheet[i + 1].startBar > line.endBar);
+  const rates = raw.map((beats, i) => (beats > 0 && !played[i] ? syllables[i] / beats : null)).filter(Boolean);
   const spb = median(rates);
   if (!spb || rates.length < 3) return { usable: rates.length };
   // Una línea que dura mucho más de lo que se tarda en cantarla esconde un solo o un
   // silencio que la hoja no recoge: esa línea se queda con la estimación.
+  const breaks = {};
   const lines = raw.map((beats, i) => {
     if (!(beats > 0)) return null;
+    if (played[i]) { breaks[i] = Math.max(1, Math.round(beats - syllables[i] / spb)); return null; }
     const expected = syllables[i] / spb;
     if (beats > expected * 2.6 || beats < expected * 0.38) return null;
     return Math.round(beats * 4) / 4;
   });
-  return { usable: lines.filter(x => x !== null).length, spb: Math.round(spb * 100) / 100, lines, lineCount: sheet.length, tempo: model.tempo, recording: Math.round(recording.duration || 0) };
+  // Cuánto suena antes de cantar, si la hoja empieza por donde empieza la grabación.
+  const lead = starts[0] !== null && firstRec[0] <= 3 ? Math.round(starts[0] * model.tempo / 60) : null;
+  return {
+    usable: lines.filter(x => x !== null).length, spb: Math.round(spb * 100) / 100, lines, lead, breaks,
+    lineCount: sheet.length, tempo: model.tempo, recording: Math.round(recording.duration || 0),
+  };
 }
 
 /** Forma que consume buildPlayAlong({ timing }). */
 export function toTiming(measured) {
-  return measured?.spb ? { syllablesPerBeat: measured.spb, lineBeats: measured.lines, lineCount: measured.lineCount, tempo: measured.tempo } : null;
+  return measured?.spb ? {
+    syllablesPerBeat: measured.spb, lineBeats: measured.lines, leadBeats: measured.lead ?? null, breakBeats: measured.breaks || {},
+    lineCount: measured.lineCount, tempo: measured.tempo,
+  } : null;
 }
 
 /**

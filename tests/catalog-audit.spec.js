@@ -1,4 +1,4 @@
-import { useGeneratedGuide } from './helpers/journeys.js';
+import { choose, openSinging } from './helpers/journeys.js';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -47,10 +47,13 @@ test('opening plain lyrics does not manufacture chords, score, BPM or extra save
   expect(stored.tempo).toBeNull();
   expect(stored.data).toBeFalsy();
   expect(stored.versionId).toBe('repository-sheet');
-  await page.locator('#btnPlaySingToggle').click();
-  await expect(page.locator('#btnSingPlayPause')).toBeDisabled();
-  await useGeneratedGuide(page);
-  await expect(page.locator('#karaokeSourceNote')).toContainText('sin acordes disponibles');
+  // Sin acordes la banda no se inventa nada: la opción sale tachada y dice por qué.
+  await openSinging(page);
+  await expect(page.locator('input[name="singBase"][value="karaoke"]')).toBeChecked();
+  await expect(page.locator('label:has(> input[name="singBase"][value="band"])')).toHaveClass(/is-off/);
+  await choose(page, 'singBase', 'band');
+  await expect(page.locator('#singSetup')).toContainText('La banda necesita acordes');
+  await expect(page.locator('#btnSingPlayPause')).toBeHidden();
 });
 
 test('repository alternatives remain separately selectable and retain their supplied text', async ({ page }) => {

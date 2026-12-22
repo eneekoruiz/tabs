@@ -24,8 +24,7 @@ a,
 input,
 select,
 textarea,
-.btn-popover-inst,
-.tool-card-pro  {
+.tool-card-pro   {
   touch-action: manipulation;
 }
 

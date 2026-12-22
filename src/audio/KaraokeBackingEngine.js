@@ -1,80 +1,100 @@
+/**
+ * @file KaraokeBackingEngine.js
+ * @description La música con la que se canta. Cada canción tiene hasta tres bases:
+ *
+ *  - `band`: la banda toca los acordes de la hoja. Funciona sin conexión, en cualquier tono y a
+ *    cualquier velocidad.
+ *  - `voiceless`: la grabación original sin la voz, hecha en este dispositivo con el archivo de
+ *    quien canta.
+ *  - `karaoke`: una pista de karaoke grabada, propia o de las que trae la app.
+ *
+ * Los tiempos de fuera van en milisegundos de la canción a su velocidad original.
+ */
 import { KaraokeBackingStore, karaokeSongKey } from '../data/KaraokeBackingStore.js';
-import { NOTE_FREQ } from '../tools/chord/ChordDefinitions.js';
-import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
 import { buildKaraokeTimeline, parseLrc, getKaraokeTempo } from './KaraokeTimeline.js';
-import { parseVocalReference } from './VocalReference.js';
-import { preparePlayback, resumeAudio } from './AudioSession.js';
+import { parseVocalReference, withoutHolds } from './VocalReference.js';
+import { preparePlayback } from './AudioSession.js';
+import { BandPlayer } from './band/BandPlayer.js';
+import { bandModel, bandTimeline } from './band/BandSong.js';
+import { fetchTiming, measuredModel, storedTiming } from '../playalong/SongTiming.js';
+
+export const BASES = Object.freeze(['band', 'voiceless', 'karaoke']);
+
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
+const VOLUME = 0.65;
+const MIX_KEY = 'tc_band_mix';
+const DIP_KEY = 'tc_voice_dip';
 
 const bounded = (value, min, max, fallback = min) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
-
-// Chords and lyrics share one score-time timeline; harmony is never a vocal target.
-export function buildChordBacking(song) {
-  return buildKaraokeTimeline(song).chords.map(event => {
-    const voicing = ChordSvgRenderer.getPianoChord(event.chord) || [];
-    const frequencies = voicing.map(note => NOTE_FREQ[note.key] * 2 ** (note.oct - 4)).filter(Number.isFinite);
-    return {
-      ...event,
-      chord: event.chord,
-      frequencies,
-    };
-  });
-}
+const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ } };
 
 export class KaraokeBackingEngine {
-  constructor({ store = new KaraokeBackingStore(), onChange = () => {}, onEnded = () => {} } = {}) {
+  constructor({ store = new KaraokeBackingStore(), onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
     this.store = store;
     this.onChange = onChange;
     this.onEnded = onEnded;
-    this.mode = 'local';
-    this.volume = 0.65;
+    this.createBand = createBand;
+    this.base = 'karaoke';
+    this.volume = VOLUME;
     this.offsetMs = 0;
     this.record = null;
     this.legacyRecord = null;
     this.media = null;
+    this.model = null;
     this.generation = 0;
     this.transportGeneration = 0;
     this.playing = false;
+    this.starting = false;
     this.loading = false;
+    this.tuning = null;
     this.error = '';
-    this.position = 0;
-    this.chords = [];
-    this.voices = new Set();
     this.baseTempoBpm = 72;
     this.tempoBpm = 72;
     this.transposeSemitones = 0;
-    this.chordSource = 'none';
-    this.vocalComfortMode = true;
+    this.bandStyle = null;
+    this.bandLevels = { guitar: 1, bass: 1, drums: 1, keys: 1, ...stored(MIX_KEY, {}) };
+    this.vocalComfortMode = stored(DIP_KEY, true) !== false;
   }
 
-  get ready() { return !this.loading && (this.mode === 'local' ? Boolean(this.media) : this.durationMs > 0); }
+  get usesBand() { return this.base === 'band'; }
+  get ready() { return !this.loading && (this.usesBand ? Boolean(this.model) : Boolean(this.media)); }
   get playbackRate() { return this.tempoBpm / this.baseTempoBpm; }
-  // Imported recordings keep their original pitch; only our synthesized voices transpose.
-  get effectiveTranspose() { return this.mode === 'synth' ? this.transposeSemitones : 0; }
+  /** La banda toca en el tono que se pida; una grabación se queda en el suyo. */
+  get effectiveTranspose() { return this.usesBand ? this.transposeSemitones : 0; }
+  get timeline() { return this.usesBand ? this.bandLine : this.recordingLine; }
+  get chords() { return this.timeline?.chords || []; }
   get durationMs() {
-    if (this.mode === 'local') return this.media ? this.media.audio.duration * 1000 : 0;
-    return this.timeline?.durationMs || 0;
+    if (this.usesBand) return this.bandLine?.durationMs || 0;
+    return this.media ? this.media.audio.duration * 1000 : 0;
   }
-  get currentTimeMs() {
-    if (this.mode === 'local') return this.mediaClockMs();
-    return Math.min(this.durationMs, this.position + (this.playing ? (this.context.currentTime - this.startedAt) * 1000 * this.playbackRate : 0));
+  get currentTimeMs() { return this.usesBand ? Math.max(0, this.bandTimeMs) : this.mediaClockMs(); }
+  /** El reproductor de la banda ya descuenta lo que tardan los auriculares. */
+  get bandTimeMs() { return this.band && this.bandLine ? this.band.position * this.bandLine.beatMs : 0; }
+  /** Momento de la canción que se está oyendo: con él se mueven la letra y la pista de voz. */
+  get lyricTimeMs() { return this.usesBand ? this.bandTimeMs : this.currentTimeMs - this.offsetMs; }
+
+  /** Qué bases tiene la canción y, si falta alguna, por qué. */
+  get bases() {
+    return [
+      { id: 'band', ready: Boolean(this.model), why: this.model ? '' : 'Esta canción no tiene acordes: la banda no sabría qué tocar.' },
+      { id: 'voiceless', ready: Boolean(this.record?.voiceless?.blob), why: '' },
+      { id: 'karaoke', ready: Boolean(this.record?.blob), why: '' },
+    ];
   }
+
+  /** Grabación que suena con la base elegida. */
+  get take() {
+    if (this.usesBand || !this.record) return null;
+    if (this.base === 'karaoke') return this.record.blob ? { blob: this.record.blob, name: this.record.name } : null;
+    return this.record.voiceless?.blob ? this.record.voiceless : null;
+  }
+
   /**
-   * Time to show lyrics and the pitch lane at. The synth schedules ahead of
-   * what the speakers play by the output latency (tens of ms on a phone,
-   * 150–250 ms on Bluetooth headphones); the words follow what is heard.
-   */
-  get lyricTimeMs() {
-    if (this.mode === 'local') return this.currentTimeMs - this.offsetMs;
-    const latency = this.playing ? (this.context?.outputLatency || this.context?.baseLatency || 0) : 0;
-    return Math.max(0, this.currentTimeMs - latency * 1000 * this.playbackRate);
-  }
-  /**
-   * Position of an imported recording. WebKit advances audio.currentTime in
-   * coarse steps, which made the lyrics and the pitch lane stutter on
-   * iPhone: between steps the clock is projected with the wall clock (at
-   * most 250 ms ahead of the last real value) and never steps backwards by a
-   * few milliseconds when a fresh value lands.
+   * Posición de una grabación. WebKit mueve audio.currentTime a saltos, y la letra y la pista
+   * de voz temblaban en el iPhone: entre salto y salto se proyecta con el reloj (como mucho
+   * 250 ms por delante) y nunca retrocede unos milisegundos cuando llega el valor nuevo.
    */
   mediaClockMs() {
     const audio = this.media?.audio;
@@ -97,6 +117,8 @@ export class KaraokeBackingEngine {
   }
   notify() { this.onChange(this); }
 
+  // ── Canción ───────────────────────────────────────────────────────────────
+
   loadSong(song) {
     const key = karaokeSongKey(song);
     if (this.songKey === key && this.song === song) return this.songLoadPromise || Promise.resolve();
@@ -109,25 +131,13 @@ export class KaraokeBackingEngine {
     this.pause();
     this.cancelCandidate?.();
     this.releaseMedia();
-    this.song = song;
-    this.songKey = key;
-    this.record = null;
-    this.legacyRecord = null;
-    this.mode = 'local';
-    this.position = 0;
-    this.offsetMs = 0;
-    this.volume = 0.65;
-    this.baseTempoBpm = getKaraokeTempo(song?.tempo);
+    Object.assign(this, {
+      song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
+      bandStyle: null, bandLoaded: null, tuning: null, loading: true, error: '',
+    });
+    this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
-    this.transposeSemitones = 0;
-    const chordText = String(song?.lyricsChords || song?.chordpro || '');
-    this.chordSource = song?.contentSource === 'generated_chord_guide' || song?.isGenerated
-      ? 'approximate'
-      : (/\[[A-G][#b]?[^\]\s]*\]/.test(chordText) ? 'song' : 'approximate');
-    this.chords = buildChordBacking(song);
-    this.timeline = buildKaraokeTimeline(song);
-    this.loading = true;
-    this.error = '';
+    this.base = this.model ? 'band' : 'karaoke';
     this.notify();
     try {
       const record = await this.store.get(song);
@@ -136,33 +146,59 @@ export class KaraokeBackingEngine {
         const legacy = await this.store.getLegacy?.(song);
         if (token !== this.generation) return;
         if (legacy?.blob || legacy?.lyricCues?.length) this.legacyRecord = legacy;
-      }
-      this.volume = bounded(record?.volume, 0, 1, 0.65);
-      this.tempoBpm = bounded(record?.tempoBpm, 40, 220, this.baseTempoBpm);
-      if (record?.vocalMelody?.length) song.vocalMelody = record.vocalMelody;
-      if (record?.referenceInfo) song.referenceInfo = record.referenceInfo;
-      if (record?.lyricCues?.length) {
-        song.lyricCues = record.lyricCues;
-        this.timeline = buildKaraokeTimeline(song);
-        this.chords = buildChordBacking(song);
-      }
-      if (record?.blob) {
-        const media = await this.prepareMedia(record.blob);
-        if (token !== this.generation) { this.releaseMedia(media); return; }
-        this.record = record;
-        this.media = media;
-        this.volume = bounded(record.volume, 0, 1, 0.65);
-        this.offsetMs = bounded(record.offsetMs, -600000, 600000);
-        this.attachMedia();
-      } // A karaoke recording must be supplied explicitly; the chord guide is optional.
+      } else this.applyRecord(record);
+      await this.openTake(token);
     } catch (error) {
       if (token === this.generation && error.name !== 'AbortError') {
-        this.mode = 'local';
-        this.error = 'No se pudo recuperar la base guardada. Puedes practicar con la guía o volver a importarla.';
+        this.error = 'No se ha podido abrir la grabación guardada. Prueba a volver a elegir el archivo.';
       }
     } finally {
       if (token === this.generation) { this.loading = false; this.notify(); }
     }
+  }
+
+  /** Compases y tiempos de la hoja. */
+  readSheet() {
+    const { song } = this;
+    this.model = bandModel(song);
+    this.bandLine = this.model ? bandTimeline(this.model) : null;
+    // Sin tiempos aportados, la letra de una grabación avanza al ritmo medido de la canción.
+    this.recordingLine = song?.lyricCues?.length || !this.model ? buildKaraokeTimeline(song) : bandTimeline(measuredModel(song));
+    this.baseTempoBpm = this.model?.tempo || getKaraokeTempo(song?.tempo);
+  }
+
+  applyRecord(record) {
+    const { song } = this;
+    this.record = record;
+    this.volume = bounded(record.volume, 0, 1, VOLUME);
+    this.bandStyle = record.bandStyle || null;
+    const clean = list => list.map(item => (String(item.text).includes('~') ? { ...item, text: withoutHolds(item.text) } : item));
+    if (record.vocalMelody?.length) song.vocalMelody = clean(record.vocalMelody);
+    if (record.referenceInfo) song.referenceInfo = record.referenceInfo;
+    if (record.lyricCues?.length) { song.lyricCues = clean(record.lyricCues); this.readSheet(); }
+    // Las sesiones antiguas guardaban pulsos por minuto contados sobre el tempo de la ficha.
+    const rate = Number(record.rate) || (Number(record.tempoBpm) ? record.tempoBpm / getKaraokeTempo(song.tempo) : 1);
+    this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
+    this.base = this.preferredBase(record);
+  }
+
+  /** La que se eligió la última vez; si no, lo que haya grabado, y si no hay nada, la banda. */
+  preferredBase(record) {
+    const has = { band: Boolean(this.model), voiceless: Boolean(record?.voiceless?.blob), karaoke: Boolean(record?.blob) };
+    if (has[record?.base]) return record.base;
+    return has.karaoke ? 'karaoke' : has.voiceless ? 'voiceless' : has.band ? 'band' : 'karaoke';
+  }
+
+  /** Abre la grabación de la base elegida, si la hay. */
+  async openTake(token = this.generation) {
+    this.releaseMedia();
+    this.offsetMs = this.base === 'karaoke' ? bounded(this.record?.offsetMs, -600000, 600000, 0) : bounded(this.record?.offsets?.[this.base], -600000, 600000, 0);
+    const { take } = this;
+    if (!take) return;
+    const media = await this.prepareMedia(take.blob);
+    if (token !== this.generation || this.take?.blob !== take.blob) { this.releaseMedia(media); return; }
+    this.media = media;
+    this.attachMedia();
   }
 
   prepareMedia(blob) {
@@ -185,11 +221,137 @@ export class KaraokeBackingEngine {
       audio.preload = 'auto';
       audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) && audio.duration > 0
         ? null : new Error('El archivo no contiene una pista de audio reproducible.'));
-      audio.onerror = () => finish(new Error('Formato de audio no compatible o archivo danado. Prueba WAV o MP3.'));
+      audio.onerror = () => finish(new Error('Este archivo no se puede reproducir aquí. Prueba con MP3 o WAV.'));
       audio.src = media.url;
       audio.load();
     });
   }
+
+  attachMedia() {
+    const audio = this.media.audio;
+    audio.volume = this.volume;
+    audio.preservesPitch = true;
+    audio.playbackRate = this.playbackRate;
+    audio.onended = () => { this.pause(); this.onEnded(); };
+    // El sistema puede parar la grabación por su cuenta (una llamada, los auriculares, la
+    // pantalla bloqueada del iPhone): se enseña parada en vez de sonando con el reloj quieto.
+    audio.onpause = () => { if (this.playing && !audio.ended) { this.playing = false; this.notify(); } };
+    audio.onerror = () => { this.pause(); this.error = 'No se puede reproducir esta grabación. Vuelve a elegir el archivo.'; this.notify(); };
+  }
+
+  // ── Elegir base ───────────────────────────────────────────────────────────
+
+  /** Cambia de base y sigue en la misma línea de la letra. */
+  async setBase(base) {
+    if (!BASES.includes(base) || !this.song || base === this.base) return this.ready;
+    if (this.loading) await this.songLoadPromise;
+    this.pause();
+    const line = this.lineAt(this.lyricTimeMs);
+    const token = ++this.generation;
+    this.cancelCandidate?.();
+    this.base = base;
+    this.error = '';
+    this.loading = !this.usesBand;
+    this.notify();
+    try {
+      await this.openTake(token);
+      if (token !== this.generation) return false;
+    } catch (error) {
+      if (token === this.generation && error.name !== 'AbortError') this.error = error.message;
+    } finally { if (token === this.generation) { this.loading = false; } }
+    if (token !== this.generation) return false;
+    const start = line > 0 ? this.timeline?.lyricLines[line]?.startTime : 0;
+    this.seek(start ? start + (this.usesBand ? 0 : this.offsetMs) : 0);
+    void this.saveSettings();
+    return this.ready;
+  }
+
+  /** Línea de la letra que toca en un momento: la última que ha empezado (−1 antes de la primera). */
+  lineAt(ms) {
+    const lines = this.timeline?.lyricLines || [];
+    let index = -1;
+    while (index + 1 < lines.length && lines[index + 1].startTime <= ms + 1) index += 1;
+    return index;
+  }
+
+  // ── Banda ─────────────────────────────────────────────────────────────────
+
+  /** Le da a la banda la canción abierta. No hace esperar: lo que falte se carga por detrás. */
+  prepareBand() {
+    if (!this.model) return null;
+    this.band ||= this.createBand({
+      onEnded: () => { this.pause(); this.onEnded(); },
+      onInterrupted: () => { this.playing = false; this.notify(); },
+      onProgress: part => { this.tuning = part < 1 ? part : null; this.notify(); },
+    });
+    const { band } = this;
+    if (this.bandLoaded !== this.model) {
+      this.bandLoaded = this.model;
+      band.load(this.model, { song: this.song, style: this.bandStyle }).then(() => this.notify(), () => { this.bandLoaded = null; });
+      band.setRate(this.playbackRate);
+      band.setTranspose(this.transposeSemitones);
+      band.setVolume(this.bandVolume);
+      band.setVoiceDip(this.vocalComfortMode);
+      for (const [id, level] of Object.entries(this.bandLevels)) band.setLevel(id, level);
+    }
+    return band;
+  }
+
+  /** Afina los instrumentos antes de que se pulse el play, y mide la canción si nunca se midió. */
+  async warmUp() {
+    if (!this.usesBand || !this.model) return false;
+    const { song } = this;
+    if (!storedTiming(song)) void fetchTiming(song).then(timing => { if (timing && this.song === song) this.followRecording(); });
+    try { return await this.prepareBand().tune(); }
+    catch { this.tuning = null; this.notify(); return false; }
+  }
+
+  /** Acaba de llegar el ritmo de la grabación: se rehacen los compases, salvo que ya se esté cantando. */
+  followRecording() {
+    if (this.playing || this.starting || this.currentTimeMs > 0) return;
+    const rate = this.playbackRate;
+    this.readSheet();
+    this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
+    if (this.usesBand) void this.prepareBand().tune().catch(() => {});
+    this.notify();
+  }
+
+  /** Un volumen a la mitad se oye a la mitad: el oído no va en línea recta. */
+  get bandVolume() { return Math.sqrt(this.volume); }
+
+  /** Estilo con el que toca: el elegido o el que le va a la canción. */
+  get currentStyle() { return this.bandStyle || this.band?.style || null; }
+
+  async setBandStyle(style) {
+    if (!this.model) return false;
+    this.bandStyle = style;
+    const band = this.prepareBand();
+    const changed = await band.setStyle(style).catch(() => false);
+    if (changed && !this.playing && this.bandStyle === style) await band.tune().catch(() => false);
+    this.tuning = null;
+    this.notify();
+    void this.saveSettings();
+    return changed;
+  }
+
+  setBandLevel(id, value) {
+    if (!(id in this.bandLevels)) return;
+    this.bandLevels[id] = bounded(value, 0, 1.5, 1);
+    keep(MIX_KEY, this.bandLevels);
+    this.band?.setLevel(id, this.bandLevels[id]);
+    this.notify();
+  }
+
+  /** Quita de la música un poco de las frecuencias de la voz, para que se oiga a quien canta. */
+  setVocalComfortMode(enabled = !this.vocalComfortMode) {
+    this.vocalComfortMode = Boolean(enabled);
+    keep(DIP_KEY, this.vocalComfortMode);
+    this.band?.setVoiceDip(this.vocalComfortMode);
+    this.notify();
+    return this.vocalComfortMode;
+  }
+
+  // ── Archivos ──────────────────────────────────────────────────────────────
 
   async useLegacyRecording() {
     if (!this.legacyRecord || this.loading || !this.song) return false;
@@ -197,7 +359,7 @@ export class KaraokeBackingEngine {
     const token = this.generation;
     this.pause(); this.loading = true; this.notify();
     try {
-      // Explicit association: retain the old unassigned record as a recoverable copy.
+      // La copia antigua, sin versión, se conserva por si acaso.
       await this.store.put(song, this.legacyRecord);
       if (token !== this.generation) return false;
       const transpose = this.transposeSemitones;
@@ -206,31 +368,18 @@ export class KaraokeBackingEngine {
       this.setTranspose(transpose);
       return !this.error;
     } catch (_) {
-      if (token === this.generation) this.error = 'No se pudo asociar la base anterior. El archivo se conserva.';
+      if (token === this.generation) this.error = 'No se ha podido usar la grabación anterior. El archivo se conserva.';
       return false;
     } finally {
       if (this.song === song) { this.loading = false; this.notify(); }
     }
   }
 
-  attachMedia() {
-    const audio = this.media.audio;
-    audio.volume = this.volume;
-    audio.preservesPitch = true;
-    audio.playbackRate = this.playbackRate;
-    audio.ontimeupdate = () => this.notify();
-    audio.onended = () => { this.pause(); this.onEnded(); };
-    // The system can pause the recording on its own (a call, headphones
-    // unplugged, the lock screen on iOS): reflect it instead of showing a
-    // play state with a frozen clock.
-    audio.onpause = () => { if (this.playing && !audio.ended) { this.playing = false; this.notify(); } };
-    audio.onerror = () => { this.pause(); this.error = 'No se puede reproducir esta base. Vuelve a importarla.'; this.notify(); };
-  }
-
+  /** Guarda una pista de karaoke propia y la deja puesta. */
   async importFile(file) {
     if (!this.song || this.loading) return false;
-    if (!(file instanceof Blob) || !file.size || file.size > 100 * 1024 * 1024) {
-      this.error = 'Elige un archivo de audio no vacio de hasta 100 MB.';
+    if (!(file instanceof Blob) || !file.size || file.size > MAX_FILE_BYTES) {
+      this.error = 'Elige un archivo de audio de hasta 100 MB.';
       this.notify();
       return false;
     }
@@ -244,22 +393,22 @@ export class KaraokeBackingEngine {
     try {
       media = await this.prepareMedia(file);
       if (token !== this.generation) return false;
-      const record = { blob: file, name: file.name || 'Base local', volume: this.volume, offsetMs: 0,
-        tempoBpm: this.tempoBpm, lyricCues: this.song.lyricCues || [], vocalMelody: this.song.vocalMelody || [], referenceInfo: this.song.referenceInfo || null };
-      await this.store.put(song, record);
+      const settings = { blob: file, name: file.name || 'Pista propia', hasVoice: false, base: 'karaoke', volume: this.volume, offsetMs: 0, ...this.speedSettings(),
+        lyricCues: song.lyricCues || [], vocalMelody: song.vocalMelody || [], referenceInfo: song.referenceInfo || null };
+      await this.store.updateSettings(song, settings);
       if (token !== this.generation) return false;
       this.releaseMedia();
       this.media = media;
       media = null;
-      this.record = record;
-      this.mode = 'local';
+      this.record = { ...this.record, ...settings };
+      this.base = 'karaoke';
       this.offsetMs = 0;
       this.attachMedia();
       return true;
     } catch (error) {
       if (token === this.generation && error.name !== 'AbortError') {
         this.error = error.name === 'QuotaExceededError'
-          ? 'No hay espacio disponible. La base anterior se conserva.' : error.message;
+          ? 'No queda espacio en el dispositivo. Lo que ya tenías guardado sigue ahí.' : error.message;
       }
       return false;
     } finally {
@@ -268,20 +417,19 @@ export class KaraokeBackingEngine {
     }
   }
 
+  /** Borra la grabación de la base elegida. Los tiempos de la letra se conservan. */
   async removeFile() {
     if (!this.song || this.loading) return false;
     this.pause();
     const token = ++this.generation;
+    const settings = this.base === 'voiceless' ? { original: null, voiceless: null, offsets: { ...this.record?.offsets, voiceless: 0 } } : { blob: null, name: null, offsetMs: 0 };
     this.loading = true;
     this.notify();
     try {
-      // Removing an audio track must not remove separately imported lyrics.
-      await this.store.updateSettings(this.song, { blob: null, name: null, offsetMs: 0 });
+      await this.store.updateSettings(this.song, settings);
       if (token !== this.generation) return false;
       this.releaseMedia();
-      this.record = null;
-      this.mode = 'local';
-      this.position = 0;
+      this.record = this.record ? { ...this.record, ...settings } : null;
       this.offsetMs = 0;
       this.error = '';
       return true;
@@ -289,21 +437,16 @@ export class KaraokeBackingEngine {
     finally { if (token === this.generation) { this.loading = false; this.notify(); } }
   }
 
-  setMode(mode) {
-    if (!['local', 'synth'].includes(mode) || this.loading) return;
-    this.pause();
-    this.mode = mode;
-    this.error = '';
-    this.seek(0);
-  }
+  // ── Velocidad, tono y volumen ─────────────────────────────────────────────
+
+  boundTempo(value) { return Math.round(bounded(value, 40, 220, this.baseTempoBpm) * 100) / 100; }
 
   setTempoBpm(value) {
-    const next = bounded(value, 40, 220, this.tempoBpm);
-    const wasPlaying = this.playing;
-    this.pause();
+    const next = this.boundTempo(bounded(value, 40, 220, this.tempoBpm));
+    if (next === this.tempoBpm) return;
     this.tempoBpm = next;
     if (this.media) this.media.audio.playbackRate = this.playbackRate;
-    if (wasPlaying) void this.play();
+    this.band?.setRate(this.playbackRate);
     this.notify();
   }
 
@@ -311,15 +454,33 @@ export class KaraokeBackingEngine {
     const next = Math.round(bounded(value, -12, 12, this.transposeSemitones));
     if (next === this.transposeSemitones) return;
     this.transposeSemitones = next;
-    // Retune sounding and queued chord voices without restarting the transport.
-    // The neutral count pulse deliberately stays at its original frequency.
-    for (const voice of this.voices) {
-      if (Number.isFinite(voice.baseFrequency)) {
-        voice.frequency.setTargetAtTime(voice.baseFrequency * 2 ** (next / 12), this.context.currentTime, 0.012);
-      }
-    }
+    this.band?.setTranspose(next);
     this.notify();
   }
+
+  setVolume(value) {
+    this.volume = bounded(value, 0, 1, this.volume);
+    if (this.media) this.media.audio.volume = this.volume;
+    this.band?.setVolume(this.bandVolume);
+    this.notify();
+  }
+
+  setOffsetMs(value) { this.offsetMs = bounded(value, -600000, 600000); this.notify(); }
+
+  speedSettings() { return { tempoBpm: this.tempoBpm, rate: this.playbackRate }; }
+  async saveSettings() {
+    if (!this.song) return;
+    const token = this.generation;
+    const settings = { volume: this.volume, base: this.base, bandStyle: this.bandStyle, ...this.speedSettings() };
+    if (this.base === 'karaoke') settings.offsetMs = this.offsetMs;
+    else if (this.base === 'voiceless') settings.offsets = { ...this.record?.offsets, voiceless: this.offsetMs };
+    try {
+      await this.store.updateSettings(this.song, settings);
+      if (token === this.generation) this.record = { ...this.record, ...settings };
+    } catch (_) { if (token === this.generation) { this.error = 'No se ha podido guardar el ajuste para la próxima vez.'; this.notify(); } }
+  }
+
+  // ── Reproducción ──────────────────────────────────────────────────────────
 
   async play() {
     if (!this.ready) return false;
@@ -327,95 +488,47 @@ export class KaraokeBackingEngine {
     this.error = '';
     if (this.currentTimeMs >= this.durationMs) this.seek(0);
     const token = ++this.transportGeneration;
+    this.starting = true;
+    this.notify();
     try {
-      if (this.mode === 'local') {
-        await this.media.audio.play();
-      } else {
-        if (!this.context || this.context.state === 'closed') {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this.context = new AudioCtx();
-          this.master = this.context.createGain();
-          this.vocalFilter = this.context.createBiquadFilter();
-          this.vocalFilter.type = 'peaking';
-          this.vocalFilter.frequency.value = 2000;
-          this.vocalFilter.Q.value = 1.2;
-          this.vocalFilter.gain.value = this.vocalComfortMode ? -4.5 : 0;
-          this.master.connect(this.vocalFilter);
-          this.vocalFilter.connect(this.context.destination);
-          // iOS suspends ("interrupted") the context on calls or the lock
-          // screen and its clock stops: pause where the music really was.
-          this.context.addEventListener?.('statechange', () => {
-            if (this.playing && this.mode === 'synth' && this.context.state !== 'running') this.pause();
-          });
-        }
-        preparePlayback();
-        await resumeAudio(this.context);
-        if (token !== this.transportGeneration) return false;
-        if (this.context.state !== 'running') throw Object.assign(new Error('El audio sigue bloqueado'), { name: 'NotAllowedError' });
-        this.master.gain.value = this.volume;
-        this.startedAt = this.context.currentTime;
-        this.nextBeat = Math.ceil(this.position / this.getBeatMs());
-      }
+      // Nada de esperas antes de esta línea: Safari solo deja empezar a sonar dentro del toque.
+      preparePlayback();
+      const started = this.usesBand ? await this.prepareBand().play() : (await this.media.audio.play(), true);
       if (token !== this.transportGeneration) return false;
+      if (!started) return false;
       this.playing = true;
-      if (this.mode === 'synth') {
-        this.schedule();
-        this.timer = setInterval(() => this.schedule(), 25);
-      }
       this.notify();
       return true;
     } catch (error) {
       if (token !== this.transportGeneration) return false;
       this.pause();
-      this.error = error.name === 'NotAllowedError' ? 'Pulsa reproducir para autorizar el audio.' : 'No se pudo iniciar el audio. Vuelve a intentarlo.';
+      this.error = error.name === 'NotAllowedError' ? 'Pulsa el play otra vez para dejar que suene.'
+        : this.usesBand ? 'No se han podido cargar los instrumentos. Conéctate una vez y se quedan guardados.'
+          : 'No se ha podido empezar. Vuelve a intentarlo.';
       this.notify();
       return false;
+    } finally {
+      if (token === this.transportGeneration) { this.starting = false; this.tuning = null; this.notify(); }
     }
   }
 
   pause() {
-    // Resume from what was heard, not from what was already scheduled.
-    if (this.mode === 'synth') this.position = this.playing ? this.lyricTimeMs : this.currentTimeMs;
     this.transportGeneration++;
     this.playing = false;
+    this.starting = false;
     this.media?.audio.pause();
-    clearInterval(this.timer);
-    for (const voice of this.voices) { try { voice.stop(); } catch (_) {} }
-    this.voices.clear();
+    this.band?.pause();
     this.notify();
   }
+
   seek(ms) {
     const position = bounded(ms, 0, this.durationMs);
-    if (this.mode === 'local' && this.media) this.media.audio.currentTime = position / 1000;
-    else {
-      const wasPlaying = this.playing;
-      this.pause();
-      this.position = position;
-      if (wasPlaying) void this.play();
-    }
+    if (this.usesBand) this.prepareBand()?.seek(position / this.bandLine.beatMs);
+    else if (this.media) this.media.audio.currentTime = position / 1000;
     this.notify();
   }
-  setVolume(value) {
-    this.volume = bounded(value, 0, 1, this.volume);
-    if (this.media) this.media.audio.volume = this.volume;
-    if (this.master) this.master.gain.setTargetAtTime(this.volume, this.context.currentTime, 0.02);
-    this.notify();
-  }
-  setVocalComfortMode(enabled = !this.vocalComfortMode) {
-    this.vocalComfortMode = Boolean(enabled);
-    if (this.vocalFilter && this.context) {
-      this.vocalFilter.gain.setTargetAtTime(this.vocalComfortMode ? -4.5 : 0, this.context.currentTime, 0.02);
-    }
-    this.notify();
-    return this.vocalComfortMode;
-  }
-  setOffsetMs(value) { this.offsetMs = bounded(value, -600000, 600000); this.notify(); }
-  async saveSettings() {
-    if (!this.song) return;
-    const token = this.generation;
-    try { await this.store.updateSettings(this.song, { volume: this.volume, offsetMs: this.offsetMs, tempoBpm: this.tempoBpm }); }
-    catch (_) { if (token === this.generation) { this.error = 'No se pudo guardar el ajuste para la siguiente sesion.'; this.notify(); } }
-  }
+
+  // ── Letra y melodía aportadas ─────────────────────────────────────────────
 
   async importLyrics(file) {
     if (!this.song || this.loading) return false;
@@ -425,19 +538,17 @@ export class KaraokeBackingEngine {
     this.notify();
     try {
       if (!file?.size || file.size > 1024 * 1024) throw new Error('Elige un archivo LRC no vacío de hasta 1 MB.');
-      const lyricCues = parseLrc(await file.text(), this.durationMs);
+      const lyricCues = parseLrc(await file.text(), this.usesBand ? 0 : this.durationMs);
       if (token !== this.generation) return false;
       await this.store.updateSettings(song, { lyricCues });
       if (token !== this.generation) return false;
       this.pause();
       song.lyricCues = lyricCues;
-      this.timeline = buildKaraokeTimeline(song);
-      this.chords = buildChordBacking(song);
+      this.readSheet();
       this.error = '';
-      this.notify();
       return true;
     } catch (error) {
-      if (token === this.generation) { this.error = error.message; this.notify(); }
+      if (token === this.generation) this.error = error.message;
       return false;
     } finally {
       if (token === this.generation) { this.loading = false; this.notify(); }
@@ -449,7 +560,7 @@ export class KaraokeBackingEngine {
     const song = this.song, token = this.generation;
     this.loading = true; this.error = ''; this.notify();
     try {
-      if (!file?.size || file.size > 1024 * 1024) throw new Error('Elige una referencia TXT o JSON de hasta 1 MB.');
+      if (!file?.size || file.size > 1024 * 1024) throw new Error('Elige una melodía en TXT o JSON de hasta 1 MB.');
       const reference = parseVocalReference(await file.text());
       if (token !== this.generation) return false;
       const settings = { vocalMelody: reference.vocalMelody, referenceSource: reference.source, referenceInfo: reference.referenceInfo };
@@ -457,66 +568,29 @@ export class KaraokeBackingEngine {
       await this.store.updateSettings(song, settings);
       if (token !== this.generation) return false;
       this.pause(); Object.assign(song, settings);
-      this.timeline = buildKaraokeTimeline(song); this.chords = buildChordBacking(song);
+      this.readSheet();
       return true;
     } catch (error) { if (token === this.generation) this.error = error.message; return false; }
     finally { if (token === this.generation) { this.loading = false; this.notify(); } }
   }
 
-  schedule() {
-    if (!this.playing) return;
-    const time = this.currentTimeMs;
-    if (time >= this.durationMs) { this.pause(); this.onEnded(); return; }
-    const beatMs = this.getBeatMs();
-    // Do not replay missed beats after a background/throttled interval.
-    this.nextBeat = Math.max(this.nextBeat, Math.ceil((time - 25 * this.playbackRate) / beatMs));
-    while (this.nextBeat * beatMs < Math.min(this.durationMs, time + 120 * this.playbackRate)) {
-      const beatTime = this.nextBeat * beatMs;
-      const chord = this.chords.find(c => beatTime >= c.time && beatTime < c.time + c.duration);
-      const beat = this.nextBeat++ % Math.ceil(this.timeline.beatsPerBar);
-      const when = this.context.currentTime + Math.max(0, beatTime - time) / (1000 * this.playbackRate);
-      const notes = chord ? (beat === 0 ? chord.frequencies : [chord.frequencies[beat % chord.frequencies.length]]) : [beat === 0 ? 880 : 660];
-      notes.filter(Number.isFinite).forEach((frequency, index) => {
-        const osc = this.context.createOscillator();
-        const gain = this.context.createGain();
-        const start = when + index * 0.018;
-        const end = start + (chord ? Math.min(1.8, beatMs / (1000 * this.playbackRate) * 2) : 0.06);
-        osc.type = 'triangle';
-        if (chord) osc.baseFrequency = frequency;
-        osc.frequency.value = frequency * (chord ? 2 ** (this.transposeSemitones / 12) : 1);
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.055, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, end);
-        osc.connect(gain);
-        gain.connect(this.master);
-        this.voices.add(osc);
-        osc.onended = () => { osc.disconnect(); gain.disconnect(); this.voices.delete(osc); };
-        osc.start(start);
-        osc.stop(end + 0.02);
-      });
-    }
-    this.notify();
-  }
-
-  getBeatMs() {
-    return this.timeline?.beatMs || 60000 / this.baseTempoBpm;
-  }
-
   releaseMedia(media = this.media) {
     if (!media) return;
-    media.audio.onended = media.audio.ontimeupdate = media.audio.onerror = media.audio.onloadedmetadata = media.audio.onpause = null;
+    media.audio.onended = media.audio.onerror = media.audio.onloadedmetadata = media.audio.onpause = null;
     media.audio.pause();
     media.audio.removeAttribute('src');
     media.audio.load();
     URL.revokeObjectURL(media.url);
     if (this.media === media) this.media = null;
   }
+
   destroy() {
     this.generation++;
     this.pause();
     this.cancelCandidate?.();
     this.releaseMedia();
-    this.context?.close().catch(() => {});
+    this.band?.destroy();
+    this.band = null;
     this.store.close();
     this.onChange = this.onEnded = () => {};
   }

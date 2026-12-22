@@ -94,12 +94,18 @@ export class BandPlayer {
   async load(model, { song = {}, style = null } = {}) {
     const ticket = ++this.ticket;
     this.stop();
-    Object.assign(this, { model, song, score: null, style: null, beat: 0, progress: 0 });
+    Object.assign(this, { model, song, score: null, style, beat: 0, progress: 0 });
     const { patterns } = await loadBandData();
     if (ticket !== this.ticket) return false;
-    this.score = arrangeBand(model, patterns, { style, song });
-    this.style = this.score.style;
+    this.arrange(patterns);
     return true;
+  }
+
+  /** El arreglo con el estilo pedido o, si no se pide ninguno, el que le va a la canción. */
+  arrange(patterns) {
+    if (this.score) return;
+    this.score = arrangeBand(this.model, patterns, { style: this.style, song: this.song });
+    this.style = this.score.style;
   }
 
   /** Trae los instrumentos que faltan. @returns {Promise<boolean>} */
@@ -109,8 +115,7 @@ export class BandPlayer {
       if (!this.model) return false;
       const { patterns } = await loadBandData();
       if (ticket !== this.ticket) return false;
-      this.score ||= arrangeBand(this.model, patterns, { style: this.style, song: this.song });
-      this.style = this.score.style;
+      this.arrange(patterns);
     }
     const room = this.room ||= this.openRoom();
     if (!this.tuned) {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { choose, openSongOptions, useGeneratedGuide, waitForSong } from './helpers/journeys.js';
+import { choose, openSongOptions, pauseSinging, playSinging, useBand, waitForSong } from './helpers/journeys.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -111,17 +111,14 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     expect(scored.playing).toBeGreaterThan(0);
 
     // Pulsar reproducir en modo cantar
-    await useGeneratedGuide(page);
-    const btnSingPlay = page.locator('#btnSingPlayPause');
-    await expect(btnSingPlay).toBeVisible();
-    await btnSingPlay.click();
+    await useBand(page);
+    await playSinging(page);
 
     // Comprobar que AutoScroll NO se activa automáticamente al reproducir en modo cantar
     const btnAutoScroll = page.locator('#btnBottomToggleAutoScroll');
     if (await btnAutoScroll.count()) await expect(btnAutoScroll).toHaveAttribute('aria-pressed', 'false');
 
-    // Pausar
-    await btnSingPlay.click();
+    await pauseSinging(page);
     if (await btnAutoScroll.count()) await expect(btnAutoScroll).toHaveAttribute('aria-pressed', 'false');
   });
 
