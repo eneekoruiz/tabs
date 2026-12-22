@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v7.2';
+const CACHE_NAME = 'tabs-chords-pro-v7.3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -73,6 +73,9 @@ const ASSETS_TO_CACHE = [
   './src/audio/GamificationEngine.js',
   './src/audio/GigRecorder.js',
   './src/audio/KaraokeBackingEngine.js',
+  './src/audio/voice/VoiceJobs.js',
+  './src/audio/voice/VoiceRemover.js',
+  './src/audio/voice/voice-worker.js',
   './src/audio/band/BandArranger.js',
   './src/audio/band/BandKit.js',
   './src/audio/band/BandMixer.js',
@@ -879,6 +882,9 @@ const ASSETS_TO_CACHE = [
   './src/ui/tools/TunerTool.js',
   './src/ui/tools/VocalCoachTool.js',
   './src/utils/sanitize.js',
+  './assets/voice/mp3.wasm',
+  './assets/voice/voice.bin',
+  './assets/voice/voice.wasm',
   './assets/band/bass.mp3',
   './assets/band/bassrock.mp3',
   './assets/band/crunch.mp3',
@@ -898,7 +904,7 @@ const ASSETS_TO_CACHE = [
 async function precacheAssets() {
   const cache = await caches.open(CACHE_NAME);
   // Limit reads so offline installation does not flood the first song.
-  const priority = path => /\.(mp3|ogg|sf2)$/.test(path) ? 2 : /\.(txt|json)$/.test(path) && path.includes('/assets/') ? 1 : 0;
+  const priority = path => /\.(mp3|ogg|sf2|wasm|bin)$/.test(path) ? 2 : /\.(txt|json)$/.test(path) && path.includes('/assets/') ? 1 : 0;
   const assets = [...ASSETS_TO_CACHE].sort((a,b)=>priority(a)-priority(b));
   let cursor = 0;
   const failures = [];
@@ -957,7 +963,7 @@ self.addEventListener('fetch', (e) => {
 
   // Estrategia: Network-First para HTML y JS (siempre frescos),
   //             Cache-First para assets estáticos (CSS, fonts, woff2, sf2)
-  const isAsset = /\.(css|json|txt|mp3|wav|ogg|woff2?|ttf|eot|png|jpg|jpeg|svg|ico|sf2|mjs)(\?.*)?$/.test(url.pathname);
+  const isAsset = /\.(css|json|txt|mp3|wav|ogg|woff2?|ttf|eot|png|jpg|jpeg|svg|ico|sf2|mjs|wasm|bin)(\?.*)?$/.test(url.pathname);
 
   if (isAsset) {
     // Cache-First: responde inmediatamente desde caché, si falla → red

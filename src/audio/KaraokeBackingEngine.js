@@ -17,6 +17,8 @@ import { preparePlayback } from './AudioSession.js';
 import { BandPlayer } from './band/BandPlayer.js';
 import { bandModel, bandTimeline } from './band/BandSong.js';
 import { fetchTiming, measuredModel, storedTiming } from '../playalong/SongTiming.js';
+import { voiceJobs } from './voice/VoiceJobs.js';
+import { canRemoveVoice } from './voice/VoiceRemover.js';
 
 export const BASES = Object.freeze(['band', 'voiceless', 'karaoke']);
 
@@ -31,12 +33,15 @@ const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ } };
 
 export class KaraokeBackingEngine {
-  constructor({ store = new KaraokeBackingStore(), onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
+  constructor({ store = new KaraokeBackingStore(), jobs = voiceJobs, onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
     this.store = store;
+    this.jobs = jobs;
+    this.leaveJobs = jobs.subscribe((job, event, result) => { if (job.key === this.songKey) void this.jobChanged(event, result); });
     this.onChange = onChange;
     this.onEnded = onEnded;
     this.createBand = createBand;
     this.base = 'karaoke';
+    this.guide = false;
     this.volume = VOLUME;
     this.offsetMs = 0;
     this.record = null;
@@ -79,7 +84,7 @@ export class KaraokeBackingEngine {
   get bases() {
     return [
       { id: 'band', ready: Boolean(this.model), why: this.model ? '' : 'Esta canción no tiene acordes: la banda no sabría qué tocar.' },
-      { id: 'voiceless', ready: Boolean(this.record?.voiceless?.blob), why: '' },
+      { id: 'voiceless', ready: Boolean(this.record?.voiceless?.blob), why: this.record?.voiceless?.blob || canRemoveVoice() ? '' : 'Este navegador no puede quitar la voz.' },
       { id: 'karaoke', ready: Boolean(this.record?.blob), why: '' },
     ];
   }
@@ -88,8 +93,19 @@ export class KaraokeBackingEngine {
   get take() {
     if (this.usesBand || !this.record) return null;
     if (this.base === 'karaoke') return this.record.blob ? { blob: this.record.blob, name: this.record.name } : null;
-    return this.record.voiceless?.blob ? this.record.voiceless : null;
+    if (!this.record.voiceless?.blob) return null;
+    return this.guide && this.original ? this.original : this.record.voiceless;
   }
+
+  /** La canción con su voz, para oírla de guía o para quitársela. De un paquete no se guarda otra copia. */
+  get original() {
+    const { original, blob } = this.record || {};
+    if (original?.blob) return original;
+    return original && blob ? { blob, name: original.name } : null;
+  }
+
+  /** Cómo va la canción a la que se le está quitando la voz: `{ phase, done, secondsLeft }`. */
+  get job() { return this.songKey ? this.jobs.of(this.songKey)?.state || null : null; }
 
   /**
    * Posición de una grabación. WebKit mueve audio.currentTime a saltos, y la letra y la pista
@@ -133,7 +149,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, loading: true, error: '',
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, loading: true, error: '',
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -185,7 +201,8 @@ export class KaraokeBackingEngine {
   /** La que se eligió la última vez; si no, lo que haya grabado, y si no hay nada, la banda. */
   preferredBase(record) {
     const has = { band: Boolean(this.model), voiceless: Boolean(record?.voiceless?.blob), karaoke: Boolean(record?.blob) };
-    if (has[record?.base]) return record.base;
+    // Si se quedó a medias, se vuelve ahí para terminar.
+    if (has[record?.base] || (record?.base === 'voiceless' && record.original)) return record.base;
     return has.karaoke ? 'karaoke' : has.voiceless ? 'voiceless' : has.band ? 'band' : 'karaoke';
   }
 
@@ -360,7 +377,7 @@ export class KaraokeBackingEngine {
     this.pause(); this.loading = true; this.notify();
     try {
       // La copia antigua, sin versión, se conserva por si acaso.
-      await this.store.put(song, this.legacyRecord);
+      await this.store.updateSettings(song, this.legacyRecord);
       if (token !== this.generation) return false;
       const transpose = this.transposeSemitones;
       await this.loadSongData(song, this.songKey);
@@ -417,10 +434,89 @@ export class KaraokeBackingEngine {
     }
   }
 
+  // ── Original sin voz ──────────────────────────────────────────────────────
+
+  /**
+   * Quita la voz a una canción: la de un archivo o, sin él, la grabación que ya hay. Se hace por
+   * detrás y se guarda sola al terminar, aunque se cambie de canción; `job` dice cómo va.
+   */
+  async stripVoice(file = null) {
+    if (!this.song || this.loading) return false;
+    const { song, record } = this;
+    if (file && !(file instanceof Blob && file.size && file.size <= MAX_FILE_BYTES)) {
+      this.error = 'Elige un archivo de audio de hasta 100 MB.';
+      this.notify();
+      return false;
+    }
+    const original = file ? { blob: file, name: file.name || 'Canción' }
+      : record?.original?.blob ? record.original : record?.blob ? { from: 'karaoke', name: String(record.name || 'Canción').replace(/ · original con voz$/, '') } : null;
+    if (!original) return false;
+    const source = original.blob ? original : { blob: record.blob, name: original.name };
+    this.pause();
+    this.jobs.cancel(this.songKey);
+    const token = ++this.generation;
+    const settings = { original, voiceless: null, offsets: { ...record?.offsets, voiceless: 0 }, base: 'voiceless' };
+    Object.assign(this, { loading: true, error: '', guide: false });
+    this.notify();
+    try {
+      // Primero el original: si se cierra la app a medias, no hay que volver a buscarlo.
+      await this.store.updateSettings(song, settings);
+      this.jobs.add(song, source);
+      if (token !== this.generation) return true;
+      this.releaseMedia();
+      this.record = { ...this.record, ...settings };
+      this.base = 'voiceless';
+      this.offsetMs = 0;
+      return true;
+    } catch (error) {
+      if (token === this.generation) this.error = error.name === 'QuotaExceededError' ? 'No queda espacio en el dispositivo. Lo que ya tenías guardado sigue ahí.' : 'No se ha podido guardar la canción. Vuelve a intentarlo.';
+      return false;
+    } finally { if (token === this.generation) { this.loading = false; this.notify(); } }
+  }
+
+  cancelStrip() { return this.jobs.cancel(this.songKey); }
+
+  async jobChanged(event, result) {
+    const { songKey } = this;
+    if (event === 'error') this.error = result?.message || 'No se ha podido quitar la voz. Vuelve a intentarlo.';
+    if (event !== 'done') { this.notify(); return; }
+    // Puede acabar justo mientras se abre la canción: se espera para no pisar lo que se está leyendo.
+    await this.songLoadPromise;
+    if (this.songKey !== songKey) return;
+    this.record = { ...this.record, ...result };
+    this.error = '';
+    if (this.base === 'voiceless') await this.reopen(0);
+    else this.notify();
+  }
+
+  /** Con la voz original de fondo, para aprenderse la canción, o sin ella. Sigue por donde iba. */
+  async setGuide(on) {
+    if (Boolean(on) === this.guide || this.base !== 'voiceless' || !this.original || this.loading) return;
+    const { playing, currentTimeMs } = this;
+    this.pause();
+    this.guide = Boolean(on);
+    await this.reopen(currentTimeMs);
+    if (playing) await this.play();
+  }
+
+  /** Vuelve a abrir la grabación que toca y se pone en su sitio. */
+  async reopen(position) {
+    const token = ++this.generation;
+    this.cancelCandidate?.();
+    this.loading = true;
+    this.notify();
+    try { await this.openTake(token); }
+    catch (error) { if (token === this.generation && error.name !== 'AbortError') this.error = error.message; }
+    if (token !== this.generation) return;
+    this.loading = false;
+    this.seek(position);
+  }
+
   /** Borra la grabación de la base elegida. Los tiempos de la letra se conservan. */
   async removeFile() {
     if (!this.song || this.loading) return false;
     this.pause();
+    if (this.base === 'voiceless') this.jobs.cancel(this.songKey);
     const token = ++this.generation;
     const settings = this.base === 'voiceless' ? { original: null, voiceless: null, offsets: { ...this.record?.offsets, voiceless: 0 } } : { blob: null, name: null, offsetMs: 0 };
     this.loading = true;
@@ -586,6 +682,7 @@ export class KaraokeBackingEngine {
 
   destroy() {
     this.generation++;
+    this.leaveJobs();
     this.pause();
     this.cancelCandidate?.();
     this.releaseMedia();

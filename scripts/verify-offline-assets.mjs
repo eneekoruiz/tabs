@@ -57,7 +57,7 @@ for (const file of vendorFiles) {
 }
 
 // La banda: sin sus grabaciones no hay con qué tocar sin conexión.
-for (const file of await walk(join(root, 'assets', 'band'))) required.add(toWebPath(file));
+for (const folder of ['band', 'voice']) for (const file of await walk(join(root, 'assets', folder))) required.add(toWebPath(file));
 
 const vocalIndex = JSON.parse(await readFile(join(root,'assets/data/vocal-references/index.json'),'utf8'));
 required.add('./assets/data/vocal-references/index.json');

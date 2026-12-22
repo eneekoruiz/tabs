@@ -144,7 +144,7 @@ export class SingMusicSheet extends SingSheet {
   open() {
     if (this.isOpen || !this.stage.song) return;
     this.references = null;
-    this.show({ id: 'singMusic', title: this.engine.usesBand ? 'La banda' : 'La grabación', closeId: 'btnCloseSingMusic', closeLabel: 'Cerrar', returnFocus: () => this.stage.$('#btnSingMusic') });
+    this.show({ id: 'singMusic', title: { band: 'La banda', voiceless: 'Original sin voz', karaoke: 'La grabación' }[this.engine.base], closeId: 'btnCloseSingMusic', closeLabel: 'Cerrar', returnFocus: () => this.stage.$('#btnSingMusic') });
   }
 
   markup() { return this.engine.usesBand ? this.bandMarkup() : this.takeMarkup(); }
@@ -168,17 +168,19 @@ export class SingMusicSheet extends SingSheet {
   takeMarkup() {
     const { engine } = this;
     const { song } = this.stage;
-    const pack = engine.base === 'karaoke' && song.practicePackId;
+    const own = engine.base === 'voiceless';
+    const pack = !own && song.practicePackId;
     const source = /^https:\/\/github\.com\/UltraStar-Deluxe\/songs\//.test(song.referenceInfo?.sourceUrl || '') ? song.referenceInfo.sourceUrl : 'https://github.com/UltraStar-Deluxe/songs';
     return `
       <p class="sing-file" id="singTakeName"></p>
+      ${own ? segmented('singGuide', 'Qué suena', [['off', 'Solo la música'], ['on', 'Con la voz']], engine.guide ? 'on' : 'off') : ''}
       ${pack && song.practiceHasInstrumental !== false ? segmented('practiceAudio', 'Qué suena', [['instrumental', 'Solo la música'], ['original', 'Con la voz']], /instrumental/i.test(song.versionId || '') ? 'instrumental' : 'original') : ''}
       ${pack ? `<p class="sing-hint">${song.practiceHasInstrumental === false ? 'Esta grabación trae la voz de quien la canta. ' : ''}<a href="${escapeHTML(source)}" target="_blank" rel="noopener noreferrer">${escapeHTML(song.artist)} · ${escapeHTML(song.referenceInfo?.license || 'licencia en el paquete')}</a></p>` : ''}
       <div class="song-steps sing-single">
         ${stepper({ label: 'La letra entra', name: 'offset', down: ['btnLyricsEarlier', 'Adelantar la letra'], up: ['btnLyricsLater', 'Retrasar la letra'], value: 'karaokeOffset' })}
       </div>
       <div class="song-action-list">
-        ${row('btnImportKaraokeBacking', 'file', 'Elegir otro archivo')}
+        ${row(own ? 'btnReplaceOriginal' : 'btnImportKaraokeBacking', 'file', own ? 'Elegir otra grabación' : 'Elegir otro archivo')}
         ${row('btnImportKaraokeLyrics', 'note', 'Poner una letra con tiempos (.lrc)')}
         ${row('btnImportVocalReference', 'chart', 'Poner una melodía para puntuar (UltraStar)')}
         <div id="publicReferenceOptions"></div>
@@ -192,10 +194,11 @@ export class SingMusicSheet extends SingSheet {
     this.on('.sing-styles', 'change', event => void engine.setBandStyle(event.target.value));
     this.sheet.body.querySelectorAll('[data-level]').forEach(input => input.addEventListener('input', () => engine.setBandLevel(input.dataset.level, Number(input.value))));
     this.on('[data-segmented="practiceAudio"]', 'change', event => this.leaveTo(() => void stage.view.openPracticePack(event.target.value === 'instrumental')));
+    this.on('[data-segmented="singGuide"]', 'change', event => void engine.setGuide(event.target.value === 'on').then(() => stage.reload()));
     const offset = step => () => { engine.setOffsetMs(Math.round((engine.offsetMs + step) / 100) * 100); stage.seek(engine.currentTimeMs); void engine.saveSettings(); };
     this.on('#btnLyricsEarlier', 'click', offset(-100));
     this.on('#btnLyricsLater', 'click', offset(100));
-    for (const [button, input] of [['btnImportKaraokeBacking', 'karaokeBackingFile'], ['btnImportKaraokeLyrics', 'karaokeLyricsFile'], ['btnImportVocalReference', 'vocalReferenceFile']]) this.on(`#${button}`, 'click', () => this.leaveTo(() => stage.pick(input)));
+    for (const [button, input] of [['btnImportKaraokeBacking', 'karaokeBackingFile'], ['btnReplaceOriginal', 'originalSongFile'], ['btnImportKaraokeLyrics', 'karaokeLyricsFile'], ['btnImportVocalReference', 'vocalReferenceFile']]) this.on(`#${button}`, 'click', () => this.leaveTo(() => stage.pick(input)));
     this.on('#btnRemoveKaraokeBacking', 'click', () => this.leaveTo(async () => { if (await engine.removeFile()) { stage.reload(); toast.show('Borrada. Los tiempos de la letra se conservan.'); } }));
     if (!engine.usesBand) void this.findReferences();
   }
@@ -228,6 +231,8 @@ export class SingMusicSheet extends SingSheet {
       return;
     }
     this.$('#singTakeName').textContent = engine.take?.name || 'Sin grabación';
+    const guide = this.$(`[name="singGuide"][value="${engine.guide ? 'on' : 'off'}"]`);
+    if (guide) guide.checked = true;
     const { offsetMs } = engine;
     this.put('offset', offsetMs ? seconds(Math.abs(offsetMs)) : 'A tiempo', offsetMs > 0 ? 'más tarde' : offsetMs < 0 ? 'antes' : '');
     const { song } = this.stage;

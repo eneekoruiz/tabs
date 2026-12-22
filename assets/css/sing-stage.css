@@ -217,6 +217,17 @@
 .sing-setup h2 { font: 600 1.5rem/1.2 var(--tc-serif); letter-spacing: -.014em; text-wrap: balance; }
 .sing-setup > p { max-width: 34em; color: var(--tc-ink-2); font-size: 1rem; line-height: 1.5; }
 .sing-setup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.sing-job { display: grid; gap: 8px; width: min(100%, 34em); margin: 6px 0 2px; }
+.sing-job-track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--tc-line); }
+.sing-job-track i { display: block; height: 100%; border-radius: inherit; background: var(--tc-pencil); transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s linear; }
+/* Sin porcentaje que enseñar todavía: un tramo que va y viene. */
+.sing-job-track.is-waiting i { width: 30%; transform: none !important; animation: sing-job-wait 1.5s ease-in-out infinite alternate; }
+.sing-job p { min-height: 1.4em; font: 500 .94rem/1.4 var(--tc-sans); font-variant-numeric: tabular-nums; color: var(--tc-ink); }
+@keyframes sing-job-wait { from { translate: 0 0; } to { translate: 233% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sing-job-track i { transition: none; }
+  .sing-job-track.is-waiting i { width: 100%; opacity: .45; animation: none; }
+}
 .sing-video { width: min(100%, 720px); min-height: 200px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #14110e; }
 .sing-video iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* Sin música, la letra se queda debajo para leerla: se mueve todo junto. */
@@ -350,11 +361,12 @@
 .sing-sheet .song-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Un ajuste suelto va en una fila: el nombre a un lado y los botones al otro. */
 .sing-sheet .song-steps.sing-single { display: block; margin-inline: 0; }
-.sing-single .song-step { display: grid; grid-template-columns: minmax(0, 1fr) 166px; align-items: center; padding: 8px 0; box-shadow: none; text-align: left; }
+.sing-single .song-step { display: grid; grid-template-columns: minmax(0, 1fr) 172px; align-items: center; padding: 8px 0; box-shadow: none; text-align: left; }
 .sing-single .song-step-label { grid-column: 1; align-self: end; color: var(--tc-ink); font-size: 1rem; font-weight: 600; }
 .sing-single .song-step-label:has(+ .song-step-row + .song-step-hint:empty) { grid-row: 1 / 3; align-self: center; }
 .sing-single .song-step-hint { grid-column: 1; align-self: start; min-height: 0; font-size: .85rem; }
 .sing-single .song-step-row { grid-row: 1 / 3; grid-column: 2; margin: 0; text-align: center; }
+.sing-single .song-step-row output { padding: 0; font-size: 1.12rem; white-space: nowrap; }
 .sing-sheet .tc-switches { margin-top: 12px; border-top: 1px solid var(--tc-line); }
 .sing-sheet .song-action-list { margin-top: 6px; }
 .sing-group { margin-top: 16px; }

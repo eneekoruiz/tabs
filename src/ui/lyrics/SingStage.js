@@ -4,9 +4,11 @@
  * karaoke), la letra que avanza sola, lo que oye el micrófono y los mandos abajo, a mano del pulgar.
  */
 import { events } from '../../core/EventBus.js';
+import { state as appState } from '../../core/State.js';
 import { vocalCoachEngine } from '../../audio/VocalCoachEngine.js';
 import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { KaraokeBackingEngine } from '../../audio/KaraokeBackingEngine.js';
+import { voiceJobs } from '../../audio/voice/VoiceJobs.js';
 import { BAND_STYLES } from '../../audio/band/BandStyles.js';
 import { buildKaraokeProviderSearch } from '../../data/OnlineKaraokeCatalog.js';
 import { extractYouTubeVideoId } from './YouTubeCompanion.js';
@@ -28,6 +30,15 @@ const HEARD_FRAMES = 25;
 const SKIP_MS = 11000;
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, '0')}`;
 const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
+const timeLeft = seconds => (seconds < 1.5 ? 'casi está' : seconds < 55 ? `quedan unos ${Math.ceil(seconds)} s` : seconds < 90 ? 'queda cerca de 1 min' : `quedan unos ${Math.round(seconds / 60)} min`);
+/** Cómo va lo de quitar la voz, en palabras. */
+const jobText = ({ phase, done, secondsLeft }) => ({
+  queue: 'Espera a que termine la canción anterior',
+  load: done > 0 && done < 1 ? `Preparando la herramienta, solo la primera vez… ${Math.round(done * 100)} %` : 'Preparando la herramienta…',
+  open: 'Abriendo la canción…',
+  work: `${Math.round(done * 100)} %${secondsLeft === null ? '' : ` · ${timeLeft(secondsLeft)}`}`,
+  save: 'Guardando…',
+}[phase]);
 const put = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
 
 export class SingStage {
@@ -48,6 +59,7 @@ export class SingStage {
       events.on('vocalCoach:pitch', pitch => this.heard(pitch)),
       events.on('vocalCoach:silence', () => this.heard(null)),
       events.on('vocalCoach:error', error => { if (this.root) { this.micProblem = describeMicrophoneProblem(error); this.sync(); } }),
+      voiceJobs.subscribe((job, event, result) => this.voiceJobChanged(job, event, result)),
     ];
   }
 
@@ -115,6 +127,7 @@ export class SingStage {
           </div>
         </div>
         <input type="file" id="karaokeBackingFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
+        <input type="file" id="originalSongFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
         <input type="file" id="karaokeLyricsFile" accept=".lrc,text/plain" hidden>
         <input type="file" id="vocalReferenceFile" accept=".txt,.json,text/plain,application/json" hidden>
       </section>`;
@@ -167,11 +180,20 @@ export class SingStage {
     on('#karaokeSeek', 'input', event => this.preview(Number(event.currentTarget.value) * 1000));
     for (const type of ['change', 'pointerup', 'touchend', 'blur']) on('#karaokeSeek', type, drop);
     on('#karaokeBackingFile', 'change', event => void this.takeFile(event.currentTarget, file => engine.importFile(file), 'Guardada para esta canción'));
+    on('#originalSongFile', 'change', event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) void this.stripVoice(file);
+    });
     on('#karaokeLyricsFile', 'change', event => void this.takeFile(event.currentTarget, file => engine.importLyrics(file), 'Letra con tiempos guardada'));
     on('#vocalReferenceFile', 'change', event => void this.takeFile(event.currentTarget, file => engine.importReference(file), 'Melodía guardada: ya se puede puntuar'));
     on('#singSetup', 'click', event => {
       const action = event.target.closest('[data-sing]')?.dataset.sing;
       if (action === 'file') this.pick('karaokeBackingFile');
+      else if (action === 'song') this.pick('originalSongFile');
+      else if (action === 'strip') void this.stripVoice();
+      else if (action === 'cancel') { engine.cancelStrip(); this.$('#singSetup [data-sing]')?.focus({ preventScroll: true }); }
+      else if (action === 'instrumental') void this.view.openPracticePack(true);
       else if (action === 'legacy') void engine.useLegacyRecording();
       else if (action === 'band') void this.setBase('band');
     });
@@ -187,6 +209,34 @@ export class SingStage {
     if (ok) vocalCoachEngine.resetSessionStats();
     this.reload();
     toast.show(ok ? done : this.engine.error || 'No se ha podido abrir el archivo', ok ? 'success' : 'warning');
+  }
+
+  /** Le quita la voz a un archivo o, sin él, a la grabación que ya hay. */
+  async stripVoice(file = null) {
+    vocalCoachEngine.resetSessionStats();
+    await this.engine.stripVoice(file);
+    this.reload();
+  }
+
+  voiceJobChanged(job, event, result) {
+    const here = this.mounted && job.key === this.engine.songKey && this.engine.base === 'voiceless';
+    if (event === 'progress') { if (here) this.showJob(); return; }
+    if (event === 'cancel' || here) return;
+    const { title } = job.song;
+    if (event === 'error') { toast.show(`«${title}»: ${lower(result.message)}`, 'error'); return; }
+    toast.show(`«${title}» ya está sin voz`, 'success', { action: { label: 'Cantar', onClick: () => void this.openVoiceless(job) } });
+  }
+
+  /** Va a cantar una canción que acaba de quedarse sin voz, esté donde esté en la app. */
+  async openVoiceless({ key, song }) {
+    if (key !== this.engine.songKey) {
+      song._practiceRecovery = { performanceMode: 'sing', karaokePositionMs: 0 };
+      appState.set('activeSong', song);
+      events.emit('ui:loadLyricsSong', song);
+    } else if (!this.mounted) this.view.setPerformanceMode('sing');
+    events.emit('ui:switchTab', 'player');
+    await this.engine.songLoadPromise;
+    if (key === this.engine.songKey) await this.setBase('voiceless');
   }
 
   /** Vuelve a pintar la letra y las notas: han cambiado los tiempos, la melodía o la base. */
@@ -257,6 +307,7 @@ export class SingStage {
     if (!engine.ready) return '';
     // El título y el artista ya están arriba: de una canción preparada basta con decir qué suena.
     if (this.song?.practicePackId && engine.base === 'karaoke') return /instrumental/.test(this.song.versionId) ? 'Grabación sin voz' : 'Grabación con la voz original';
+    if (engine.base === 'voiceless') return engine.guide ? 'La grabación con su voz, para aprenderla' : 'La grabación original, sin la voz';
     if (!engine.usesBand) return engine.take?.name || 'Grabación guardada en este dispositivo';
     const style = BAND_STYLES[engine.currentStyle];
     return style ? `${style.label}: ${lower(style.hint)}` : 'La banda está leyendo los acordes…';
@@ -288,11 +339,13 @@ export class SingStage {
     const { engine, song, video } = this;
     const host = this.$('#singSetup');
     const offline = navigator.onLine === false;
-    const key = ready || engine.loading ? '' : [engine.base, video?.id, offline, Boolean(engine.legacyRecord), engine.songKey].join('|');
+    const job = engine.base === 'voiceless' ? engine.job : null;
+    const key = ready || engine.loading ? '' : [engine.base, video?.id, offline, Boolean(engine.legacyRecord), engine.songKey, Boolean(job), Boolean(engine.original), Boolean(engine.record?.blob)].join('|');
     host.hidden = !key;
     this.root.classList.toggle('is-setup', Boolean(key));
     if (key === this.setupKey) return;
     this.setupKey = key;
+    this.jobPainted = '';
     this.player?.destroy(); this.player = null;
     if (!key) { host.replaceChildren(); return; }
     const button = (action, text, primary = true) => `<button type="button" class="tc-button ${primary ? 'is-primary' : ''}" data-sing="${action}">${text}</button>`;
@@ -300,7 +353,7 @@ export class SingStage {
     const legacy = engine.legacyRecord && engine.base === 'karaoke' ? button('legacy', 'Usar la que ya tenía guardada', false) : '';
     const band = engine.bases[0].ready ? button('band', 'Cantar con la banda', false) : '';
     if (engine.base === 'band') host.innerHTML = message('La banda necesita acordes', 'Esta canción solo tiene la letra, así que no sabría qué tocar. Prueba con otra base.');
-    else if (engine.base === 'voiceless') host.innerHTML = message('Quítale la voz a la canción', 'Elige el archivo de la canción. La voz se quita aquí mismo, sin subirlo a ningún sitio, y se queda guardado para cantar sin conexión.', button('file', 'Elegir la canción'));
+    else if (engine.base === 'voiceless') { host.innerHTML = this.voicelessSetup({ job, button, message }); this.showJob(); }
     else if (video && offline) host.innerHTML = message('Ahora no hay conexión', 'El karaoke de esta canción es un vídeo de internet.', band + button('file', 'Usar una pista mía', false));
     else if (video) {
       host.innerHTML = `
@@ -317,6 +370,42 @@ export class SingStage {
       host.innerHTML = message('No hay karaoke grabado de esta canción', 'Si tienes la pista, elígela y se queda guardada en este dispositivo.',
         button('file', 'Elegir la pista') + legacy + `<a class="tc-button" href="${escapeHTML(song?.onlineKaraokeSource?.sourceUrl || buildKaraokeProviderSearch(song))}" target="_blank" rel="noopener noreferrer">Buscarla en internet</a>`);
     }
+  }
+
+  voicelessSetup({ job, button, message }) {
+    const { engine, song } = this;
+    if (job) {
+      return `
+        <h2>Quitando la voz</h2>
+        <div class="sing-job">
+          <div class="sing-job-track" id="voiceJobTrack" role="progressbar" aria-label="Quitando la voz" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          <p id="voiceJobText"></p>
+        </div>
+        <p>Se hace aquí mismo, sin subir la canción a ningún sitio. Puedes seguir usando la app: te aviso al terminar.</p>
+        <div class="sing-setup-actions">${button('cancel', 'Cancelar', false)}</div>`;
+    }
+    const { why } = engine.bases[1];
+    if (why) return message('Este navegador no puede quitar la voz', 'Hace falta uno más nuevo: Safari desde iOS 16.4, o un Chrome, Edge o Firefox al día.', engine.bases[0].ready ? button('band', 'Cantar con la banda') : '');
+    if (engine.original) return message('Falta quitarle la voz', `«${engine.original.name}» está guardada, pero todavía con la voz.`, button('strip', 'Quitar la voz') + button('song', 'Elegir otra', false));
+    if (song?.practicePackId && song.practiceHasInstrumental) return message('Esta ya viene sin voz', 'La grabación trae su propia pista sin voz: se oye mejor que quitándosela aquí.', button('instrumental', 'Ponerla') + button('song', 'Usar otra grabación', false));
+    if (song?.practicePackId && engine.record?.blob) return message('Quítale la voz a la grabación', 'Se hace aquí mismo y se queda guardada para cantar sin conexión.', button('strip', 'Quitar la voz') + button('song', 'Usar otra grabación', false));
+    return message('Quítale la voz a la canción', 'Elige el archivo de la canción. La voz se quita aquí mismo, sin subirlo a ningún sitio, y se queda guardado para cantar sin conexión.', button('song', 'Elegir la canción'));
+  }
+
+  /** La barra avanza a menudo: solo se toca lo que cambia. */
+  showJob() {
+    const track = this.$('#voiceJobTrack');
+    const { job } = this.engine;
+    if (!track || !job) return;
+    const text = jobText(job);
+    const percent = job.phase === 'work' ? Math.round(job.done * 100) : job.phase === 'save' ? 100 : 0;
+    if (`${percent}|${text}` === this.jobPainted) return;
+    this.jobPainted = `${percent}|${text}`;
+    put(this.$('#voiceJobText'), text);
+    track.setAttribute('aria-valuenow', String(percent));
+    track.setAttribute('aria-valuetext', text);
+    track.firstElementChild.style.transform = `scaleX(${percent / 100})`;
+    track.classList.toggle('is-waiting', job.phase !== 'work' && job.phase !== 'save');
   }
 
   // ── Reloj ─────────────────────────────────────────────────────────────────

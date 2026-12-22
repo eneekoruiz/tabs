@@ -1,0 +1,184 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import path from 'node:path';
+import { choose, openSinging, openSingMusic, pauseSinging, playSinging } from './helpers/journeys.js';
+
+test.use({ serviceWorkers: 'block' });
+
+// Voz y guitarra de verdad: «Let's Go Fishin'», de Karissa Hobbs (CC BY 3.0).
+const SONG = path.resolve('tests/fixtures/real-audio/Karissa_Hobbs_-_Lets_Go_Fishin.ogg');
+const engine = (page, key) => page.evaluate(name => window.__ACTIVE_LYRICS_VIEW__.backing[name], key);
+const setup = page => page.locator('#singSetup');
+const button = (page, name) => setup(page).getByRole('button', { name });
+
+async function openPractice(page, song = {}) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('.discovery-song-card').first().waitFor();
+  await load(page, song);
+}
+async function load(page, song = {}) {
+  await page.evaluate(async extra => {
+    const { events } = await import('/src/core/EventBus.js');
+    events.emit('ui:loadLyricsSong', { id: 'mi-cancion', title: 'Canción del ensayo', artist: 'Estudio', tempo: 100, lyricsChords: '[Verse]\n[C]Uno dos tres cuatro\n[G]Cinco seis siete ocho\n[C]Fin del ensayo', ...extra });
+    events.emit('ui:switchTab', 'player');
+  }, song);
+  await expect(page.locator('.lyrics-song-title')).toHaveText(song.title || 'Canción del ensayo');
+}
+async function openVoiceless(page, song) {
+  await openPractice(page, song);
+  await openSinging(page);
+  await choose(page, 'singBase', 'voiceless');
+}
+
+test('a song of your own loses its voice here and is ready to sing', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await openVoiceless(page);
+  await expect(setup(page)).toContainText('sin subirlo a ningún sitio');
+  const sent = [];
+  page.on('request', request => { if (request.method() !== 'GET') sent.push(request.url()); });
+
+  await button(page, 'Elegir la canción').isVisible();
+  await page.locator('#originalSongFile').setInputFiles(SONG);
+  await expect(setup(page)).toContainText('Quitando la voz');
+  await expect(page.locator('#voiceJobTrack')).toHaveAttribute('aria-valuetext', /\d+ %/, { timeout: 30_000 });
+  const audit = await new AxeBuilder({ page }).include('#singStageWorkspace').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(audit.violations).toEqual([]);
+  await info.attach('quitando', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await expect(page.locator('#singBaseStatus')).toHaveText('La grabación original, sin la voz', { timeout: 60_000 });
+  await expect(setup(page)).toBeHidden();
+  expect(sent, 'la canción no sale del dispositivo').toEqual([]);
+  await playSinging(page);
+  await expect.poll(() => engine(page, 'currentTimeMs')).toBeGreaterThan(600);
+
+  // Con la voz, para aprenderla: la misma canción por el mismo sitio.
+  const duration = await engine(page, 'durationMs');
+  await openSingMusic(page);
+  await choose(page, 'singGuide', 'on');
+  await expect(page.locator('#singBaseStatus')).toContainText('con su voz');
+  expect(Math.abs(await engine(page, 'durationMs') - duration)).toBeLessThan(120);
+  expect(await engine(page, 'currentTimeMs')).toBeGreaterThan(600);
+  await choose(page, 'singGuide', 'off');
+  await page.locator('#btnCloseSingMusic').click();
+  await expect(page.locator('#btnSingPlayPause')).toHaveAttribute('data-state', 'playing');
+  await pauseSinging(page);
+
+  // Al volver otro día sigue ahí.
+  await openPractice(page);
+  await openSinging(page);
+  await expect(page.locator('input[name="singBase"][value="voiceless"]')).toBeChecked();
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+
+  await openSingMusic(page);
+  await page.locator('#btnRemoveKaraokeBacking').click();
+  await expect(button(page, 'Elegir la canción')).toBeVisible();
+});
+
+test('leaving halfway keeps the song and offers to finish', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openVoiceless(page);
+  await page.locator('#originalSongFile').setInputFiles(SONG);
+  await button(page, 'Cancelar').click();
+  await expect(setup(page)).toContainText('Falta quitarle la voz');
+  await expect(button(page, 'Quitar la voz')).toBeFocused();
+
+  await openPractice(page);
+  await openSinging(page);
+  await expect(setup(page)).toContainText('Karissa_Hobbs');
+  await button(page, 'Quitar la voz').click();
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled({ timeout: 60_000 });
+});
+
+test('the work goes on in another song and says when it is done', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openVoiceless(page);
+  await page.locator('#originalSongFile').setInputFiles(SONG);
+  await expect(setup(page)).toContainText('Quitando la voz');
+  await load(page, { id: 'otra', title: 'Otra canción' });
+  const notice = page.locator('.toast', { hasText: '«Canción del ensayo» ya está sin voz' });
+  await expect(notice).toBeVisible({ timeout: 60_000 });
+  await notice.getByRole('button', { name: 'Cantar' }).click();
+  await expect(page.locator('.lyrics-song-title')).toHaveText('Canción del ensayo');
+  await expect(page.locator('#singBaseStatus')).toHaveText('La grabación original, sin la voz');
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+});
+
+test('a file that is not music is explained and nothing is lost', async ({ page }) => {
+  await openVoiceless(page);
+  await page.locator('#originalSongFile').setInputFiles({ name: 'apuntes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('esto no es una canción') });
+  await expect(page.locator('#karaokeBackingError')).toContainText('No se puede leer este archivo', { timeout: 20_000 });
+  await expect(button(page, 'Elegir otra')).toBeVisible();
+  await choose(page, 'singBase', 'band');
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+});
+
+test('a browser that cannot do it says what is needed', async ({ page }) => {
+  await page.addInitScript(() => { WebAssembly.validate = () => false; });
+  await openPractice(page);
+  await openSinging(page);
+  await page.locator('label:has(> input[name="singBase"][value="voiceless"])').click();
+  await expect(setup(page)).toContainText('Safari desde iOS 16.4');
+  await expect(button(page, 'Cantar con la banda')).toBeVisible();
+});
+
+test('a ready song keeps its voiceless copy when it is opened again', async ({ page }) => {
+  test.setTimeout(120_000);
+  const openPack = async packId => {
+    await page.evaluate(async id => {
+      const { loadReadyKaraoke } = await import('/src/data/ReadyKaraokePractice.js');
+      const { state } = await import('/src/core/State.js'); const { events } = await import('/src/core/EventBus.js');
+      const song = await loadReadyKaraoke({ packId: id });
+      state.set('activeSong', song); events.emit('ui:loadLyricsSong', song); events.emit('ui:switchTab', 'player');
+    }, packId);
+    await expect(page.locator('#singStageWorkspace')).toBeVisible();
+    await expect.poll(() => engine(page, 'loading')).toBe(false);
+  };
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('.discovery-song-card').first().waitFor();
+  await openPack('jonathan-coulton-furry-old-lobster');
+  await choose(page, 'singBase', 'voiceless');
+  await button(page, 'Quitar la voz').click();
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled({ timeout: 90_000 });
+  await openPack('jonathan-coulton-furry-old-lobster');
+  await expect(page.locator('#singBaseStatus')).toHaveText('La grabación original, sin la voz');
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+
+  // Si la canción ya trae su pista sin voz, se dice: suena mejor que quitándosela.
+  await openPack('shearer-stay-with-me');
+  await choose(page, 'singBase', 'voiceless');
+  await expect(setup(page)).toContainText('Esta ya viene sin voz');
+  await button(page, 'Ponerla').click();
+  await expect(page.locator('#singBaseStatus')).toHaveText('Grabación sin voz', { timeout: 30_000 });
+});
+
+test('most of the voice goes and the music stays: measured on a known mix', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await page.goto('/tests/fixtures/audio-harness.html');
+  // Una pista sin voz de verdad más una voz de verdad: se sabe qué tenía que quedar.
+  const result = await page.evaluate(async () => {
+    const { removeVoice, canRemoveVoice, VOICE_RATE } = await import('/src/audio/voice/VoiceRemover.js');
+    const RATE = 44100, SECONDS = 30, length = RATE * SECONDS;
+    const open = async url => new OfflineAudioContext(2, 1, RATE).decodeAudioData(await (await fetch(url)).arrayBuffer());
+    const [backing, singer] = await Promise.all([open('/assets/practice/shearer-stay-with-me/instrumental.ogg'), open('/tests/fixtures/real-audio/vocadito_1.wav')]);
+    const music = [0, 1].map(side => backing.getChannelData(side).slice(RATE * 60, RATE * 60 + length));
+    const energy = signal => signal.reduce((sum, value) => sum + value * value, 0);
+    const voice = singer.getChannelData(0).slice(0, length);
+    const level = Math.sqrt(energy(music[0]) / energy(voice));
+    const mix = music.map(side => side.map((value, i) => (value + voice[i] * level) * .6));
+    const wanted = music.map(side => side.map(value => value * .6));
+    const { blob, voice: sung, seconds } = await removeVoice(new Blob(['x']), { decode: async () => ({ length, numberOfChannels: 2, getChannelData: side => mix[side] }) });
+    const out = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await blob.arrayBuffer());
+    const likeness = signals => { let same = 0, rest = 0; for (const side of [0, 1]) for (let i = 0; i < length; i++) { same += wanted[side][i] ** 2; rest += (wanted[side][i] - signals[side][i]) ** 2; } return 10 * Math.log10(same / rest); };
+    const got = [0, 1].map(side => out.getChannelData(side));
+    // Lo que se ha sacado como voz, contra la voz que había.
+    let xy = 0, xx = 0, yy = 0;
+    for (let i = 0; i < sung.length; i++) { const real = voice[i * 4]; xy += sung[i] * real; xx += sung[i] ** 2; yy += real ** 2; }
+    return { supported: canRemoveVoice(), before: likeness(mix), after: likeness(got), voiceMatch: xy / Math.sqrt(xx * yy), seconds, decoded: out.duration, rate: VOICE_RATE, sung: sung.length };
+  });
+  await info.attach('voz.json', { body: JSON.stringify(result), contentType: 'application/json' });
+  expect(result.supported).toBe(true);
+  expect(result.seconds).toBe(30);
+  expect(Math.abs(result.decoded - 30)).toBeLessThan(.06);
+  expect(result.after - result.before, `de ${result.before.toFixed(1)} a ${result.after.toFixed(1)} dB`).toBeGreaterThan(5);
+  expect(result.voiceMatch).toBeGreaterThan(.8);
+});
