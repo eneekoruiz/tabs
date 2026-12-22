@@ -86,7 +86,6 @@ class KeyboardShortcuts {
         const lyricsContainer = document.querySelector('.lyrics-chords-container');
         if (lyricsContainer) {
           window.scrollBy({ top: 420, behavior: 'smooth' });
-          toast.show('Pedal: Página Abajo 📄', 'info', 600);
           return;
         }
         const viewport = document.getElementById('score-viewport');
@@ -100,7 +99,6 @@ class KeyboardShortcuts {
         const lyricsContainer = document.querySelector('.lyrics-chords-container');
         if (lyricsContainer) {
           window.scrollBy({ top: -420, behavior: 'smooth' });
-          toast.show('Pedal: Página Arriba 📄', 'info', 600);
           return;
         }
         const viewport = document.getElementById('score-viewport');
@@ -126,7 +124,6 @@ class KeyboardShortcuts {
       if (e.code === 'Enter' || e.code === 'Home') {
         e.preventDefault();
         audioEngine.stop();
-        toast.show('⏹ Detenido al inicio', 'info', 800);
         return;
       }
 
@@ -185,14 +182,13 @@ class KeyboardShortcuts {
           e.preventDefault();
           const met = state.get('metronome') || {};
           audioEngine.setMetronome(!met.enabled);
-          toast.show(`Metrónomo ${!met.enabled ? 'Activado' : 'Desactivado'}`, 'info', 1000);
           break;
 
         case 'c': // Count-in (Claqueta previa)
           e.preventDefault();
           const metC = state.get('metronome') || {};
           audioEngine.setCountIn(!metC.countIn);
-          toast.show(`Cuenta atrás ${!metC.countIn ? 'Activada' : 'Desactivada'}`, 'info', 1000);
+          toast.show(`Cuenta atrás ${!metC.countIn ? 'Activada' : 'Desactivada'}`, 'info', { id: 'atajo' });
           break;
 
         case 'l': // Loop A-B
@@ -200,11 +196,11 @@ class KeyboardShortcuts {
           const loop = state.get('loop') || {};
           if (loop.enabled) {
             audioEngine.clearLoop();
-            toast.show('Bucle desactivado', 'info', 1000);
+            toast.show('Bucle desactivado', 'info', { id: 'atajo' });
           } else {
             const currentBar = state.get('playback')?.currentBar || 1;
             audioEngine.setLoopRange(currentBar, currentBar + 3);
-            toast.show(`Bucle fijado: Compases ${currentBar} a ${currentBar + 3}`, 'success', 1200);
+            toast.show(`Bucle fijado: Compases ${currentBar} a ${currentBar + 3}`, 'info', { id: 'atajo' });
           }
           break;
 
@@ -243,14 +239,14 @@ class KeyboardShortcuts {
           e.preventDefault();
           const curSpeedDown = state.get('playback')?.playbackSpeed || 1.0;
           audioEngine.setPlaybackSpeed(Math.max(0.25, curSpeedDown - 0.05));
-          toast.show(`Velocidad: ${Math.round((curSpeedDown - 0.05) * 100)}%`, 'info', 800);
+          toast.show(`Velocidad: ${Math.round((curSpeedDown - 0.05) * 100)}%`, 'info', { id: 'atajo' });
           break;
 
         case ']': // Aumentar Velocidad +5%
           e.preventDefault();
           const curSpeedUp = state.get('playback')?.playbackSpeed || 1.0;
           audioEngine.setPlaybackSpeed(Math.min(2.0, curSpeedUp + 0.05));
-          toast.show(`Velocidad: ${Math.round((curSpeedUp + 0.05) * 100)}%`, 'info', 800);
+          toast.show(`Velocidad: ${Math.round((curSpeedUp + 0.05) * 100)}%`, 'info', { id: 'atajo' });
           break;
       }
     });

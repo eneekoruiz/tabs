@@ -176,7 +176,6 @@ class SetlistManager {
 
     this.setlists.push(created);
     this.emitUpdated();
-    if (!silent) toast.show(`Repertorio "${created.name}" creado`, 'success');
     return created;
   }
 
@@ -193,11 +192,26 @@ class SetlistManager {
       tx.onabort = () => reject(tx.error || new Error('Eliminación de repertorio cancelada.'));
     });
 
+    const removedSetlist = this.setlists.find((setlist) => setlist.id === numericId);
     this.setlists = this.setlists.filter((setlist) => setlist.id !== numericId);
     if (this.activeSetlistId === numericId) this.stopActiveSetlist();
     this.emitUpdated();
-    toast.show('Repertorio eliminado', 'info');
+    if (removedSetlist) toast.show(`Repertorio «${removedSetlist.name}» borrado`, { action: { label: 'Deshacer', onClick: () => void this.restoreSetlist(removedSetlist) } });
     return true;
+  }
+
+  /** Vuelve a guardar un repertorio recién borrado, con el mismo id y el mismo orden. */
+  async restoreSetlist(record) {
+    await db.init();
+    await new Promise((resolve, reject) => {
+      const { tx, store } = db._transaction('playlists', 'readwrite');
+      store.put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('No se pudo recuperar el repertorio.'));
+    });
+    if (!this.setlists.some((setlist) => setlist.id === record.id)) this.setlists.push(record);
+    this.setlists.sort((a, b) => a.id - b.id);
+    this.emitUpdated();
   }
 
   enqueueWrite(setlistId, operation) {
@@ -273,7 +287,7 @@ class SetlistManager {
       draft.songMetadata[String(numericSongId)] = this.normalizeSongMetadata(metadata);
       return true;
     });
-    if (added) toast.show('Canción añadida al repertorio', 'success');
+    if (added) toast.show(`Añadida a «${this.getSetlist(setlistId)?.name || 'tu repertorio'}»`, 'success');
     return added;
   }
 
@@ -282,6 +296,7 @@ class SetlistManager {
     const numericSongId = Number(songId);
     const setlistBefore = this.getSetlist(numericSetlistId);
     const removedIndex = setlistBefore?.songIds.indexOf(numericSongId) ?? -1;
+    const removedMetadata = setlistBefore?.songMetadata?.[String(numericSongId)];
     const removed = await this.updateSetlist(numericSetlistId, (draft) => {
       const index = draft.songIds.indexOf(numericSongId);
       if (index === -1) return false;
@@ -304,7 +319,12 @@ class SetlistManager {
         this.emitActiveChanged();
       }
     }
-    toast.show('Canción eliminada del repertorio', 'info');
+    toast.show(`Quitada de «${setlistBefore?.name || 'tu repertorio'}»`, { action: { label: 'Deshacer', onClick: () => void this.updateSetlist(numericSetlistId, (draft) => {
+      if (draft.songIds.includes(numericSongId)) return false;
+      draft.songIds.splice(removedIndex, 0, numericSongId);
+      if (removedMetadata) draft.songMetadata[String(numericSongId)] = removedMetadata;
+      return true;
+    }) } });
     return true;
   }
 
@@ -568,7 +588,6 @@ class SetlistManager {
     const { song } = selected;
     state.set('activeSong', { id: song.id, title: song.title, artist: song.artist });
     audioEngine.load(song.data);
-    if (directionLabel) toast.show(`${directionLabel}: ${song.title}`, 'info');
     return true;
   }
 
@@ -604,13 +623,13 @@ class SetlistManager {
         setlistId: setlist.id,
         songIndex: this.activeSongIndex,
       });
-      toast.show('Tema terminado. Avanza cuando estés listo.', 'info');
+      toast.show('Canción terminada. Pasa a la siguiente cuando quieras.');
       return;
     }
 
     const expectedSetlistId = this.activeSetlistId;
     const expectedSongIndex = this.activeSongIndex;
-    toast.show(`Siguiente tema en ${this.autoAdvanceDelay}s...`, 'info', 3000);
+    toast.show(`La siguiente empieza en ${this.autoAdvanceDelay} s`, { duration: this.autoAdvanceDelay * 1000, action: { label: 'Quedarme', onClick: () => this.cancelAutoAdvance() } });
     this.autoAdvanceTimer = setTimeout(() => {
       this.autoAdvanceTimer = null;
       if (this.isDestroyed || this.activeSetlistId !== expectedSetlistId || this.activeSongIndex !== expectedSongIndex) return;

@@ -159,7 +159,6 @@ export class StageAutomationTool extends Component {
       const active = this.engine.toggleAutomation();
       card.querySelector('#btnToggleStageAuto').classList.toggle('active', active);
       card.querySelector('#btnToggleStageAuto').textContent = active ? '🟢 Automatización ACTIVA' : '⚪ Automatización INACTIVA';
-      toast.show(active ? 'Stage Automation activado. Los compases cambiarán los presets MIDI.' : 'Stage Automation en pausa.', 'info');
     });
 
     // Añadir Mapeo
@@ -175,7 +174,6 @@ export class StageAutomationTool extends Component {
         presetName: label || `Compás ${bar} ${type} #${number}`
       });
 
-      toast.show(`Mapeo guardado: Compás ${bar} -> ${type} #${number}`, 'success');
       this.open(this.currentHost || '#stage-automation-modal-container');
     });
 
@@ -188,7 +186,7 @@ export class StageAutomationTool extends Component {
         const cmd = cmds.find(c => c.id === id);
         if (cmd) {
           this.engine.sendMIDICommand(cmd);
-          toast.show(`Comando MIDI ${cmd.type} #${cmd.number} enviado a pedalera`, 'info');
+          toast.show(`Enviado a la pedalera: ${cmd.type} ${cmd.number}`);
         }
       });
     });

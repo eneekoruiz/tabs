@@ -10,34 +10,6 @@
   gap: 16px;
 }
 
-.brand-section {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brand-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brand-title h2 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-}
-
-.logo-badge {
-  background: linear-gradient(135deg, #ff5722, #ff9800);
-  color: var(--text-primary);
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 2px 6px;
-  border-radius: 4px;
-  text-transform: uppercase;
-}
-
 /* ==========================================================================
    Controles Centrales de Transporte
    ========================================================================== */
@@ -130,12 +102,6 @@
   background-color: var(--bg-surface-hover);
 }
 
-.btn-tool.active-tool {
-  background-color: rgba(255, 87, 34, 0.15);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-}
-
 /* Time Readout */
 .time-readout {
   font-family: var(--font-mono);
@@ -156,11 +122,6 @@
 }
 
 /* Speed Selector */
-.speed-selector-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 
 .select-styled {
   background-color: var(--bg-surface-raised);
@@ -184,39 +145,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.status-pill {
-  font-size: 0.76rem;
-  padding: 4px 10px;
-  border-radius: 12px;
-  background-color: #202028;
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--border-subtle);
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: #ff9800;
-}
-
-.status-ready .status-dot {
-  background-color: var(--accent-secondary);
-  box-shadow: 0 0 6px var(--accent-secondary);
-}
-
-.status-loading .status-dot {
-  background-color: #ff9800;
-  animation: pulse 1.2s infinite ease-in-out;
-}
-
-.status-error .status-dot {
-  background-color: var(--accent-mute);
 }
 
 @keyframes pulse {

@@ -67,9 +67,10 @@ export class ChordProParser {
    * @param {string} rawText 
    * @param {number} semitones 
    * @param {number} capoFret 
+   * @param {(chord:string)=>string} [mapChord] p. ej. para simplificar cada acorde
    * @returns {string[]}
    */
-  static extractUniqueChords(rawText, semitones = 0, capoFret = 0) {
+  static extractUniqueChords(rawText, semitones = 0, capoFret = 0, mapChord = chord => chord) {
     if (typeof rawText === 'object' && rawText !== null) {
       rawText = rawText.chordpro || rawText.lyrics || rawText.text || '';
     }
@@ -79,8 +80,7 @@ export class ChordProParser {
     let match;
     while ((match = regex.exec(rawText)) !== null) {
       if (match[1]) {
-        const transposed = this.transposeChord(match[1], semitones, capoFret);
-        chords.add(transposed);
+        chords.add(mapChord(this.transposeChord(match[1], semitones, capoFret)));
       }
     }
     return Array.from(chords);
@@ -107,7 +107,7 @@ export class ChordProParser {
    * @param {Object} options 
    * @returns {string}
    */
-  static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false, key = null } = {}) {
+  static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false, key = null, mapChord = chord => chord } = {}) {
     // Grados (I, IV, V…): la caja muestra la función; el nombre real queda en
     // la etiqueta accesible y en el diagrama al pulsarla.
     const label = chord => (notation === 'degrees' && key ? chordDegree(chord, key) : this.formatChordDisplay(chord, notation));
@@ -145,7 +145,7 @@ export class ChordProParser {
 
       while ((match = regex.exec(rawLine)) !== null) {
         if (match[1]) {
-          const transposed = this.transposeChord(match[1], semitones, capoFret);
+          const transposed = mapChord(this.transposeChord(match[1], semitones, capoFret));
           if (currentChord) {
             const displayChord = label(currentChord);
             html += `

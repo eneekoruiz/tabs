@@ -101,7 +101,7 @@ export class BackupSyncEngine {
    */
   async exportFullBackup(password = null) {
     try {
-      toast.show(password ? 'Generando copia de seguridad cifrada...' : 'Generando copia de seguridad...', 'info');
+      toast.show(password ? 'Cifrando la copia…' : 'Preparando la copia…', { id: 'copia' });
       if (password && !this.crypto) throw new Error('El cifrado no está disponible en este navegador.');
 
       // 1. Recopilar todas las canciones de IndexedDB
@@ -150,11 +150,11 @@ export class BackupSyncEngine {
 
       // Descargar archivo
       this._triggerDownload(exportBlob, filename);
-      toast.show(`Backup creado con éxito (${songs.length} canciones)`, 'success');
+      toast.show(`Copia guardada con ${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`, 'success', { id: 'copia' });
       return { success: true, songCount: songs.length, filename };
     } catch (err) {
       console.error('[BackupSyncEngine] Error exportando backup:', err);
-      toast.show('Error al generar la copia de seguridad', 'error');
+      toast.show('No se ha podido crear la copia', 'error', { id: 'copia' });
       return { success: false, error: err.message };
     }
   }
@@ -166,7 +166,7 @@ export class BackupSyncEngine {
    */
   async importFullBackup(fileOrContent, password = null) {
     try {
-      toast.show('Validando y restaurando datos...', 'info');
+      toast.show('Restaurando la copia…', { id: 'copia' });
 
       let rawText;
       if (fileOrContent instanceof File || fileOrContent instanceof Blob) {
@@ -225,7 +225,7 @@ export class BackupSyncEngine {
 
       events.emit('db:backupRestored', { songCount: restoredCount });
       events.emit('settings:updated');
-      toast.show(`Restauración completada: ${restoredCount} canciones recuperadas`, 'success');
+      toast.show(`Copia restaurada: ${restoredCount} ${restoredCount === 1 ? 'canción' : 'canciones'}`, 'success', { id: 'copia' });
 
       return {
         success: true,
@@ -235,7 +235,7 @@ export class BackupSyncEngine {
       };
     } catch (err) {
       console.error('[BackupSyncEngine] Error importando backup:', err);
-      toast.show(`Error al restaurar: ${err.message}`, 'error');
+      toast.show(`No se ha podido restaurar: ${err.message}`, 'error', { id: 'copia' });
       return { success: false, error: err.message };
     }
   }

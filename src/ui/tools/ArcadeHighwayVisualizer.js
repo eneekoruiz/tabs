@@ -5,6 +5,7 @@
  * conectado al motor de gamificación y escucha activa por micrófono.
  */
 
+import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
 import { state } from '../../core/State.js';
@@ -262,10 +263,9 @@ export class ArcadeHighwayVisualizer extends Component {
           this.isListeningMic = true;
           btnMic.classList.add('active');
           if (lbl) lbl.textContent = 'ON';
-          toast.show('🎤 Escucha en vivo activada. Toca las notas para puntuar.', 'success');
         } catch (e) {
           this.isListeningMic = false;
-          toast.show('Error al acceder al micrófono: ' + e.message, 'error');
+          toast.show(describeMicrophoneProblem(e), 'error');
         } finally {
           if (requestId === this.micRequestId) {
             this.isPreparingMic = false;
@@ -286,7 +286,6 @@ export class ArcadeHighwayVisualizer extends Component {
     // Modo Demostración
     card.querySelector('#btnArcadeAutoTest')?.addEventListener('click', () => {
       this._triggerAutoHitDemo();
-      toast.show('⚡ Modo Demo: Acierto automático simulado.', 'info', 1000);
     });
 
     // Clics / Toques en los carriles inferiores para interacción táctil directa

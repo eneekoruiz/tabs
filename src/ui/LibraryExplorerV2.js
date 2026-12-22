@@ -104,11 +104,10 @@ export class LibraryExplorerV2 extends Component {
     this.registerUnsub(events.on('db:songSaved', async () => this.loadLibrary()));
     this.registerUnsub(events.on('db:batchSaved', async () => {
       await this.loadLibrary();
-      toast.show('Importación completada con éxito', 'success');
+      toast.show('Importado: ya está en tu biblioteca', 'success');
     }));
     this.registerUnsub(events.on('db:songDeleted', async () => {
       await this.loadLibrary();
-      toast.show('Canción eliminada de la biblioteca', 'info');
     }));
     this.registerUnsub(events.on('setlist:updated', async (setlists) => {
       this.setlists = setlists || [];
@@ -510,7 +509,7 @@ export class LibraryExplorerV2 extends Component {
     this.container.querySelector('#btnEmptyCreateSetlist')?.addEventListener('click', () => this.toggleCreateSetlist(true));
     this.container.querySelector('#libFileInput')?.addEventListener('change', async (event) => {
       if (!event.target.files?.length) return;
-      toast.show(`Importando ${event.target.files.length} archivo(s)...`, 'info');
+      toast.show(event.target.files.length === 1 ? 'Leyendo el archivo…' : `Leyendo ${event.target.files.length} archivos…`);
       await metadataParser.processFilesBatch(event.target.files);
     });
 
@@ -577,7 +576,7 @@ export class LibraryExplorerV2 extends Component {
     });
     this.container.querySelectorAll('[data-action="delete-setlist"]').forEach((button) => {
       button.addEventListener('click', async () => {
-        if (confirm('¿Eliminar este repertorio?')) await setlistManager.deleteSetlist(Number(button.dataset.id));
+        await setlistManager.deleteSetlist(Number(button.dataset.id));
       });
     });
     this.container.querySelectorAll('[data-action="count-in"]').forEach((select) => {
@@ -598,7 +597,7 @@ export class LibraryExplorerV2 extends Component {
     item.querySelector('[data-action="move-up"]')?.addEventListener('click', () => this.moveSetlistSong(setlistId, index, index - 1));
     item.querySelector('[data-action="move-down"]')?.addEventListener('click', () => this.moveSetlistSong(setlistId, index, index + 1));
     item.querySelector('[data-action="remove-song"]')?.addEventListener('click', async () => {
-      if (confirm('¿Quitar esta canción del repertorio?')) await setlistManager.removeSongFromSetlist(setlistId, songId);
+      await setlistManager.removeSongFromSetlist(setlistId, songId);
     });
 
     const details = item.querySelector('.setlist-song-details');
@@ -620,7 +619,7 @@ export class LibraryExplorerV2 extends Component {
         tuning: data.get('tuning'),
         durationSeconds: hasDuration ? (validMinutes * 60) + validSeconds : null,
       });
-      toast.show('Datos de ensayo guardados', 'success');
+      toast.show('Guardado', 'success');
     });
 
     const handle = item.querySelector('[data-action="keyboard-move"]');
@@ -712,7 +711,7 @@ export class LibraryExplorerV2 extends Component {
         } else {
           const target = setlistManager.getActiveSetlist() || setlistManager.setlists[0];
           const added = await setlistManager.addSongToSetlist(target.id, songId);
-          if (!added) toast.show('La canción ya está en ese repertorio', 'info');
+          if (!added) toast.show(`Ya estaba en «${target.name}»`);
         }
       });
     });
@@ -726,7 +725,10 @@ export class LibraryExplorerV2 extends Component {
     this.container.querySelectorAll('.btn-del-song').forEach((button) => {
       button.addEventListener('click', async (event) => {
         event.stopPropagation();
-        if (confirm('¿Eliminar esta partitura de tu biblioteca offline?')) await db.deleteSong(Number(button.dataset.id));
+        const id = Number(button.dataset.id);
+        const song = await db.getSong(id);
+        await db.deleteSong(id);
+        toast.show(`«${song?.title || 'Canción'}» borrada`, { action: { label: 'Deshacer', onClick: () => { if (song) void db.saveSong(song); } } });
       });
     });
   }
@@ -737,8 +739,7 @@ export class LibraryExplorerV2 extends Component {
     this.expandedSetlists.add(setlistId);
     const ready = await setlistManager.startRehearsal(setlistId, 0, setlist.rehearsal.countInSeconds);
     if (!ready) return;
-    await this.loadSongById(ready.songId, { showToast: false, switchToPlayer: true });
-    toast.show(`Ensayo iniciado: ${setlist.name}`, 'success');
+    await this.loadSongById(ready.songId, { switchToPlayer: true });
     this.updateRehearsalDock();
   }
 
@@ -748,13 +749,12 @@ export class LibraryExplorerV2 extends Component {
     const action = button.dataset.rehearsalAction;
     if (action === 'end') {
       setlistManager.endRehearsal();
-      toast.show('Ensayo finalizado', 'info');
       return;
     }
     if (action === 'open') {
       const setlist = setlistManager.getActiveSetlist();
       const songId = setlist?.songIds[setlistManager.activeSongIndex];
-      if (songId !== undefined) await this.loadSongById(songId, { showToast: false });
+      if (songId !== undefined) await this.loadSongById(songId);
       return;
     }
     if (action === 'previous') await this.navigateRehearsal(-1);
@@ -768,8 +768,7 @@ export class LibraryExplorerV2 extends Component {
     try {
       const selected = await setlistManager.selectActiveSong(targetIndex);
       if (!selected) return;
-      await this.loadSongById(selected.song.id, { showToast: false, switchToPlayer: true });
-      toast.show(`${direction > 0 ? 'Siguiente' : 'Anterior'}: ${selected.song.title}`, 'info');
+      await this.loadSongById(selected.song.id, { switchToPlayer: true });
     } finally {
       this.isNavigatingRehearsal = false;
       this.updateRehearsalDock();
@@ -837,14 +836,13 @@ export class LibraryExplorerV2 extends Component {
     requestAnimationFrame(() => { region.textContent = message; });
   }
 
-  async loadSongById(id, { showToast = true, switchToPlayer = true } = {}) {
+  async loadSongById(id, { switchToPlayer = true } = {}) {
     try {
       const song = await db.getSong(id);
       if (!song || (!song.data && !song.lyricsChords?.trim())) {
-        toast.show('No se pudieron leer los datos de la partitura', 'error');
+        toast.show('Esta canción no tiene letra ni partitura guardadas', 'error');
         return false;
       }
-      if (showToast) toast.show(`Cargando "${song.title}"...`, 'info');
       state.set('activeSong', {
         ...song,
         id: song.id,
@@ -882,7 +880,7 @@ export class LibraryExplorerV2 extends Component {
       return true;
     } catch (error) {
       console.error('[LibraryExplorerV2] Error cargando canción por ID:', error);
-      toast.show('Error al abrir la partitura seleccionada', 'error');
+      toast.show('No se ha podido abrir la canción', 'error');
       return false;
     }
   }

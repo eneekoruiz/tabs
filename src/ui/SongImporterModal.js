@@ -172,7 +172,7 @@ export class SongImporterModal extends Component {
         ?? this.container.querySelector('#importLyrics').value).trim();
 
       if (!title || !artist || !lyricsChords) {
-        toast.show('Por favor completa el título, artista y letra con acordes', 'warning');
+        toast.show('Faltan el título, el artista o la letra', 'warning');
         return;
       }
 
@@ -196,7 +196,7 @@ export class SongImporterModal extends Component {
         newSong.id = id;
         await searchEngine.reloadIndex();
 
-        toast.show(`🎉 Canción "${title}" añadida con éxito!`, 'success');
+        toast.show(`«${title}» guardada en Mis Tabs`, 'success');
         this.close();
 
         // Cargar inmediatamente la canción importada en el reproductor
@@ -204,7 +204,7 @@ export class SongImporterModal extends Component {
         events.emit('ui:switchTab', 'player');
       } catch (err) {
         console.error('[SongImporter] Error guardando canción:', err);
-        toast.show('Error al guardar la canción: ' + err.message, 'error');
+        toast.show(`No se ha podido guardar: ${err.message}`, 'error');
       }
     });
   }

@@ -234,27 +234,18 @@ button:active:not(:disabled),
 .genre-card-item:active,
 .genre-chip:active,
 .song-card:active,
-.btn-string-pitch:active,
 .btn-root:active,
 .btn-type:active,
-.btn-tuner-pitch:active,
 .btn-bpm-step:active,
 .btn-tap-tempo:active,
-.btn-metronome-play:active,
-.btn-ear-choice:active,
 .btn-ear-answer:active:not(:disabled),
-.btn-pitch-pipe-key:active,
 .btn-stage-exit:active,
 .btn-stage-autoscroll:active,
-.btn-transpose-step:active,
-.btn-font-scale-step:active,
-.btn-autoscroll-step-btn:active,
-.btn-autoscroll-toggle:active,
 .chord-badge:active,
 .btn-close-modal:active,
 .btn-close-tuner:active,
 .btn-popover-x-close:active,
-.cmd-item:active {
+.cmd-item:active  {
   transform: scale(0.96) !important;
   transition: transform var(--duration-instant) var(--ease-spring) !important;
 }

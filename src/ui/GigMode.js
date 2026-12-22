@@ -12,7 +12,6 @@ import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
 import { audioEngine } from '../core/AudioEngineV2.js';
 import { setlistManager } from '../data/SetlistManager.js';
-import { toast } from './Toast.js';
 
 export class GigMode extends Component {
   constructor(container) {
@@ -66,13 +65,11 @@ export class GigMode extends Component {
       await this.updateNextSong();
       this.render();
 
-      toast.show('🎤 MODO DIRECTO (PANTALLA ESCENARIO): Pulsa ESC o Salir para volver', 'success', 2500);
     } else {
       this.stopClock();
       this.releaseWakeLock();
       if (this.container) this.container.innerHTML = '';
 
-      toast.show('Modo Directo desactivado', 'info', 1500);
     }
   }
 

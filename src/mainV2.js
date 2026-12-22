@@ -163,7 +163,7 @@ class AppV2 {
 
     } catch (error) {
       console.error('❌ [Tabs & Chords PRO V2] Error crítico durante el arranque:', error);
-      toast.show('Error iniciando el sistema: ' + error.message, 'error');
+      toast.show(`La app no ha podido arrancar del todo: ${error.message}`, 'error');
     }
   }
 
@@ -209,7 +209,7 @@ class AppV2 {
       e.preventDefault();
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const files = e.dataTransfer.files;
-        toast.show(`Procesando ${files.length} archivo(s)...`, 'info');
+        toast.show(files.length === 1 ? 'Leyendo el archivo…' : `Leyendo ${files.length} archivos…`);
         
         await metadataParser.processFilesBatch(files);
 

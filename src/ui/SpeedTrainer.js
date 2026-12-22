@@ -67,7 +67,6 @@ export class SpeedTrainer extends Component {
     if (this.currentSpeed < this.targetSpeed) {
       this.currentSpeed = Math.min(this.targetSpeed, +(this.currentSpeed + this.stepSpeed).toFixed(2));
       audioEngine.setPlaybackSpeed(this.currentSpeed);
-      toast.show(`Velocidad aumentada al ${Math.round(this.currentSpeed * 100)}%`, 'info');
     }
     this.updateStatus();
   }

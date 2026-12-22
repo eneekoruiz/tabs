@@ -547,10 +547,6 @@ body.theme-ivory .home-song-card {
   max-width: 320px;
 }
 
-.empty-actions-row {
-  margin-top: 8px;
-}
-
 .btn-empty-action {
   background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-hover) 100%);
   color: var(--text-primary);
@@ -572,23 +568,6 @@ body.theme-ivory .home-song-card {
 /* ==========================================================================
    Chips de Búsqueda Rápida & Guía Rápida (Cero Curva de Aprendizaje)
    ========================================================================== */
-.explore-quick-chips {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-top: 10px;
-  width: 100%;
-}
-
-.quick-chip-label {
-  font-size: 0.76rem;
-  font-weight: 800;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
 
 .quick-chip-btn {
   background: transparent;
@@ -751,12 +730,6 @@ body.theme-ivory .explore-recents-dropdown {
   color: var(--text-secondary);
 }
 
-.recents-chips-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .recents-empty-hint {
   font-size: 0.82rem;
   color: var(--text-secondary);
@@ -769,28 +742,6 @@ body.theme-ivory .explore-recents-dropdown {
   width: 100%;
   max-width: 900px;
   margin: 10px auto 0 auto;
-}
-
-.trending-summary-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: var(--bg-surface-solid);
-  border: 1px solid var(--border-subtle);
-  transition: all var(--transition-fast);
-  user-select: none;
-}
-
-.trending-summary-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--accent-primary);
-  background: var(--bg-surface-hover);
 }
 
 .explore-trending-accordion[open] .summary-caret {

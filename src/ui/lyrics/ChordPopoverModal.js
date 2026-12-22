@@ -6,7 +6,6 @@
 
 import { chordEngine } from '../../tools/ChordEngine.js';
 import { ChordProParser } from './ChordProParser.js';
-import { toast } from '../Toast.js';
 import { events } from '../../core/EventBus.js';
 
 events.on('ui:closeAllOverlays', () => {
@@ -177,14 +176,12 @@ export class ChordPopoverModal {
 
   audition() {
     chordEngine.auditionChord(this.currentChord, this.currentInstrument, this.selectedVoicingIndex);
-    toast.show(`Sonando ${this.formattedName}`, 'info', 600);
   }
 
   arpeggiate() {
     const arpeggioBtn = this.popoverEl?.querySelector('#btnArpeggiatePopoverChord');
     if (arpeggioBtn) arpeggioBtn.classList.add('is-arpeggiating');
 
-    toast.show(`🎶 Arpegiando ${this.formattedName}...`, 'info', 700);
 
     const box = this.popoverEl?.querySelector('#popoverDiagramBox');
 
@@ -258,6 +255,12 @@ export class ChordPopoverModal {
     chordEngine.auditionChord(this.currentChord, this.currentInstrument, 0);
   }
 
+  /** Lo que acaba de sonar, en la línea de ayuda del propio diagrama. */
+  _tell(text) {
+    const line = this.popoverEl?.querySelector('.chord-popover-interactive-hint span');
+    if (line) line.textContent = text;
+  }
+
   _stepVoicing(delta) {
     if (!this.popoverEl) return;
     const voicings = chordEngine.getVoicings(this.currentChord, this.currentInstrument);
@@ -267,10 +270,6 @@ export class ChordPopoverModal {
     this._updateVoicingDisplay(this.popoverEl, true);
     chordEngine.auditionChord(this.currentChord, this.currentInstrument, this.selectedVoicingIndex);
 
-    const activeV = voicings[this.selectedVoicingIndex];
-    if (activeV) {
-      toast.show(`${activeV.name} (${activeV.detail || ''})`, 'info', 700);
-    }
   }
 
   _updateVoicingDisplay(popoverEl, updateSvg = true) {
@@ -336,7 +335,7 @@ export class ChordPopoverModal {
         }
 
         if (res && res.muted) {
-          toast.show(`Cuerda ${s + 1}: Muteada (✕)`, 'info', 600);
+          this._tell(`Cuerda ${s + 1}: no se toca`);
         } else if (res && res.freq) {
           const preference = ChordProParser.getAccidentalPreference();
           const names = preference === 'flats'
@@ -346,7 +345,7 @@ export class ChordPopoverModal {
           const rawNote = names[midi % 12];
           const oct = Math.floor(midi / 12) - 1;
           const displayNote = ChordProParser.formatChordDisplay(rawNote, this.notationSystem);
-          toast.show(`Cuerda ${s + 1} (${res.fret === 0 ? 'Al aire' : `Traste ${res.fret}`}): ${displayNote}${oct} · ${Math.round(res.freq)} Hz`, 'info', 700);
+          this._tell(`Cuerda ${s + 1}, ${res.fret === 0 ? 'al aire' : `traste ${res.fret}`}: ${displayNote}${oct}`);
         }
       });
     });
@@ -373,7 +372,7 @@ export class ChordPopoverModal {
 
         if (res && res.freq) {
           const displayNote = ChordProParser.formatChordDisplay(res.note, this.notationSystem);
-          toast.show(`Tecla ${displayNote}${res.octave} · ${Math.round(res.freq)} Hz`, 'info', 650);
+          this._tell(`${displayNote}${res.octave}`);
         }
       });
     });
@@ -441,10 +440,6 @@ export class ChordPopoverModal {
         this.selectedVoicingIndex = parseInt(btn.dataset.voicing, 10) || 0;
         this._updateVoicingDisplay(popoverEl, true);
         chordEngine.auditionChord(this.currentChord, this.currentInstrument, this.selectedVoicingIndex);
-        const activeV = voicings[this.selectedVoicingIndex];
-        if (activeV) {
-          toast.show(`${activeV.name} (${activeV.detail || ''})`, 'info', 700);
-        }
       });
     });
   }

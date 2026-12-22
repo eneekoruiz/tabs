@@ -524,70 +524,6 @@
 /* ==========================================================================
    INLINE VOCAL COACH BANNER FOR LYRICS VIEW (Sing-Along Pitch Lane)
    ========================================================================== */
-.lyrics-vocal-coach-drawer {
-  background: var(--bg-surface-solid);
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.drawer-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.drawer-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.drawer-title {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
-.drawer-hud-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.drawer-pitch-badge {
-  font-family: var(--font-mono);
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: var(--text-primary);
-  padding: 4px 10px;
-  background: var(--bg-surface-raised);
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-}
-
-.drawer-cents-bar {
-  flex: 1;
-  min-width: 140px;
-  height: 8px;
-  background: rgba(0,0,0,0.25);
-  border-radius: 4px;
-  position: relative;
-  overflow: hidden;
-}
-
-.drawer-advice-snippet {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
 
 /* ==========================================================================
    Vocal Scorecard Modal — Yousician & Simply Sing Style
@@ -651,13 +587,6 @@
   color: #a78bfa;
   text-transform: uppercase;
   margin-bottom: 12px;
-}
-
-.scorecard-medal-emoji {
-  font-size: 3.5rem;
-  line-height: 1;
-  margin-bottom: 10px;
-  filter: drop-shadow(0 6px 16px rgba(251, 191, 36, 0.4));
 }
 
 .scorecard-medal-title {

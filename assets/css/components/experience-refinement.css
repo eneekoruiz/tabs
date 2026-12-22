@@ -231,8 +231,7 @@
     max-width: 100%;
   }
 
-  .metronome-visual-bpm-box,
-  .ear-challenge-card {
+  .metronome-visual-bpm-box  {
     padding: clamp(8px, 1.5vh, 18px) 0;
   }
 

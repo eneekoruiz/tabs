@@ -178,9 +178,7 @@ body {
 .discovery-detail-panel h2,
 .discovery-detail-panel h3,
 .scorecard-medal-title,
-.song-hero-title,
-.lyrics-song-title,
-.tc-serif {
+.lyrics-song-title  {
   font-family: var(--tc-serif) !important;
   font-optical-sizing: auto;
   letter-spacing: -0.015em !important;
@@ -190,9 +188,8 @@ body {
 button:hover:not(:disabled),
 .song-card:hover,
 .premium-list-item:hover,
-.tool-card:hover,
 .discovery-song-card:hover,
-.trending-song-btn:hover {
+.trending-song-btn:hover  {
   transform: none;
 }
 
@@ -235,8 +232,7 @@ button:hover:not(:disabled),
   pointer-events: none;
 }
 
-.workspace-eyebrow,
-.view-header-badge {
+.workspace-eyebrow  {
   color: var(--tc-pencil);
   font-family: var(--tc-mono);
   font-size: .7rem;
@@ -429,11 +425,8 @@ button:hover:not(:disabled),
 .discovery-song-card,
 .song-card,
 .premium-list-item,
-.tool-card,
 .practice-song-card,
-.trending-song-btn,
-.settings-card,
-.settings-section {
+.trending-song-btn  {
   border-radius: 10px !important;
   box-shadow: none !important;
 }
@@ -456,8 +449,7 @@ button:hover:not(:disabled),
 }
 
 .song-badge-diff,
-.song-badge-genre,
-.song-badge {
+.song-badge  {
   border-radius: 4px !important;
   font-family: var(--tc-mono);
   font-weight: 600 !important;
@@ -466,8 +458,7 @@ button:hover:not(:disabled),
 
 .app-disclosure,
 .explore-secondary-bars > details,
-details.workspace-disclosure,
-.explore-trending-accordion {
+.explore-trending-accordion  {
   border-radius: 10px !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -511,18 +502,16 @@ details.workspace-disclosure,
 /* ---------- Botones genéricos ---------- */
 
 .btn-primary,
-.btn-accent,
 .tool-preview-action,
 .discovery-load-more,
 .btn-add-custom-song-hero,
-.btn-scorecard-retry {
+.btn-scorecard-retry  {
   border-radius: 8px !important;
   box-shadow: none !important;
 }
 
 .btn-primary,
-.btn-accent,
-.btn-scorecard-retry {
+.btn-scorecard-retry  {
   background: var(--tc-ink) !important;
   color: var(--tc-card) !important;
   border: 0 !important;
@@ -554,9 +543,7 @@ details.workspace-disclosure,
 /* ---------- Letra y acordes: acordes en lápiz rojo, como en un cancionero ---------- */
 
 .chord-badge,
-.lyric-chord,
-.chord-token,
-.chord-name {
+.chord-name  {
   color: var(--tc-pencil) !important;
   font-family: var(--tc-mono) !important;
   font-weight: 700 !important;
@@ -565,7 +552,6 @@ details.workspace-disclosure,
 @media (prefers-reduced-motion: reduce) {
   .tc-sing-preview svg * { animation: none !important; }
 }
-
 
 /* ==========================================================================
    Modo canto: escenario
@@ -921,16 +907,6 @@ details.workspace-disclosure,
 .btn-scorecard-done { border-radius: 8px !important; }
 
 /* Interruptor Tocar / Cantar */
-.lyrics-chords-container .ui-toggle-switch {
-  border: 1.5px solid var(--tc-ink) !important;
-  border-radius: 10px !important;
-  background: var(--tc-card) !important;
-  box-shadow: none !important;
-}
-.lyrics-chords-container .ui-toggle-switch .toggle-label { font-weight: 650 !important; }
-.lyrics-chords-container .ui-toggle-switch .toggle-slider-thumb,
-.lyrics-chords-container .ui-toggle-switch .toggle-slider-thumb { border-radius: 7px !important; background: var(--tc-ink) !important; box-shadow: none !important; }
-.lyrics-chords-container .ui-toggle-switch .toggle-label.active { color: var(--tc-card) !important; }
 @media (max-width: 600px) {
   .tc-lane-note .ribbon-freq-badge { display: none; }
   .tc-lane-hud { left: 36px; }
@@ -996,30 +972,6 @@ details.workspace-disclosure,
   .uses-online-karaoke .tc-voice-row.is-listening { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 260px) 72px auto; grid-template-areas: "note label cents meter mic"; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-cents i { transition: none; } }
-
-/* Avisos: una nota de papel, que haga salto de línea en móvil en vez de salirse. */
-.toast-container { max-width: min(92vw, 480px); }
-.toast {
-  white-space: normal !important;
-  max-width: 100%;
-  border-radius: 10px !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  font-weight: 550 !important;
-  line-height: 1.35;
-}
-body.theme-ivory .toast {
-  background: var(--tc-ink) !important;
-  color: var(--tc-card) !important;
-  border: 0 !important;
-  box-shadow: 3px 3px 0 var(--tc-pencil) !important;
-}
-body.theme-charcoal .toast, body.theme-amber .toast {
-  background: var(--tc-card) !important;
-  color: var(--tc-ink) !important;
-  border: 1px solid var(--tc-line-strong) !important;
-  box-shadow: none !important;
-}
 
 /* ---------- Herramientas: dibujos en vez de emojis ---------- */
 .tools-view-wrapper .view-header .workspace-eyebrow { display: block; margin-bottom: 6px; }
@@ -1087,13 +1039,13 @@ body.theme-charcoal .toast, body.theme-amber .toast {
   font-family: var(--tc-mono);
   box-shadow: none !important;
 }
-.settings-section, .settings-card, .settings-group, .settings-card-group {
+.settings-card-group  {
   background: var(--tc-card) !important;
   border: 1px solid var(--tc-line) !important;
   box-shadow: none !important;
   border-radius: 12px !important;
 }
-.settings-section-title, .settings-group-title {
+.settings-group-title  {
   color: var(--tc-pencil) !important;
   font-family: var(--tc-mono);
   font-weight: 600 !important;

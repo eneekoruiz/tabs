@@ -1,0 +1,54 @@
+/**
+ * Iconos de trazo propios, dibujados con la misma línea en toda la app.
+ * Sustituyen a los emojis: cada sistema los pinta distinto y no siguen el color del tema.
+ */
+const PATHS = {
+  back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  more: '<circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>',
+  minus: '<path d="M6 12h12"/>',
+  plus: '<path d="M6 12h12M12 6v12"/>',
+  play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
+  pause: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3"/>',
+  scroll: '<path d="M5 6h14M5 10.5h14M5 15h7"/><path d="M17 13v7m-3-3 3 3 3-3"/>',
+  metronome: '<path d="M7 20 10 4h4l3 16zM6 20h12"/><path d="m12 15 5-8"/>',
+  stand: '<path d="M5 4h14l-1.2 9H6.200z"/><path d="M12 13v7m-3.500 0h7"/><path d="M9 7.500h6M9.200 10h5.600"/>',
+  tuner: '<path d="M4 16a8 8 0 0 1 16 0"/><path d="m12 16 3-6M12 5v1.500M6.300 8l1 1M17.700 8l-1 1"/>',
+  record: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>',
+  share: '<path d="M12 15V4m-4 4 4-4 4 4"/><path d="M6 12v7h12v-7"/>',
+  print: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2"/><path d="M7 14h10v6H7z"/>',
+  loop: '<path d="M7 7h9a4 4 0 0 1 4 4v1M17 17H8a4 4 0 0 1-4-4v-1"/><path d="m10 4-3 3 3 3M14 20l3-3-3-3"/>',
+  band: '<ellipse cx="12" cy="9" rx="7" ry="3"/><path d="M5 9v7c0 1.700 3.100 3 7 3s7-1.300 7-3V9"/><path d="m4 3 5 4M20 3l-5 4"/>',
+  voice: '<rect x="9.500" y="3.500" width="5" height="10" rx="2.500"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.500"/>',
+  wave: '<path d="M4 12v1M7.200 9v7M10.400 5v14M13.600 8v9M16.800 10.500v4M20 12v1"/>',
+  game: '<path d="M8 8h8a5 5 0 0 1 5 5c0 2.500-1 4-2.500 4S16 15 15 15H9c-1 0-2 2-3.500 2S3 15.500 3 13a5 5 0 0 1 5-5z"/><path d="M8 11v3M6.500 12.500h3M15.500 11.500h.01M17 13.500h.01"/>',
+  chart: '<path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/>',
+  pedal: '<rect x="6" y="3.500" width="12" height="17" rx="2"/><circle cx="9.500" cy="8" r="1.200"/><circle cx="14.500" cy="8" r="1.200"/><circle cx="12" cy="15.500" r="2.200"/>',
+  sliders: '<path d="M6 4v16M12 4v16M18 4v16"/><path d="M4 9h4M10 15h4M16 7h4" stroke-width="2.600"/>',
+  tabs: '<rect x="4" y="7" width="12" height="12" rx="1.500"/><path d="M8 7V5h12v12h-4"/>',
+  midi: '<circle cx="12" cy="12" r="8.500"/><path d="M7.500 12h.01M9 8.500h.01M12 7.500h.01M15 8.500h.01M16.500 12h.01" stroke-width="2.400"/>',
+  float: '<rect x="3.500" y="5" width="17" height="13" rx="2"/><path d="M12 11h6v5h-6z"/>',
+  keyboard: '<rect x="3" y="7" width="18" height="11" rx="1.500"/><path d="M6.500 10.500h.01M10 10.500h.01M13.500 10.500h.01M17 10.500h.01M8 14.500h8"/>',
+  file: '<path d="M7 3.500h7l4 4V20.500H7z"/><path d="M14 3.500v4h4M10 12h5M10 15.500h5"/>',
+  book: '<path d="M5 4.500h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8.500h5"/>',
+  score: '<path d="M4 7h16M4 10.500h16M4 14h16M4 17.500h16"/><path d="M10 15.500V6.500l5-1v9" /><ellipse cx="8.600" cy="15.700" rx="1.700" ry="1.300" fill="currentColor"/><ellipse cx="13.600" cy="14.700" rx="1.700" ry="1.300" fill="currentColor"/>',
+  chord: '<path d="M7 5h10" stroke-width="2.600"/><path d="M7 5v14M12 5v14M17 5v14M7 10h10M7 14.500h10M7 19h10"/><circle cx="12" cy="7.600" r="1.600" fill="currentColor" stroke="none"/><circle cx="7" cy="12.300" r="1.600" fill="currentColor" stroke="none"/>',
+  video: '<rect x="3.500" y="6" width="17" height="12" rx="2.500"/><path d="m10.500 9.500 4 2.500-4 2.500z" fill="currentColor"/>',
+  check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+  warning: '<path d="M12 4 3.500 19h17z"/><path d="M12 10v4.500M12 17h.01"/>',
+  error: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v5.500M12 16.200h.01"/>',
+  note: '<path d="M10 17V5.500l8-1.500v11"/><ellipse cx="7.800" cy="17.200" rx="2.400" ry="1.900" fill="currentColor"/><ellipse cx="15.800" cy="15.200" rx="2.400" ry="1.900" fill="currentColor"/>',
+  undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h9a6 6 0 0 1 0 12h-3"/>',
+  trash: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>',
+  capo: '<path d="M4 8h16M4 12h16M4 16h16"/><rect x="9" y="4.500" width="5" height="15" rx="2" fill="currentColor" stroke="none"/>',
+};
+
+/** Marcado SVG de un icono; hereda el color del texto. */
+export function glyph(name, size = 20) {
+  const path = PATHS[name];
+  if (!path) return '';
+  return `<svg class="tc-glyph" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+}
+
+export default glyph;

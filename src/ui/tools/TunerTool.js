@@ -5,6 +5,7 @@
  * 2. Afinador Manual de Oído (Diapasón senoidal puro con cuerdas interactivas y múltiples afinaciones).
  */
 
+import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { toast } from '../Toast.js';
 import { pitchDetector } from '../../audio/PitchDetector.js';
 import { events } from '../../core/EventBus.js';
@@ -54,7 +55,6 @@ export class TunerTool {
     osc.stop(ctx.currentTime + 3.0);
     this.activeOsc = osc;
 
-    toast.show(`Sonando ${noteName} (${freq.toFixed(1)} Hz)`, 'info', 1000);
   }
 
   async toggleMicrophone(container) {
@@ -76,7 +76,6 @@ export class TunerTool {
       if (requestId !== this.requestId) return;
       this.isListening = Boolean(started && pitchDetector.isRunning);
       if (!this.isListening) return;
-      toast.show('Micrófono activo: toca una cuerda para afinar', 'success', 1500);
 
       const btn = container?.querySelector('#btnToggleMicTuner');
       if (btn) {
@@ -89,7 +88,7 @@ export class TunerTool {
       });
     } catch (e) {
       console.warn('Error accediendo al micrófono:', e);
-      toast.show('No se pudo acceder al micrófono: ' + e.message, 'warning');
+      toast.show(describeMicrophoneProblem(e), 'warning');
     } finally {
       if (requestId === this.requestId) {
         this.isPreparing = false;
@@ -113,7 +112,6 @@ export class TunerTool {
       btn.classList.remove('active');
       btn.innerHTML = '<span>Escuchar mi instrumento</span>';
     }
-    toast.show('Afinador por micrófono detenido', 'info', 800);
   }
 
   stopTone() {

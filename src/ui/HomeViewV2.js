@@ -1325,7 +1325,6 @@ export class HomeViewV2 extends Component {
       const song = await db.getSong(id);
       if (!song) return;
       await db.recordSongVisit(song);
-      toast.show(`Cargando "${song.title}"...`, 'info', 1000);
 
       let lyricsChords = song.lyricsChords;
       if (!lyricsChords || lyricsChords.includes('Interpretada por') || lyricsChords.includes('Acordes colocados para')) {
@@ -1386,7 +1385,7 @@ export class HomeViewV2 extends Component {
       if (activeSong.data) audioEngine.loadScoreToAlphaTab(activeSong.data);
     } catch (error) {
       console.error('[HomeViewV2] Error al reproducir canción:', error);
-      toast.show('No se pudo abrir la versión seleccionada.', 'error');
+      toast.show('No se ha podido abrir la canción', 'error');
     }
   }
 }

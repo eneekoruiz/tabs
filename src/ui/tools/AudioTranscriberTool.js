@@ -230,9 +230,9 @@ export class AudioTranscriberTool extends Component {
       if (this.lastTranscription?.chordPro) {
         try {
           await navigator.clipboard.writeText(this.lastTranscription.chordPro);
-          toast.show('Progresión ChordPro copiada al portapapeles', 'success');
+          toast.show('Copiado', 'success');
         } catch {
-          toast.show('No se pudo copiar al portapapeles.', 'warning');
+          toast.show('El navegador no deja copiar. Selecciona el texto y cópialo tú.', 'warning');
         }
       }
     });
@@ -256,7 +256,6 @@ export class AudioTranscriberTool extends Component {
       if (status) status.textContent = '🔴 Grabando idea en vivo... ¡Toca tus acordes!';
     } catch (err) {
       console.warn('[AudioTranscriberTool] Error iniciando grabación:', err);
-      toast.show('No se pudo acceder al micrófono', 'error');
       this._showError(container, err);
     } finally {
       if (operationId === this.operationId) {
@@ -311,7 +310,6 @@ export class AudioTranscriberTool extends Component {
       if (result) {
         this.lastTranscription = result;
         this._updateResultsUI(container);
-        toast.show(`Archivo procesado: ${result.chords.length} acordes detectados`, 'success');
       }
     } catch (err) {
       if (operationId === this.operationId) this._showError(container, err);
@@ -413,7 +411,6 @@ export class AudioTranscriberTool extends Component {
 
     events.emit('song:loaded', newSong);
     events.emit('ui:switchTab', 'player');
-    toast.show('Idea cargada en el visor de acordes', 'success');
   }
 
   async _saveToMyTabs() {
@@ -432,7 +429,7 @@ export class AudioTranscriberTool extends Component {
 
     try {
       await db.saveSong(record);
-      toast.show('Canción guardada en Mis Tabs', 'success');
+      toast.show('Guardada en Mis Tabs', 'success');
     } catch {
       toast.show('No se pudo guardar la transcripción. Revisa el espacio disponible.', 'error');
     }

@@ -220,7 +220,7 @@ export class EarTrainerTool {
     }
 
     if (!this.hasPlayed) {
-      toast.show('Escucha el acorde primero antes de responder', 'warning', 1200);
+      toast.show('Escucha primero el acorde');
       const playBtn = container?.querySelector('#btnPlayEarChord');
       if (playBtn) {
         playBtn.classList.add('pulse-hint');
@@ -270,8 +270,6 @@ export class EarTrainerTool {
         `;
       }
 
-      toast.show(`¡Correcto! ${this.currentQuestion.name} (+10 pts)`, 'success', 1400);
-
       this.schedule(() => {
         this.startTest(container);
       }, 1400);
@@ -290,8 +288,6 @@ export class EarTrainerTool {
           </div>
         `;
       }
-
-      toast.show(`Incorrecto. Era ${this.currentQuestion.name}`, 'error', 1800);
 
       this.schedule(() => {
         chordEngine.auditionChord(this.currentQuestion.chord, 'guitar');

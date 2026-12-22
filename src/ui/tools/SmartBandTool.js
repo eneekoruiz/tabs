@@ -206,11 +206,8 @@ export class SmartBandTool extends Component {
     const toggleBtn = card.querySelector('#btnToggleSmartBand');
     toggleBtn?.addEventListener('click', () => {
       try {
-      const isNowPlaying = this.engine.toggle();
-      this.open(this.currentHost || '#smart-band-modal-container');
-      if (isNowPlaying) {
-        toast.show(`¡The Smart Band tocando en estilo ${this.engine.style.toUpperCase()} a ${this.engine.bpm} BPM!`, 'success');
-      }
+        this.engine.toggle();
+        this.open(this.currentHost || '#smart-band-modal-container');
       } catch (error) {
         this.engine.stop();
         toast.show('No se pudo iniciar la banda: ' + error.message, 'error');
@@ -228,7 +225,6 @@ export class SmartBandTool extends Component {
         const prog = e.currentTarget.dataset.prog.split(',');
         this.engine.setProgression(prog);
         this.open(this.currentHost || '#smart-band-modal-container');
-        toast.show(`Progresión cargada: ${prog.join(' - ')}`, 'info');
       });
     });
 

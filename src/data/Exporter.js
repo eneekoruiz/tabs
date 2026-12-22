@@ -16,7 +16,6 @@ class Exporter {
    * Exporta la partitura a PDF con calidad de imprenta.
    */
   exportPDF() {
-    toast.show('Preparando partitura en PDF de alta calidad...', 'info');
     setTimeout(() => {
       window.print();
     }, 200);
@@ -36,7 +35,6 @@ class Exporter {
       return false;
     }
 
-    toast.show(`Generando Cancionero PDF (${songs.length} temas)...`, 'info');
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
@@ -325,11 +323,11 @@ class Exporter {
       new midi.MidiFileGenerator(api.score, api.settings, new midi.AlphaSynthMidiFileHandler(file, true)).generate();
       const fileName = `${api.score.title || 'partitura'}.mid`.replace(/[^a-z0-9_\-\.]/gi, '_');
       this._downloadBlob(new Blob([file.toBinary()], { type: 'audio/midi' }), fileName);
-      toast.show('Archivo MIDI de la partitura exportado', 'success');
+      toast.show('MIDI guardado', 'success');
       return true;
     } catch (err) {
       console.warn('[Exporter] Error exportando MIDI:', err);
-      toast.show('Error al generar el archivo MIDI', 'error');
+      toast.show('No se ha podido crear el MIDI', 'error');
       return false;
     }
   }

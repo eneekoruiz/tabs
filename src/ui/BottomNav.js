@@ -10,6 +10,7 @@
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { audioFeedback } from '../audio/AudioFeedback.js';
+import { glyph } from './Glyphs.js';
 import { gigRecorder } from '../audio/GigRecorder.js';
 
 export class BottomNav extends Component {
@@ -315,6 +316,8 @@ export class BottomNav extends Component {
       'aria-label',
       this.isRecording ? 'Detener y guardar grabación' : 'Grabar toma de ensayo'
     );
+    const icon = button.querySelector('.dock-record-icon');
+    if (icon) icon.innerHTML = glyph(this.isRecording ? 'stop' : 'record', 24);
     const label = button.querySelector('[data-recording-button-label]');
     if (label) label.textContent = this.isRecording ? 'Detener' : 'Grabar';
   }
@@ -339,15 +342,15 @@ export class BottomNav extends Component {
         'aria-label',
         this.isMetronomeRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo'
       );
-      const icon = button.querySelector('.nav-player-metro-icon');
-      if (icon) icon.textContent = this.isMetronomeRunning ? '⏸' : '⏱️';
-      const label = button.querySelector('.nav-player-metro-label');
-      if (label) label.textContent = this.isMetronomeRunning ? 'Pausa' : 'Metro';
+      const icon = button.querySelector('.dock-metro-icon');
+      if (icon) icon.innerHTML = glyph(this.isMetronomeRunning ? 'pause' : 'metronome', 24);
+      const label = button.querySelector('.dock-bpm');
+      if (label) label.textContent = `${this.metronomeBpm} BPM`;
     }
     const bpmLabel = this.container?.querySelector('#lblBottomMetronomeBpm');
     if (bpmLabel) bpmLabel.textContent = String(this.metronomeBpm);
     const openBtn = this.container?.querySelector('#btnBottomMetronomeOpen');
-    if (openBtn) openBtn.setAttribute('aria-label', `Abrir panel de metrónomo (${this.metronomeBpm} BPM)`);
+    if (openBtn) openBtn.setAttribute('aria-label', `Ajustes del metrónomo (${this.metronomeBpm} BPM)`);
     const dot = this.container?.querySelector('#bottomMetronomeBeatDot');
     if (dot) dot.classList.toggle('active', this.isMetronomeRunning);
   }
@@ -421,59 +424,44 @@ export class BottomNav extends Component {
     if (this.activeTab === 'player') {
       // BARRA CONTEXTUAL DE CANCIÓN
       this.container.innerHTML = `
-        <nav class="bottom-nav-bar bottom-player-bar" role="toolbar" aria-label="Controles principales de canción">
-          <!-- Transpositor rápido de Tono -->
-          <div class="nav-player-transpose-cluster" role="group" aria-label="Transponer tono">
-            <button class="nav-player-step-btn" id="btnBottomTransposeDown" aria-label="Bajar semitono">-1</button>
-            <span class="nav-player-val-badge" id="lblBottomTranspose">${this.currentTranspose > 0 ? '+' : ''}${this.currentTranspose}</span>
-            <button class="nav-player-step-btn" id="btnBottomTransposeUp" aria-label="Subir semitono">+1</button>
+        <nav class="bottom-nav-bar song-dock ${this.isAutoScrolling ? 'is-scrolling' : ''}" role="toolbar" aria-label="Controles de la canción">
+          <div class="dock-tone" role="group" aria-label="Tono">
+            <button type="button" class="dock-step" id="btnBottomTransposeDown" aria-label="Bajar un semitono">${glyph('minus', 22)}</button>
+            <span class="dock-value"><b id="lblBottomTranspose">${this.currentTranspose > 0 ? '+' : ''}${this.currentTranspose}</b><small>Tono</small></span>
+            <button type="button" class="dock-step" id="btnBottomTransposeUp" aria-label="Subir un semitono">${glyph('plus', 22)}</button>
           </div>
 
-          <!-- Auto-Scroll Directo y Control de Velocidad -->
-          <div class="nav-player-autoscroll-cluster" role="group" aria-label="Auto-scroll y velocidad">
-            <button class="nav-player-btn btn-player-autoscroll ${this.isAutoScrolling ? 'active' : ''}" id="btnBottomToggleAutoScroll" aria-label="${this.isAutoScrolling ? 'Pausar auto-scroll' : 'Iniciar auto-scroll'}" aria-pressed="${this.isAutoScrolling}">
-              <span class="nav-player-scroll-icon">${this.isAutoScrolling ? '⏸' : '⚡'}</span>
-              <span>${this.isAutoScrolling ? 'Pausa' : 'Scroll'}</span>
+          <div class="dock-scroll" role="group" aria-label="Scroll automático">
+            <button type="button" class="dock-btn ${this.isAutoScrolling ? 'active' : ''}" id="btnBottomToggleAutoScroll" aria-label="${this.isAutoScrolling ? 'Parar el scroll' : 'Empezar el scroll'}" aria-pressed="${this.isAutoScrolling}">
+              ${glyph(this.isAutoScrolling ? 'pause' : 'scroll', 24)}<span>${this.isAutoScrolling ? 'Parar' : 'Scroll'}</span>
             </button>
-            <div class="nav-player-scroll-controls" role="group" aria-label="Velocidad de desplazamiento">
-              <button type="button" class="nav-player-step-btn" id="btnBottomScrollSpeedDecr" aria-label="Reducir velocidad">−</button>
-              <span class="nav-player-val-badge nav-player-speed-badge font-mono" id="lblBottomScrollSpeed" title="Velocidad de auto-scroll">${this.autoScrollSpeed || 50}%</span>
-              <button type="button" class="nav-player-step-btn" id="btnBottomScrollSpeedIncr" aria-label="Aumentar velocidad">+</button>
-              <input type="range" id="rngBottomNavAutoScrollSpeed" min="1" max="100" value="${this.autoScrollSpeed || 50}" class="sr-only" aria-label="Velocidad de desplazamiento automático">
+            <div class="dock-more" role="group" aria-label="Velocidad del scroll">
+              <button type="button" class="dock-step" id="btnBottomScrollSpeedDecr" aria-label="Más despacio">${glyph('minus', 22)}</button>
+              <span class="dock-value"><b id="lblBottomScrollSpeed">${this.autoScrollSpeed || 50}%</b><small>Velocidad</small></span>
+              <button type="button" class="dock-step" id="btnBottomScrollSpeedIncr" aria-label="Más deprisa">${glyph('plus', 22)}</button>
+              <input type="range" id="rngBottomNavAutoScrollSpeed" min="1" max="100" value="${this.autoScrollSpeed || 50}" class="sr-only" aria-label="Velocidad del scroll">
             </div>
           </div>
 
-          <!-- Metrónomo Directo en Barra Inferior -->
-          <div class="nav-player-metronome-cluster" role="group" aria-label="Metrónomo de canción">
-            <button class="nav-player-btn btn-player-metro-toggle ${this.isMetronomeRunning ? 'active' : ''}" id="btnBottomMetronomePlay" aria-label="${this.isMetronomeRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo'}" aria-pressed="${this.isMetronomeRunning}">
-              <span class="nav-player-metro-dot ${this.isMetronomeRunning ? 'active' : ''}" id="bottomMetronomeBeatDot" aria-hidden="true"></span>
-              <span class="nav-player-metro-icon">${this.isMetronomeRunning ? '⏸' : '⏱️'}</span>
-              <span class="nav-player-metro-label">${this.isMetronomeRunning ? 'Pausa' : 'Metro'}</span>
+          <div class="dock-metro" role="group" aria-label="Metrónomo">
+            <button type="button" class="dock-btn ${this.isMetronomeRunning ? 'active' : ''}" id="btnBottomMetronomePlay" aria-label="${this.isMetronomeRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo'}" aria-pressed="${this.isMetronomeRunning}">
+              <span class="dock-metro-icon">${glyph(this.isMetronomeRunning ? 'pause' : 'metronome', 24)}</span>
+              <span class="dock-bpm">${this.metronomeBpm} BPM</span>
+              <i class="dock-beat ${this.isMetronomeRunning ? 'active' : ''}" id="bottomMetronomeBeatDot" aria-hidden="true"></i>
             </button>
-            <div class="nav-player-metro-controls" role="group" aria-label="Ajuste de BPM">
-              <button class="nav-player-step-btn btn-metro-step" id="btnBottomMetronomeMinus" aria-label="Reducir 1 BPM">−</button>
-              <button class="nav-player-val-badge nav-player-bpm-btn" id="btnBottomMetronomeOpen" aria-label="Abrir panel de metrónomo (${this.metronomeBpm} BPM)" title="Configurar metrónomo">
-                <span id="lblBottomMetronomeBpm">${this.metronomeBpm}</span>
-                <span class="bpm-unit">BPM</span>
-              </button>
-              <button class="nav-player-step-btn btn-metro-step" id="btnBottomMetronomePlus" aria-label="Aumentar 1 BPM">+</button>
-              <button class="nav-player-step-btn btn-metro-tap" id="btnBottomMetronomeTap" aria-label="Tap tempo por pulsación" title="Tap Tempo">TAP</button>
+            <div class="dock-more" role="group" aria-label="Tempo del metrónomo">
+              <button type="button" class="dock-step" id="btnBottomMetronomeMinus" aria-label="Reducir 1 BPM">${glyph('minus', 22)}</button>
+              <button type="button" class="dock-value" id="btnBottomMetronomeOpen" aria-label="Ajustes del metrónomo (${this.metronomeBpm} BPM)"><b id="lblBottomMetronomeBpm">${this.metronomeBpm}</b><small>Ajustes</small></button>
+              <button type="button" class="dock-step" id="btnBottomMetronomePlus" aria-label="Aumentar 1 BPM">${glyph('plus', 22)}</button>
+              <button type="button" class="dock-step dock-tap" id="btnBottomMetronomeTap" aria-label="Marcar el tempo a golpes">Tap</button>
             </div>
           </div>
 
-          <!-- Grabador Directo -->
-          <button class="nav-player-btn btn-player-record ${this.isRecording ? 'recording-active' : ''}" id="btnBottomToggleRecord" aria-label="${this.isRecording ? 'Detener y guardar grabación' : 'Grabar toma de ensayo'}" aria-pressed="${this.isRecording}">
-            <span class="nav-player-rec-dot"></span>
-            <span data-recording-button-label>${this.isRecording ? 'Detener' : 'Grabar'}</span>
+          <button type="button" class="dock-btn dock-record ${this.isRecording ? 'recording-active' : ''}" id="btnBottomToggleRecord" aria-label="${this.isRecording ? 'Detener y guardar grabación' : 'Grabar toma de ensayo'}" aria-pressed="${this.isRecording}">
+            <span class="dock-record-icon">${glyph(this.isRecording ? 'stop' : 'record', 24)}</span><span data-recording-button-label>${this.isRecording ? 'Detener' : 'Grabar'}</span>
           </button>
 
-          <!-- Modo Atril / Pantalla Completa -->
-          <button class="nav-player-btn" id="btnBottomEnterStage" aria-label="Modo atril pantalla completa">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
-            </svg>
-            <span>Atril</span>
-          </button>
+          <button type="button" class="dock-btn" id="btnBottomEnterStage" aria-label="Modo atril a pantalla completa">${glyph('stand', 24)}<span>Atril</span></button>
         </nav>
       `;
     } else {
@@ -538,11 +526,11 @@ export class BottomNav extends Component {
       });
 
       this.container.querySelector('#btnBottomScrollSpeedDecr')?.addEventListener('click', () => {
-        events.emit('song:stepAutoScrollSpeed', -1);
+        events.emit('song:stepAutoScrollSpeed', -5);
       });
 
       this.container.querySelector('#btnBottomScrollSpeedIncr')?.addEventListener('click', () => {
-        events.emit('song:stepAutoScrollSpeed', 1);
+        events.emit('song:stepAutoScrollSpeed', 5);
       });
 
       this.container.querySelector('#rngBottomNavAutoScrollSpeed')?.addEventListener('input', (event) => {

@@ -13,7 +13,6 @@
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { chordEngine } from '../tools/ChordEngine.js';
-import { toast } from './Toast.js';
 import { trapModalFocus } from './ModalFocus.js';
 import { foldControls } from './ProgressiveDisclosure.js';
 import { MetronomeTool } from './tools/MetronomeTool.js';
@@ -371,7 +370,6 @@ export class ToolsView extends Component {
         localStorage.setItem('app_accidental_preference', pref);
         events.emit('settings:accidentalsChanged', pref);
         this.openToolModal('dictionary');
-        toast.show(pref === 'flats' ? 'Notas unificadas en bemoles (♭)' : 'Notas unificadas en sostenidos (♯)', 'info', 800);
       });
     });
 
@@ -388,7 +386,6 @@ export class ToolsView extends Component {
     host.querySelector('#btnDictAudition')?.addEventListener('click', (e) => {
       const chord = e.currentTarget.dataset.chord;
       chordEngine.auditionChord(chord, this.chordDictTool.instrument);
-      toast.show(`Sonando ${chord}`, 'info', 600);
     });
   }
 
