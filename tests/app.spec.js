@@ -285,6 +285,14 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
     const [copy] = await Promise.all([page.waitForEvent('download'), page.locator('#btnExportBackup').click()]);
     expect(copy.suggestedFilename()).toMatch(/\.(agytab|json|tabsbackup)$/);
+
+    // Varias licencias piden citar al autor dentro de la app.
+    await page.locator('#btnOpenCredits').click();
+    const credits = page.locator('#creditsSheet');
+    for (const text of ['Salamander Grand Piano V3, de Alexander Holm', 'CC BY 3.0', 'EGFxSet', 'MuldjordKit', 'Groove MIDI Dataset', 'GuitarSet', 'LGPL 2.0']) await expect(credits).toContainText(text);
+    await page.keyboard.press('Escape');
+    await expect(credits).toHaveCount(0);
+    await expect(page.locator('#btnOpenCredits')).toBeFocused();
   });
 
   test('10. Tamaño de letra, vuelta al catálogo, cejilla y círculo de quintas', async ({ page }) => {

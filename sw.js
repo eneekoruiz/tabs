@@ -93,6 +93,7 @@ const ASSETS_TO_CACHE = [
   './src/ui/Sheet.js',
   './src/ui/Glyphs.js',
   './src/ui/Controls.js',
+  './src/ui/CreditsSheet.js',
   './src/ui/Theme.js',
   './src/ui/ProgressiveDisclosure.js',
   './src/tools/chord/ChordTheory.js',
