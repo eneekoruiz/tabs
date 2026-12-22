@@ -18,6 +18,9 @@ import { onlineSongProvider } from '../data/OnlineSongProvider.js';
 import { assessSong } from '../data/catalog/CatalogQuality.js';
 import { toast } from './Toast.js';
 import { ChordProParser } from './lyrics/ChordProParser.js';
+import { toChordPro } from './lyrics/SheetFormats.js';
+import { chordEvents, estimateKey } from '../data/catalog/HarmonyCheck.js';
+import { describeKey } from '../tools/chord/ChordDegrees.js';
 import { ChordDiagramRenderer } from './lyrics/ChordDiagramRenderer.js';
 import { SongAutoScroller } from './lyrics/SongAutoScroller.js';
 import { SongAudioRecorder } from './lyrics/SongAudioRecorder.js';
@@ -210,7 +213,7 @@ export class LyricsChordsView extends Component {
         if (Number.isFinite(recovered.capoFret)) this.capoFret = Math.max(0, Math.min(7, Math.round(recovered.capoFret)));
         if (Number.isFinite(recovered.fontSizeScale)) this.fontSizeScale = Math.max(80, Math.min(180, recovered.fontSizeScale));
         if (['guitar', 'piano', 'ukulele'].includes(recovered.instrument)) this.currentInstrument = recovered.instrument;
-        if (['anglo', 'latin'].includes(recovered.notationSystem)) this.notationSystem = recovered.notationSystem;
+        if (['anglo', 'latin', 'degrees'].includes(recovered.notationSystem)) this.notationSystem = recovered.notationSystem;
         if (Number.isFinite(recovered.autoScroll?.speedPercent)) this.autoScroller.setSpeed(recovered.autoScroll.speedPercent);
         this.hideChordsMode = Boolean(recovered.hideChordsMode);
         this.isSimplified = Boolean(recovered.isSimplified);
@@ -898,12 +901,44 @@ export class LyricsChordsView extends Component {
     toast.show(`Instrumento: ${ChordDiagramRenderer.getInstrumentDisplayName(inst)}`, 'success', 800);
   }
 
+  /** Tonalidad deducida del cifrado original (memorizada por texto). */
+  songKey(rawLyrics) {
+    const text = typeof rawLyrics === 'string' ? rawLyrics : '';
+    if (this._keyCache?.text === text) return this._keyCache.key;
+    const { events } = chordEvents(text);
+    const key = events.length >= 2 ? estimateKey(events) : null;
+    this._keyCache = { text, key };
+    return key;
+  }
+
+  /** Descarga la canción en ChordPro tal como se ve (transposición y cejilla). */
+  exportChordPro() {
+    const song = this.currentSong;
+    if (!song?.lyricsChords || typeof song.lyricsChords !== 'string') {
+      toast.show('Esta canción no tiene cifrado para exportar', 'warning');
+      return;
+    }
+    const key = this.songKey(song.lyricsChords);
+    const text = toChordPro({ ...song, key: key ? describeKey(key, { semitones: this.transposeSemitones - this.capoFret }) : '' },
+      { semitones: this.transposeSemitones, capoFret: this.capoFret });
+    const blob = new Blob([text], { type: 'application/x-chordpro;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${String(song.title || 'cancion').replace(/[\\/:*?"<>|]+/g, '').trim() || 'cancion'}.cho`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast.show('ChordPro exportado: ábrelo en OnSong, SongbookPro o cualquier editor', 'success', 1600);
+  }
+
   setNotationSystem(notation) {
     this.notationSystem = notation;
     localStorage.setItem('app_notation', notation);
     this.queuePracticeAutosave();
     this.render();
-    toast.show(`Cifrado: ${notation === 'latin' ? 'Latino (Do, Re, Mi)' : 'Americano (C, D, E)'}`, 'info', 800);
+    toast.show(`Cifrado: ${notation === 'latin' ? 'Latino (Do, Re, Mi)' : notation === 'degrees' ? 'Grados (I, IV, V…)' : 'Americano (C, D, E)'}`, 'info', 800);
   }
 
   toggleAutoScroll() {
@@ -991,7 +1026,7 @@ export class LyricsChordsView extends Component {
       if (Number.isFinite(Number(saved.transpose))) this.transposeSemitones = Math.max(-12, Math.min(12, Number(saved.transpose)));
       if (Number.isFinite(Number(saved.capo))) this.capoFret = Math.max(0, Math.min(7, Number(saved.capo)));
       if (['guitar', 'piano', 'ukulele'].includes(saved.instrument)) this.currentInstrument = saved.instrument;
-      if (['anglo', 'latin'].includes(saved.notation)) this.notationSystem = saved.notation;
+      if (['anglo', 'latin', 'degrees'].includes(saved.notation)) this.notationSystem = saved.notation;
       if (Number.isFinite(Number(saved.fontSize))) this.fontSizeScale = Math.max(80, Math.min(180, Number(saved.fontSize)));
       if (Number.isFinite(saved.scrollSpeed)) this.autoScroller.setSpeed(saved.scrollSpeed);
       chordEngine.setInstrument(this.currentInstrument);
@@ -1077,11 +1112,15 @@ export class LyricsChordsView extends Component {
     this.visualTheme = localStorage.getItem('app_visual_theme') || 'paper';
 
     const uniqueChords = ChordProParser.extractUniqueChords(rawLyrics, this.transposeSemitones, this.capoFret);
+    const songKey = this.songKey(rawLyrics);
+    const shapeKey = songKey ? { ...songKey, tonic: (((songKey.tonic + this.transposeSemitones - this.capoFret) % 12) + 12) % 12 } : null;
+    const keyLabel = songKey ? describeKey(songKey, { notation: this.notationSystem === 'latin' ? 'latin' : 'anglo', semitones: this.transposeSemitones }) : '';
     const parsedHtml = ChordProParser.parseToHtml(rawLyrics, {
       semitones: this.transposeSemitones,
       capoFret: this.capoFret,
       notation: this.notationSystem,
-      hideChords: this.hideChordsMode
+      hideChords: this.hideChordsMode,
+      key: shapeKey
     });
 
     this.container.innerHTML = `
@@ -1221,9 +1260,10 @@ export class LyricsChordsView extends Component {
               <div class="lyrics-hero-title-group">
                 <h1 class="lyrics-song-title">${safeTitle}</h1>
                 <div class="lyrics-song-meta-line">
-                  <span class="lyrics-song-artist">${safeArtist}</span>
-                  <span class="meta-dot-sep">•</span>
-                  <span class="lyrics-song-tuning">Afinación: ${safeTuning}${this.capoFret > 0 ? ` · Capo ${this.capoFret}` : ''}</span>
+                  <span class="lyrics-song-artist" title="${safeArtist}">${safeArtist}</span>
+                  <span class="meta-dot-sep" aria-hidden="true">•</span>
+                  <span class="lyrics-song-tuning" title="Afinación: ${safeTuning}${this.capoFret > 0 ? ` · Capo ${this.capoFret}` : ''}">Afinación: ${safeTuning}${this.capoFret > 0 ? ` · Capo ${this.capoFret}` : ''}</span>
+                  ${keyLabel ? `<span class="meta-dot-sep" aria-hidden="true">•</span><span class="lyrics-song-key" title="Tonalidad deducida de los acordes${this.transposeSemitones ? ', ya transpuesta' : ''}">Tono: ${escapeHTML(keyLabel)}</span>` : ''}
                 </div>
                 ${hasPlayableChords(this.currentSong) ? `
                 <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
@@ -1318,6 +1358,7 @@ export class LyricsChordsView extends Component {
                 <button id="btnOpenAnalyticsQuick" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">📊 Analíticas de Práctica Musical</button>
                 <button id="btnPrintPDF" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">🖨️ Exportar Canción (PDF / Imprimir)</button>
                 <button id="btnExportSongbookPDF" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">📚 Exportar Cancionero Completo (PDF con Índice)</button>
+                <button id="btnExportChordPro" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">🗂️ Exportar ChordPro (.cho, con la transposición actual)</button>
                 <button id="btnOpenShortcutsGuide" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">⌨️ Pedales Bluetooth y Atajos de Escenario</button>
                 <button id="btnOpenTunerQuick" class="btn-menu-action" style="justify-content: flex-start; padding: 12px 16px;">🎼 Afinador Cromático</button>
                 <button id="btnToggleLiveListen" class="btn-menu-action ${this.isLiveListening ? 'active' : ''}" aria-pressed="${this.isLiveListening}" style="justify-content: flex-start; padding: 12px 16px;">🎤 ${this.isLiveListening ? 'Desactivar escucha activa' : 'Activar escucha activa'}</button>
@@ -1331,6 +1372,7 @@ export class LyricsChordsView extends Component {
                   <select id="selSongNotation" style="background: transparent; border: none; color: var(--text-primary); font-size: 0.9rem; font-weight: 600; cursor: pointer; outline: none; width: 100%;">
                     <option value="anglo" ${this.notationSystem === 'anglo' ? 'selected' : ''}>C, D, E (Anglo)</option>
                     <option value="latin" ${this.notationSystem === 'latin' ? 'selected' : ''}>Do, Re, Mi (Latino)</option>
+                    <option value="degrees" ${this.notationSystem === 'degrees' ? 'selected' : ''}>I, IV, V (Grados)</option>
                   </select>
                 </div>
                 <div style="background: var(--bg-surface-raised); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px;">
@@ -1586,6 +1628,7 @@ export class LyricsChordsView extends Component {
       window.print();
     });
 
+    this.container.querySelector('#btnExportChordPro')?.addEventListener('click', () => this.exportChordPro());
     this.container.querySelector('#btnExportSongbookPDF')?.addEventListener('click', () => {
       this.isOptionsMenuOpen = false;
       const sheet = this.container?.querySelector('#lyricsToolsBottomSheetOverlay');

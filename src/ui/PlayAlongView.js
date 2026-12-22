@@ -38,6 +38,7 @@ export class PlayAlongView {
       speed: SPEEDS.includes(prefs.speed) ? prefs.speed : 1,
       barsPerChord: [1, 2].includes(prefs.barsPerChord) ? prefs.barsPerChord : 1,
       countIn: prefs.countIn !== false,
+      trainer: prefs.trainer === true,
       mix: { guitar: true, bass: true, drums: true, click: false, ...(prefs.mix || {}) },
       patterns: prefs.patterns || {},
       instrument: ['guitar', 'ukulele', 'piano'].includes(instrument) ? instrument : 'guitar',
@@ -49,7 +50,15 @@ export class PlayAlongView {
     this.activeBar = -1;
     this.activeRow = -1;
     this.userScrolledAt = 0;
-    this.engine = new PlayAlongEngine({ onEnded: () => this._onEnded() });
+    this.engine = new PlayAlongEngine({
+      onEnded: () => this._onEnded(),
+      onInterrupted: () => {
+        this._syncPlayButton();
+        const status = this.root?.querySelector('#paStatus');
+        if (status) status.textContent = 'El sistema ha pausado el audio. Pulsa reproducir para seguir desde aquí.';
+      },
+      onSpeedChange: speed => this._showSpeed(speed, true),
+    });
     this._raf = null;
     this._taps = [];
   }
@@ -71,6 +80,7 @@ export class PlayAlongView {
     this.engine.setSpeed(this.prefs.speed);
     this.engine.setMix(this.prefs.mix);
     this.engine.setCountIn(this.prefs.countIn);
+    this._applyTrainer();
     this.engine.cursorCell = Math.max(0, Math.min(this.model.totalCells - 1, Math.floor(wasCell || 0)));
     return wasPlaying;
   }
@@ -255,11 +265,39 @@ export class PlayAlongView {
               <button type="button" class="pa-toggle" id="paBars1" aria-pressed="${p.barsPerChord === 1}">1 compás por acorde</button>
               <button type="button" class="pa-toggle" id="paBars2" aria-pressed="${p.barsPerChord === 2}">2 compases</button>
               <button type="button" class="pa-toggle" id="paCountInToggle" aria-pressed="${p.countIn}">Cuenta atrás</button>
+              <button type="button" class="pa-toggle" id="paTrainerToggle" aria-pressed="${p.trainer}">Subir tempo al repetir</button>
             </div>
+            <p class="pa-help">Con «Subir tempo al repetir» y una sección en bucle, cada vuelta va un 5 % más rápida hasta el tempo original.</p>
             <p class="pa-help">${m.tempoKnown ? 'El tempo viene de la ficha de la canción.' : 'Esta canción no trae tempo: pulsa «Marcar» al ritmo del original.'} Los acordes que duran medio compás salen de la letra.</p>
           </fieldset>
         </div>
       </aside>`;
+  }
+
+  _applyTrainer() {
+    const target = Math.max(1, this.prefs.speed);
+    this.engine.setTrainer(this.prefs.trainer ? { step: 0.05, target } : null);
+  }
+
+  /** Refleja la velocidad que suena en el selector (el entrenador la mueve en pasos de 5 %). */
+  _showSpeed(speed, fromTrainer = false) {
+    const select = this.root?.querySelector('#paSpeed');
+    if (!select) return;
+    select.querySelector('option[data-live]')?.remove();
+    if (!SPEEDS.includes(speed)) {
+      const option = document.createElement('option');
+      option.value = String(speed);
+      option.dataset.live = 'true';
+      option.textContent = `${speed}×`;
+      select.append(option);
+    }
+    select.value = String(speed);
+    if (fromTrainer) {
+      const status = this.root.querySelector('#paStatus');
+      if (status) status.textContent = speed >= (this.engine.trainer?.target ?? 1)
+        ? `Tempo original alcanzado (${speed}×). ¡Buen trabajo!`
+        : `Siguiente vuelta a ${Math.round(speed * 100)} % del tempo.`;
+    }
   }
 
   _statusText() {
@@ -298,6 +336,8 @@ export class PlayAlongView {
     $('#paSpeed').addEventListener('change', event => {
       this.prefs.speed = Number(event.target.value);
       this.engine.setSpeed(this.prefs.speed);
+      this._applyTrainer();
+      this._showSpeed(this.prefs.speed);
       this._savePrefs();
     });
     $('#paPatternBtn').addEventListener('click', () => this._cyclePattern());
@@ -345,6 +385,16 @@ export class PlayAlongView {
     $('#paKeyUp').addEventListener('click', () => { this.transpose = Math.min(11, this.transpose + 1); this._rebuild(true); });
     $('#paBars1').addEventListener('click', () => { this.prefs.barsPerChord = 1; this._savePrefs(); this._rebuild(true); });
     $('#paBars2').addEventListener('click', () => { this.prefs.barsPerChord = 2; this._savePrefs(); this._rebuild(true); });
+    $('#paTrainerToggle').addEventListener('click', event => {
+      this.prefs.trainer = !this.prefs.trainer;
+      event.currentTarget.setAttribute('aria-pressed', String(this.prefs.trainer));
+      this._applyTrainer();
+      this._savePrefs();
+      const status = this.root.querySelector('#paStatus');
+      if (status) status.textContent = !this.prefs.trainer ? this._statusText()
+        : this.loopOn ? 'Entrenador de tempo activo: cada vuelta, un 5 % más rápido.'
+          : 'Entrenador de tempo listo: activa repetir sección para que empiece a subir.';
+    });
     $('#paCountInToggle').addEventListener('click', event => {
       this.prefs.countIn = !this.prefs.countIn;
       event.currentTarget.setAttribute('aria-pressed', String(this.prefs.countIn));

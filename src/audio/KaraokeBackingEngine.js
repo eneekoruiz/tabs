@@ -55,10 +55,45 @@ export class KaraokeBackingEngine {
     return this.timeline?.durationMs || 0;
   }
   get currentTimeMs() {
-    if (this.mode === 'local') return (this.media?.audio.currentTime || 0) * 1000;
+    if (this.mode === 'local') return this.mediaClockMs();
     return Math.min(this.durationMs, this.position + (this.playing ? (this.context.currentTime - this.startedAt) * 1000 * this.playbackRate : 0));
   }
-  get lyricTimeMs() { return this.currentTimeMs - (this.mode === 'local' ? this.offsetMs : 0); }
+  /**
+   * Time to show lyrics and the pitch lane at. The synth schedules ahead of
+   * what the speakers play by the output latency (tens of ms on a phone,
+   * 150–250 ms on Bluetooth headphones); the words follow what is heard.
+   */
+  get lyricTimeMs() {
+    if (this.mode === 'local') return this.currentTimeMs - this.offsetMs;
+    const latency = this.playing ? (this.context?.outputLatency || this.context?.baseLatency || 0) : 0;
+    return Math.max(0, this.currentTimeMs - latency * 1000 * this.playbackRate);
+  }
+  /**
+   * Position of an imported recording. WebKit advances audio.currentTime in
+   * coarse steps, which made the lyrics and the pitch lane stutter on
+   * iPhone: between steps the clock is projected with the wall clock (at
+   * most 250 ms ahead of the last real value) and never steps backwards by a
+   * few milliseconds when a fresh value lands.
+   */
+  mediaClockMs() {
+    const audio = this.media?.audio;
+    if (!audio) return 0;
+    const raw = (audio.currentTime || 0) * 1000;
+    const now = globalThis.performance?.now?.() ?? Date.now();
+    const running = this.playing && !audio.paused && !audio.seeking && audio.readyState >= 3;
+    const anchor = this.mediaAnchor;
+    if (!running) {
+      this.mediaAnchor = null;
+      this.mediaLast = null;
+      return raw;
+    }
+    if (!anchor || anchor.raw !== raw) this.mediaAnchor = { raw, at: now };
+    const { raw: base, at } = this.mediaAnchor;
+    let value = base + Math.min(250, Math.max(0, now - at) * (audio.playbackRate || 1));
+    if (this.mediaLast != null && value < this.mediaLast && this.mediaLast - value < 60) value = this.mediaLast;
+    this.mediaLast = value;
+    return Math.min(value, this.durationMs || value);
+  }
   notify() { this.onChange(this); }
 
   loadSong(song) {
@@ -184,6 +219,10 @@ export class KaraokeBackingEngine {
     audio.playbackRate = this.playbackRate;
     audio.ontimeupdate = () => this.notify();
     audio.onended = () => { this.pause(); this.onEnded(); };
+    // The system can pause the recording on its own (a call, headphones
+    // unplugged, the lock screen on iOS): reflect it instead of showing a
+    // play state with a frozen clock.
+    audio.onpause = () => { if (this.playing && !audio.ended) { this.playing = false; this.notify(); } };
     audio.onerror = () => { this.pause(); this.error = 'No se puede reproducir esta base. Vuelve a importarla.'; this.notify(); };
   }
 
@@ -302,6 +341,11 @@ export class KaraokeBackingEngine {
           this.vocalFilter.gain.value = this.vocalComfortMode ? -4.5 : 0;
           this.master.connect(this.vocalFilter);
           this.vocalFilter.connect(this.context.destination);
+          // iOS suspends ("interrupted") the context on calls or the lock
+          // screen and its clock stops: pause where the music really was.
+          this.context.addEventListener?.('statechange', () => {
+            if (this.playing && this.mode === 'synth' && this.context.state !== 'running') this.pause();
+          });
         }
         await this.context.resume();
         if (token !== this.transportGeneration) return false;
@@ -327,7 +371,8 @@ export class KaraokeBackingEngine {
   }
 
   pause() {
-    if (this.mode === 'synth') this.position = this.currentTimeMs;
+    // Resume from what was heard, not from what was already scheduled.
+    if (this.mode === 'synth') this.position = this.playing ? this.lyricTimeMs : this.currentTimeMs;
     this.transportGeneration++;
     this.playing = false;
     this.media?.audio.pause();
@@ -456,7 +501,7 @@ export class KaraokeBackingEngine {
 
   releaseMedia(media = this.media) {
     if (!media) return;
-    media.audio.onended = media.audio.ontimeupdate = media.audio.onerror = media.audio.onloadedmetadata = null;
+    media.audio.onended = media.audio.ontimeupdate = media.audio.onerror = media.audio.onloadedmetadata = media.audio.onpause = null;
     media.audio.pause();
     media.audio.removeAttribute('src');
     media.audio.load();

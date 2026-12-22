@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlayAlong, chordAtCell, hasPlayableChords, parseMeter, patternsForMeter, splitLine } from '../src/playalong/PlayAlongModel.js';
+import { CHORD_COLORS, buildPlayAlong, chordAtCell, hasPlayableChords, parseMeter, patternsForMeter, splitLine } from '../src/playalong/PlayAlongModel.js';
 
 const sheet = `[Intro]
 [G] [Am7] [G/B] [G]
@@ -74,4 +74,23 @@ test('section labels are not mistaken for chords', () => {
   assert.equal(hasPlayableChords({ lyricsChords: '[C]la' }), true);
   assert.equal(hasPlayableChords(null), false);
   assert.deepEqual(splitLine('Oh [Em]yeah [C]no').segments.map(s => s.chord), ['Em', 'C']);
+});
+
+test('every chord colour reads at 4.5:1 on the card and on the paper', () => {
+  // Chord names are drawn in their colour on these two surfaces (cards, the
+  // current chord and the slot names over the bars).
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const colour of CHORD_COLORS) {
+    for (const surface of ['#fbf8f1', '#f3ede2']) {
+      assert.ok(contrast(colour, surface) >= 4.5, `${colour} on ${surface}: ${contrast(colour, surface).toFixed(2)}`);
+    }
+  }
 });

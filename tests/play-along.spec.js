@@ -17,7 +17,7 @@ for (const width of [375, 1440]) {
   test(`play along is readable and accessible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width < 500 ? 812 : 900 });
     await openPlayAlong(page, '7 rings');
-    await expect(page.locator('.pa-chord-card')).toHaveCount(4);
+    await expect(page.locator('.pa-chord-card')).toHaveCount(5); // C#m A F#m G# G#7 (TheoryTab)
     await expect(page.locator('.pa-section-chip').first()).toHaveText('Intro');
     const overflow = await page.evaluate(() => document.querySelector('.pa-shell').scrollWidth - document.querySelector('.pa-shell').clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
@@ -57,7 +57,7 @@ test('play along really plays: audio, playhead, chords and lyrics advance togeth
   await expect(page.locator('.pa-cell.is-now')).toHaveCount(1);
   const nowChord = await page.locator('#paNowChord').textContent();
   const barChord = await page.locator('.pa-bar.is-now .pa-slot-name').first().textContent();
-  expect(['Em', 'C', 'G', 'D']).toContain(nowChord);
+  expect(['C#m', 'A', 'F#m', 'G#', 'G#7']).toContain(nowChord);
   expect(barChord).toBe(nowChord);
   await expect(page.locator('.pa-chord-card.is-now')).toHaveAttribute('data-chord', nowChord);
 

@@ -7,13 +7,17 @@ import { chordAtCell } from './PlayAlongModel.js';
 
 const LOOKAHEAD = 0.14;
 const TICK_MS = 25;
+// How late a cell may still be played (s). Later than this it is skipped.
+const LATE_TOLERANCE = 0.02;
 const PIANO_KEYS = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 
 const midiToFreq = midi => 440 * Math.pow(2, (midi - 69) / 12);
 
 export class PlayAlongEngine {
-  constructor({ onEnded = () => {}, onCell = () => {} } = {}) {
+  constructor({ onEnded = () => {}, onCell = () => {}, onInterrupted = () => {}, onSpeedChange = () => {} } = {}) {
     this.onEnded = onEnded;
+    this.onSpeedChange = onSpeedChange;
+    this.onInterrupted = onInterrupted;
     this.onCell = onCell;
     this.ctx = null;
     this.model = null;
@@ -21,6 +25,7 @@ export class PlayAlongEngine {
     this.pattern = 'D.DU.UDU';
     this.speed = 1;
     this.loop = null; // { startBar, endBar }
+    this.trainer = null; // { step, target }: sube la velocidad en cada vuelta del bucle
     this.mix = { guitar: true, bass: true, drums: true, click: false };
     this.countIn = true;
     this.isPlaying = false;
@@ -42,6 +47,15 @@ export class PlayAlongEngine {
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
       master.connect(comp).connect(this.ctx.destination);
+      // iOS suspends ("interrupted") the context on a call, Siri or the lock
+      // screen, and the audio clock stops. Pause where the music actually
+      // was, so resuming starts from the same bar instead of jumping.
+      this.ctx.addEventListener?.('statechange', () => {
+        if (this.isPlaying && this.ctx.state !== 'running') {
+          this.pause();
+          this.onInterrupted();
+        }
+      });
       this.master = master;
       this.buses = {};
       for (const name of ['guitar', 'bass', 'drums', 'click']) {
@@ -86,6 +100,12 @@ export class PlayAlongEngine {
     if (here !== null) this._restartAt(here, false);
   }
 
+  /** Entrenador de tempo: cada vez que el bucle vuelve a empezar, un poco más rápido. */
+  setTrainer(trainer) {
+    const step = Number(trainer?.step);
+    this.trainer = step > 0 ? { step, target: Math.max(0.4, Math.min(1.5, Number(trainer.target) || 1)) } : null;
+  }
+
   setLoop(range) {
     this.loop = range && range.endBar > range.startBar ? { startBar: range.startBar, endBar: range.endBar } : null;
     if (this.loop && this.isPlaying) {
@@ -105,7 +125,7 @@ export class PlayAlongEngine {
       const first = this._marks[0];
       return first ? first.cell - (first.time - now) / this.cellDuration : this.cursorCell;
     }
-    return mark.cell + Math.min(mark.span || 1, (now - mark.time) / this.cellDuration);
+    return mark.cell + Math.min(mark.span || 1, (now - mark.time) / (mark.dur || this.cellDuration));
   }
 
   async play({ countIn = this.countIn } = {}) {
@@ -133,7 +153,7 @@ export class PlayAlongEngine {
       const { beatsPerBar, cellsPerBeat } = this.model.meter;
       for (let b = 0; b < beatsPerBar; b += 1) {
         this._click(t + b * cellsPerBeat * this.cellDuration, b === 0, 1.2);
-        this._marks.push({ time: t + b * cellsPerBeat * this.cellDuration, cell: cell - (beatsPerBar - b) * cellsPerBeat, span: cellsPerBeat });
+        this._marks.push({ time: t + b * cellsPerBeat * this.cellDuration, cell: cell - (beatsPerBar - b) * cellsPerBeat, span: cellsPerBeat, dur: this.cellDuration });
       }
       t += beatsPerBar * cellsPerBeat * this.cellDuration;
     }
@@ -150,13 +170,24 @@ export class PlayAlongEngine {
     const model = this.model;
     const cpb = model.meter.cellsPerBar;
     while (this._nextTime < ctx.currentTime + LOOKAHEAD) {
-      if (this.loop && this._nextCell >= this.loop.endBar * cpb) this._nextCell = this.loop.startBar * cpb;
+      if (this.loop && this._nextCell >= this.loop.endBar * cpb) {
+        this._nextCell = this.loop.startBar * cpb;
+        // The new speed applies from the first cell of the next pass: cells
+        // already scheduled keep theirs, so nothing jumps or restarts.
+        if (this.trainer && this.speed < this.trainer.target) {
+          this.speed = Math.min(this.trainer.target, Math.round((this.speed + this.trainer.step) * 100) / 100);
+          this.onSpeedChange(this.speed);
+        }
+      }
       if (this._nextCell >= model.totalCells) {
         if (this._endTime === null) this._endTime = this._nextTime + this.cellDuration * 4;
         break;
       }
-      this._playCell(this._nextCell, this._nextTime);
-      this._marks.push({ time: this._nextTime, cell: this._nextCell, span: 1 });
+      // A throttled timer (background tab, busy main thread) can wake up
+      // late: cells whose time has already passed are skipped silently, so
+      // the band never plays a burst of missed notes to catch up.
+      if (this._nextTime >= ctx.currentTime - LATE_TOLERANCE) this._playCell(this._nextCell, this._nextTime);
+      this._marks.push({ time: this._nextTime, cell: this._nextCell, span: 1, dur: this.cellDuration });
       if (this._marks.length > 96) this._marks.splice(0, this._marks.length - 96);
       this._nextCell += 1;
       this._nextTime += this.cellDuration;

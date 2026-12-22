@@ -1146,6 +1146,13 @@ body.theme-ivory .quick-tool-pill {
   font-weight: 600;
 }
 
+.lyrics-song-key {
+  font-size: 0.88rem;
+  color: var(--text-primary, #1f1b16);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ==========================================================================
    Cluster Derecho: Toggle Real Deslizante (Switch Físico) e Instrumentos
    ========================================================================== */
@@ -1496,9 +1503,29 @@ body.theme-dark .btn-hero-inst-pill.active {
     word-break: break-word !important;
   }
 
+  /* Una sola línea en el móvil: si no cabe, se recortan el artista y la
+     afinación (con el texto entero en el title) y el tono queda completo.
+     Así la cabecera mide lo mismo en cualquier canción y no empuja los
+     controles del karaoke fuera de la primera pantalla. */
   .lyrics-song-meta-line {
     font-size: 0.78rem !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    min-width: 0;
+  }
+
+  .lyrics-song-artist,
+  .lyrics-song-tuning {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lyrics-song-key,
+  .meta-dot-sep {
+    flex: none;
   }
 
   /* Controles de Modo e Instrumento: bloque vertical apilado sin cortes */
@@ -3601,7 +3628,8 @@ body.theme-ivory .top-metro-bpm-badge {
  # p o p o v e r D i a g r a m B o x   { 
      t r a n s i t i o n :   o p a c i t y   0 . 2 s   e a s e ; 
  } 
-  
+ 
+ 
  
 
 /* ==========================================================================
