@@ -154,8 +154,7 @@ button,
 .song-card,
 .premium-list-item,
 .nav-tab-btn,
-.btn-settings-action,
-.discovery-load-more  {
+.discovery-load-more   {
   transition: transform var(--studio-duration) var(--studio-ease),
     border-color var(--studio-duration) ease,
     background-color var(--studio-duration) ease,
@@ -199,15 +198,13 @@ button:active:not(:disabled),
 
 /* Shared page rhythm */
 .explore-view,
-.tools-view-wrapper,
-.settings-view-wrapper {
+.tools-view-wrapper  {
   width: min(calc(100% - 32px), var(--studio-content));
   margin-inline: auto;
 }
 
 .explore-view,
-.tools-view-wrapper,
-.settings-view-wrapper {
+.tools-view-wrapper  {
   padding-top: clamp(20px, 4vw, 48px);
   padding-bottom: 144px;
 }
@@ -641,75 +638,14 @@ button:active:not(:disabled),
 .karaoke-mixer label { color: var(--text-secondary); font-size: .78rem; font-weight: 750; }
 .karaoke-mixer input[type="number"] { width: 100%; min-height: 38px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-raised); color: var(--text-primary); }
 
-.generated-guide-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 18px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, var(--border-subtle));
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--accent-primary) 7%, transparent);
-  color: var(--text-secondary);
-  font-size: .8rem;
-  line-height: 1.45;
-}
-.generated-guide-notice strong,
-.generated-guide-notice span { display: block; }
-.generated-guide-notice strong { color: var(--text-primary); font-size: .82rem; }
-.generated-guide-icon { color: var(--accent-primary); font-size: 1rem; font-weight: 900; }
 .lyrics-empty-state { display: grid; gap: 6px; place-items: center; min-height: 180px; padding: 28px; text-align: center; color: var(--text-muted); }
 .lyrics-empty-state strong { color: var(--text-primary); font-size: 1rem; }
 
 .nav-tab-btn { position: relative; }
 
 /* Settings: editorial sections instead of a dashboard of competing cards. */
-.settings-view-wrapper { max-width: 1080px; }
-
-.settings-header-banner {
-  padding: clamp(20px, 4vw, 34px) !important;
-  border-radius: var(--studio-radius-lg) !important;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface-solid)), var(--bg-surface-solid)) !important;
-  border-color: var(--border-subtle) !important;
-  box-shadow: var(--studio-shadow-1) !important;
-}
-
-.settings-card-group {
-  padding: 20px !important;
-  border-radius: var(--studio-radius-md) !important;
-  border-color: var(--border-subtle) !important;
-  box-shadow: none !important;
-}
-
-.settings-group-title {
-  color: var(--accent-primary) !important;
-  font-size: .72rem !important;
-  letter-spacing: .12em !important;
-}
-
-.settings-row-item {
-  min-height: 58px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.settings-row-item:last-child { border-bottom: 0; }
-
-.settings-row-info strong { font-size: .9rem; }
-.settings-row-info span { color: var(--text-muted); line-height: 1.4; }
-
-.btn-settings-action,
-.sel-settings-control {
-  min-height: 40px;
-  border-radius: 11px !important;
-}
-
-.btn-settings-danger { color: var(--status-danger, #ad3028) !important; }
-.btn-settings-accent { color: var(--accent-primary) !important; border-color: var(--accent-primary) !important; }
 
 /* Player and sheets */
-.score-viewport {
-  padding: clamp(10px, 2vw, 24px) clamp(10px, 3vw, 32px) 180px;
-}
 
 .karaoke-audio-companion-panel,
 .karaoke-lyrics {
@@ -739,8 +675,7 @@ select:disabled { filter: saturate(.55); }
 
 @media (min-width: 900px) {
   .explore-view,
-  .tools-view-wrapper,
-  .settings-view-wrapper { width: min(calc(100% - 64px), var(--studio-content)); }
+.tools-view-wrapper  { width: min(calc(100% - 64px), var(--studio-content)); }
 
   .tools-premium-list { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .artist-song-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -757,9 +692,7 @@ select:disabled { filter: saturate(.55); }
   .catalog-status { align-self: flex-start; }
   .discovery-search-row { flex-direction: column; }
   .discovery-search-row .btn-genre-filter-toggle { width: 100%; max-width: none; }
-  .settings-row-item { align-items: center !important; }
-  .settings-row-item .sel-settings-control,
-  .settings-row-item .btn-settings-action { min-width: 0 !important; max-width: 46vw !important; }
+
   .bottom-nav-bar  { height: 74px; }
   .practice-hub-heading { display: block; }
   .practice-hub-save { display: inline-block; margin-top: 8px; }
@@ -779,14 +712,6 @@ select:disabled { filter: saturate(.55); }
     transition-duration: .01ms !important;
   }
 }
-
-/* Companion de vídeo y metrónomo contextual */
-
-/* En móvil el metrónomo sigue siendo una acción principal y el botón de
-   salida del atril permanece siempre al alcance, aunque el HUD tenga más
-   controles que el ancho disponible. */
-#btnSongTopMetronome,#btnQuickRecordAction{display:flex!important}
-#btnToggleYouTube { position: static; margin-block: 0 24px; }
 
 /* Studio composition: content first, consistent surfaces, one primary action. */
 .discovery-header {
@@ -815,7 +740,6 @@ select:disabled { filter: saturate(.55); }
 .song-card-main { text-align: left; padding: 18px 20px; min-height: 100px; }
 .song-card-main > span:last-child { font-size: .78rem; color: var(--accent-primary); font-weight: 700; }
 
-.stage-mode-view #btnToggleYouTube  { display: none !important; }
 .stage-mode-view #lyricsBodyContent { max-width: var(--studio-reading); margin: 0 auto; padding-bottom: 180px; }
 .stage-floating-hud button { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-surface-solid); color: var(--text-primary); }
 .stage-floating-hud button.active { background: var(--accent-primary); color: var(--studio-on-accent); }
@@ -894,7 +818,8 @@ select:disabled { filter: saturate(.55); }
 .premium-list-item:hover  { transform: none; }
 }
 @media (max-width: 680px) {
-  .explore-view, .tools-view-wrapper, .settings-view-wrapper { width: calc(100% - 32px); padding-inline: 0; padding-top: 24px; }
+  .explore-view,
+.tools-view-wrapper  { width: calc(100% - 32px); padding-inline: 0; padding-top: 24px; }
   .discovery-brand-row { gap: 10px; }
   .catalog-status { padding: 0; border: 0; background: none; font-size: .7rem; }
   .explore-hero-title { margin-top: 6px; }

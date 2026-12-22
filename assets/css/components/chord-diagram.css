@@ -153,7 +153,6 @@
 }
 
 .chord-diagram-svg {
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
   color: var(--text-primary);
 }
 
@@ -177,7 +176,6 @@
 /* Bolitas de los dedos */
 .chord-finger-dot {
   fill: var(--accent-primary);
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 
 .chord-finger-dot.barre {

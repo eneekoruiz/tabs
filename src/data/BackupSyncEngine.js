@@ -5,9 +5,11 @@
  */
 
 import { db } from './Database.js';
+import { setlistManager } from './SetlistManager.js';
 import { practiceTrackerService } from './PracticeTrackerService.js';
 import { events } from '../core/EventBus.js';
 import { toast } from '../ui/Toast.js';
+import { saveTheme, storedTheme } from '../ui/Theme.js';
 
 const BACKUP_SIGNATURE = 'AGY_TABS_SECURE_V2';
 const BINARY_ENCODING = 'tabs-score-base64-v1';
@@ -112,13 +114,16 @@ export class BackupSyncEngine {
 
       // 3. Recopilar ajustes y preferencias de usuario
       const settings = {
-        userName: localStorage.getItem('user_name') || 'Músico PRO',
-        userEmail: localStorage.getItem('user_email') || 'musico.pro@studio.com',
+        userName: localStorage.getItem('user_name') || '',
         isLeftHanded: localStorage.getItem('app_lefthanded') === 'true',
         defaultInstrument: localStorage.getItem('app_instrument') || 'guitar',
         masterTuning: localStorage.getItem('app_master_tuning') || '440',
-        visualTheme: localStorage.getItem('app_visual_theme') || 'paper'
+        accidentals: localStorage.getItem('app_accidental_preference') || 'sharps',
+        visualTheme: storedTheme()
       };
+
+      // Los repertorios guardan los id de sus canciones, y las canciones conservan el suyo.
+      const setlists = await setlistManager.loadAllSetlists();
 
       // 4. Construir payload consolidado
       const payload = {
@@ -128,6 +133,7 @@ export class BackupSyncEngine {
         device: navigator.userAgent,
         data: {
           songs,
+          setlists,
           analytics,
           settings
         }
@@ -192,7 +198,8 @@ export class BackupSyncEngine {
       }
 
       const { songs, analytics, settings } = parsed.data || {};
-      if (!Array.isArray(songs) || (analytics != null && (typeof analytics !== 'object' || Array.isArray(analytics))) ||
+      const setlists = parsed.data?.setlists ?? [];
+      if (!Array.isArray(songs) || !Array.isArray(setlists) || setlists.some(item => !Number.isInteger(item?.id) || !Array.isArray(item.songIds)) || (analytics != null && (typeof analytics !== 'object' || Array.isArray(analytics))) ||
           (settings != null && (typeof settings !== 'object' || Array.isArray(settings)))) {
         throw new Error('La estructura de la copia de seguridad no es válida.');
       }
@@ -208,6 +215,8 @@ export class BackupSyncEngine {
       // 1. Restaurar canciones en IndexedDB
       const restoredCount = restoredSongs.length ? await db.saveSongsBatch(restoredSongs) : 0;
 
+      for (const setlist of setlists) await setlistManager.restoreSetlist(setlistManager.normalizeSetlist(setlist));
+
       // 2. Restaurar analíticas de práctica
       if (analytics) {
         practiceTrackerService.importData(analytics);
@@ -216,11 +225,11 @@ export class BackupSyncEngine {
       // 3. Restaurar ajustes de usuario
       if (settings) {
         if (settings.userName) localStorage.setItem('user_name', settings.userName);
-        if (settings.userEmail) localStorage.setItem('user_email', settings.userEmail);
         if (settings.isLeftHanded !== undefined) localStorage.setItem('app_lefthanded', String(settings.isLeftHanded));
         if (settings.defaultInstrument) localStorage.setItem('app_instrument', settings.defaultInstrument);
         if (settings.masterTuning) localStorage.setItem('app_master_tuning', settings.masterTuning);
-        if (settings.visualTheme) localStorage.setItem('app_visual_theme', settings.visualTheme);
+        if (settings.accidentals) localStorage.setItem('app_accidental_preference', settings.accidentals === 'flats' ? 'flats' : 'sharps');
+        if (settings.visualTheme) saveTheme(settings.visualTheme);
       }
 
       events.emit('db:backupRestored', { songCount: restoredCount });
@@ -230,6 +239,7 @@ export class BackupSyncEngine {
       return {
         success: true,
         restoredSongs: restoredCount,
+        restoredSetlists: setlists.length,
         restoredAnalytics: !!analytics,
         restoredSettings: !!settings
       };

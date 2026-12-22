@@ -1299,8 +1299,8 @@ export class LyricsChordsView extends Component {
                 ? `<video controls playsinline src="${this.audioRecorder.recordedUrl}"></video>`
                 : `<audio controls src="${this.audioRecorder.recordedUrl}"></audio>`}
               <div class="song-take-actions">
-                <button type="button" class="btn-secondary" id="btnDownloadRecording">Guardar</button>
-                <button type="button" class="btn-secondary" id="btnDismissRecording">Descartar</button>
+                <button type="button" class="tc-button" id="btnDownloadRecording">Guardar</button>
+                <button type="button" class="tc-button" id="btnDismissRecording">Descartar</button>
               </div>
             </section>
           ` : ''}
@@ -1311,8 +1311,8 @@ export class LyricsChordsView extends Component {
         <div id="lyricsBodyContent" style="display: ${this.viewMode === 'score' || this.performanceMode === 'sing' ? 'none' : 'block'};">
           ${this.isGeneratedChordGuide ? `
             <aside class="generated-guide-notice" role="note" aria-label="Guía armónica aproximada">
-              <span class="generated-guide-icon" aria-hidden="true">✦</span>
-              <div><strong>Guía armónica aproximada</strong><span>Los acordes se han colocado para ayudarte a practicar y pueden no coincidir con la grabación original.</span></div>
+              <strong>Guía armónica aproximada</strong>
+              <span>Los acordes se han colocado para ayudarte a practicar y pueden no coincidir con la grabación original.</span>
             </aside>
           ` : ''}
           ${parsedHtml}
@@ -1792,8 +1792,8 @@ export class LyricsChordsView extends Component {
       </div>
       <input id="songMetroBpmRange" type="range" min="30" max="280" aria-label="Tempo del metrónomo">
       <div class="metro-actions">
-        <button type="button" class="btn-secondary" id="songMetroTap">Marcar a golpes</button>
-        <button type="button" class="btn-primary" id="btnSongMetroToggle"></button>
+        <button type="button" class="tc-button" id="songMetroTap">Marcar a golpes</button>
+        <button type="button" class="tc-button is-primary" id="btnSongMetroToggle"></button>
       </div>
       ${choices('Compás', 'signature', ['2/4', '3/4', '4/4', '6/8', '12/8'].map(ts => [ts, ts]))}
       ${choices('Compases de entrada', 'countin', [[0, 'Sin'], [1, '1'], [2, '2'], [4, '4']])}`;
@@ -1825,9 +1825,9 @@ export class LyricsChordsView extends Component {
       <div class="youtube-frame" hidden></div>
       <form id="youtubeCompanionForm" novalidate>
         <label for="youtubeCompanionUrl">Enlace de YouTube</label>
-        <div><input id="youtubeCompanionUrl" type="url" inputmode="url" value="${saved() ? `https://youtu.be/${saved()}` : ''}" placeholder="https://youtu.be/…" autocomplete="off" aria-describedby="youtubeCompanionStatus"><button type="submit" class="btn-primary">Guardar</button></div>
+        <div><input id="youtubeCompanionUrl" type="url" inputmode="url" value="${saved() ? `https://youtu.be/${saved()}` : ''}" placeholder="https://youtu.be/…" autocomplete="off" aria-describedby="youtubeCompanionStatus"><button type="submit" class="tc-button is-primary">Guardar</button></div>
         <p id="youtubeCompanionStatus" role="status"></p>
-        <a class="btn-secondary" id="btnOpenYouTubeSearch" href="${escapeHTML(buildYouTubeSearchUrl(song))}" target="_blank" rel="noopener noreferrer">Buscar en YouTube</a>
+        <a class="tc-button" id="btnOpenYouTubeSearch" href="${escapeHTML(buildYouTubeSearchUrl(song))}" target="_blank" rel="noopener noreferrer">Buscar en YouTube</a>
       </form>`;
     const frame = sheet.body.querySelector('.youtube-frame');
     const input = sheet.body.querySelector('#youtubeCompanionUrl');

@@ -124,7 +124,6 @@ textarea,
   overflow-y: auto;
   overflow-x: hidden;
   background-color: var(--bg-viewport);
-  padding: 12px 12px 180px 12px;
   display: block;
   position: relative;
 }

@@ -174,13 +174,12 @@ body {
 
 :is(h1, h2, h3).explore-hero-title,
 .tools-view-wrapper .view-header h1,
-.settings-view-wrapper h1,
 .practice-hub h2,
 .tc-sing-copy h2,
 .library-header h2,
 .discovery-detail-panel h2,
 .discovery-detail-panel h3,
-.scorecard-medal-title   {
+.scorecard-medal-title    {
   font-family: var(--tc-serif) !important;
   font-optical-sizing: auto;
   letter-spacing: -0.015em !important;
@@ -1018,38 +1017,6 @@ button:hover:not(:disabled),
 .btn-empty-action { background: var(--tc-ink) !important; color: var(--tc-card) !important; border-radius: 8px !important; box-shadow: none !important; }
 
 /* ---------- Ajustes ---------- */
-.settings-header-banner {
-  background: var(--tc-card) !important;
-  border: 1.5px solid var(--tc-ink) !important;
-  border-radius: 14px !important;
-  box-shadow: none !important;
-}
-.settings-user-avatar {
-  background: var(--tc-ink) !important;
-  color: var(--tc-card) !important;
-  box-shadow: none !important;
-}
-.settings-user-name { font-family: var(--tc-serif) !important; font-weight: 600 !important; }
-.pro-membership-pill {
-  background: transparent !important;
-  color: var(--tc-pencil) !important;
-  border: 1px solid currentColor !important;
-  border-radius: 4px !important;
-  font-family: var(--tc-mono);
-  box-shadow: none !important;
-}
-.settings-card-group  {
-  background: var(--tc-card) !important;
-  border: 1px solid var(--tc-line) !important;
-  box-shadow: none !important;
-  border-radius: 12px !important;
-}
-.settings-group-title  {
-  color: var(--tc-pencil) !important;
-  font-family: var(--tc-mono);
-  font-weight: 600 !important;
-  letter-spacing: .08em !important;
-}
 
 /* Contraste: chip activo de Smart Band y HUD espacial (fondo oscuro) */
 .chord-chip.active .chord-name { color: var(--tc-ink) !important; }

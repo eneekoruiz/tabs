@@ -44,7 +44,8 @@ export class Sheet {
       returnFocus,
       initialFocus: root.querySelector('.tc-sheet-close'),
     });
-    requestAnimationFrame(() => root.classList.add('is-open'));
+    void this.panel.offsetHeight; // Safari se salta la animación si no la ha pintado antes cerrada.
+    root.classList.add('is-open');
   }
 
   setTitle(title, subtitle = '') {

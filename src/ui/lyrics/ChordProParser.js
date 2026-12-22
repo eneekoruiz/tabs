@@ -138,6 +138,8 @@ export class ChordProParser {
       const html = this.lineToHtml(line, options);
       if (html) add(html);
     }
+    // Sin acordes, una introducción o un solo se quedan en el título: que se sepa que ahí no se canta.
+    if (hideChords) for (const lines of stanzas) if (lines.length === 1 && lines[0].startsWith('<h2')) lines[0] = lines[0].replace('</h2>', ' · instrumental</h2>');
     return `<div class="lyrics-content-body">${stanzas.map(lines => `<div class="lyrics-stanza">${lines.join('')}</div>`).join('')}</div>`;
   }
 

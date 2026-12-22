@@ -11,6 +11,7 @@ import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { audioFeedback } from '../audio/AudioFeedback.js';
 import { glyph } from './Glyphs.js';
+import { Sheet } from './Sheet.js';
 import { gigRecorder } from '../audio/GigRecorder.js';
 
 export class BottomNav extends Component {
@@ -24,9 +25,9 @@ export class BottomNav extends Component {
     this.isRecordingPending = false;
     this.isMetronomeRunning = false;
     this.metronomeBpm = 120;
-    this.recordingDialog = null;
+    this.recordingSheet = null;
     this.recordingSurface = null;
-    this.recordingReturnFocus = null;
+    this.recordingTime = '00:00';
 
     this.ensureRecordingStyles();
     this.initEvents();
@@ -95,13 +96,12 @@ export class BottomNav extends Component {
       events.on('recorder:started', ({ stream, isVideo } = {}) => {
         this.isRecordingPending = false;
         this.isRecording = true;
+        this.recordingTime = '00:00';
         this.syncRecordingButton();
-        this.showRecordingSurface({
-          phase: 'recording',
-          isVideo: Boolean(isVideo),
-          stream,
-          status: isVideo ? 'Grabando vídeo y audio' : 'Grabando solo audio'
-        });
+        // Con solo audio basta el botón de la barra, que cuenta el tiempo: una caja flotante taparía la letra.
+        const inDock = !isVideo && this.container?.querySelector('#btnBottomToggleRecord')?.offsetParent;
+        if (inDock) this.removeRecordingSurface();
+        else this.showRecordingSurface({ phase: 'recording', isVideo: Boolean(isVideo), stream, status: isVideo ? 'Grabando vídeo' : 'Grabando audio' });
       })
     );
 
@@ -116,8 +116,12 @@ export class BottomNav extends Component {
 
     this.registerUnsub(
       events.on('recorder:tick', ({ formatted } = {}) => {
+        const time = formatted || '00:00';
         const timer = this.recordingSurface?.querySelector('[data-recording-timer]');
-        if (timer) timer.textContent = formatted || '00:00';
+        if (timer) timer.textContent = time;
+        this.recordingTime = time;
+        const label = this.container?.querySelector('.recording-active [data-recording-button-label]');
+        if (label) label.textContent = time;
       })
     );
 
@@ -140,73 +144,21 @@ export class BottomNav extends Component {
     this.registerUnsub(events.on('recorder:error', clearRecordingUi));
   }
 
-  openRecordingDialog(trigger) {
-    if (this.recordingDialog || this.isRecordingPending || this.isRecording) return;
-
-    this.recordingReturnFocus = trigger || document.activeElement;
-    const dialog = document.createElement('dialog');
-    dialog.className = 'recording-choice-dialog';
-    dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-labelledby', 'recordingChoiceTitle');
-    dialog.innerHTML = '<div class="recording-choice-dialog__body">' +
-        '<h2 id="recordingChoiceTitle">Nueva grabación</h2>' +
-        '<div class="recording-choice-dialog__actions" role="group" aria-label="Formato de grabación">' +
-          '<button type="button" class="recording-choice-dialog__primary" data-recording-choice="video">Vídeo y audio</button>' +
-          '<button type="button" data-recording-choice="audio">Solo audio</button>' +
-          '<button type="button" data-recording-choice="cancel">Cancelar</button>' +
-        '</div>' +
-      '</div>';
-
-    const closeAsCancel = () => this.closeRecordingDialog({ restoreFocus: true });
-    dialog.addEventListener('cancel', (event) => {
-      event.preventDefault();
-      closeAsCancel();
+  openRecordingDialog() {
+    if (this.recordingSheet || this.isRecordingPending || this.isRecording) return;
+    const option = (kind, icon, title, detail) => `<button type="button" class="song-action-row" data-recording-choice="${kind}">${glyph(icon, 24)}<span><strong>${title}</strong><small>${detail}</small></span></button>`;
+    const sheet = this.recordingSheet = new Sheet({
+      id: 'recordingChoice', className: 'recording-choice', title: 'Grabar una toma', subtitle: 'Se queda en este dispositivo hasta que la guardes', closeLabel: 'Cancelar la grabación',
+      returnFocus: () => document.getElementById('btnBottomToggleRecord'),
+      onClose: () => { this.recordingSheet = null; },
     });
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) closeAsCancel();
+    sheet.body.innerHTML = option('audio', 'voice', 'Solo audio', 'Con el micrófono') + option('video', 'video', 'Vídeo y audio', 'Con la cámara delantera');
+    sheet.body.addEventListener('click', event => {
+      const choice = event.target.closest('[data-recording-choice]')?.dataset.recordingChoice;
+      if (!choice) return;
+      sheet.close({ restoreFocus: false });
+      this.beginRecordingRequest(choice === 'video');
     });
-    dialog.addEventListener('keydown', (event) => this.trapDialogFocus(event));
-    dialog.querySelectorAll('[data-recording-choice]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const choice = button.dataset.recordingChoice;
-        if (choice === 'cancel') {
-          closeAsCancel();
-          return;
-        }
-        this.closeRecordingDialog({ restoreFocus: false });
-        this.beginRecordingRequest(choice === 'video');
-      });
-    });
-
-    document.body.appendChild(dialog);
-    this.recordingDialog = dialog;
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-    dialog.querySelector('[data-recording-choice="video"]')?.focus();
-  }
-
-  trapDialogFocus(event) {
-    if (event.key !== 'Tab' || !this.recordingDialog) return;
-    const controls = Array.from(this.recordingDialog.querySelectorAll('button:not([disabled])'));
-    if (!controls.length) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  closeRecordingDialog({ restoreFocus = true } = {}) {
-    const dialog = this.recordingDialog;
-    if (!dialog) return;
-    this.recordingDialog = null;
-    if (dialog.open && typeof dialog.close === 'function') dialog.close();
-    dialog.remove();
-    if (restoreFocus) this.restoreRecordingFocus();
   }
 
   beginRecordingRequest(withVideo) {
@@ -300,10 +252,7 @@ export class BottomNav extends Component {
   }
 
   restoreRecordingFocus() {
-    const preferred = document.getElementById('btnBottomToggleRecord');
-    const target = preferred || this.recordingReturnFocus;
-    this.recordingReturnFocus = null;
-    if (target?.isConnected && typeof target.focus === 'function') target.focus();
+    document.getElementById('btnBottomToggleRecord')?.focus({ preventScroll: true });
   }
 
   syncRecordingButton() {
@@ -319,7 +268,7 @@ export class BottomNav extends Component {
     const icon = button.querySelector('.dock-record-icon');
     if (icon) icon.innerHTML = glyph(this.isRecording ? 'stop' : 'record', 24);
     const label = button.querySelector('[data-recording-button-label]');
-    if (label) label.textContent = this.isRecording ? 'Detener' : 'Grabar';
+    if (label) label.textContent = this.isRecording ? this.recordingTime || '00:00' : 'Grabar';
   }
 
   flashMetronomeBeat(beat, isAccent) {
@@ -344,7 +293,7 @@ export class BottomNav extends Component {
       );
       const icon = button.querySelector('.dock-metro-icon');
       if (icon) icon.innerHTML = glyph(this.isMetronomeRunning ? 'pause' : 'metronome', 24);
-      const label = button.querySelector('.dock-bpm');
+      const label = button.querySelector('.dock-bpm b');
       if (label) label.textContent = `${this.metronomeBpm} BPM`;
     }
     const bpmLabel = this.container?.querySelector('#lblBottomMetronomeBpm');
@@ -356,7 +305,7 @@ export class BottomNav extends Component {
   }
 
   destroy() {
-    this.closeRecordingDialog({ restoreFocus: false });
+    this.recordingSheet?.close({ restoreFocus: false });
     this.removeRecordingSurface();
     super.destroy();
   }
@@ -446,7 +395,7 @@ export class BottomNav extends Component {
           <div class="dock-metro" role="group" aria-label="Metrónomo">
             <button type="button" class="dock-btn ${this.isMetronomeRunning ? 'active' : ''}" id="btnBottomMetronomePlay" aria-label="${this.isMetronomeRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo'}" aria-pressed="${this.isMetronomeRunning}">
               <span class="dock-metro-icon">${glyph(this.isMetronomeRunning ? 'pause' : 'metronome', 24)}</span>
-              <span class="dock-bpm">${this.metronomeBpm} BPM</span>
+              <span class="dock-bpm"><b>${this.metronomeBpm} BPM</b><small>Metrónomo</small></span>
               <i class="dock-beat ${this.isMetronomeRunning ? 'active' : ''}" id="bottomMetronomeBeatDot" aria-hidden="true"></i>
             </button>
             <div class="dock-more" role="group" aria-label="Tempo del metrónomo">
@@ -458,7 +407,7 @@ export class BottomNav extends Component {
           </div>
 
           <button type="button" class="dock-btn dock-record ${this.isRecording ? 'recording-active' : ''}" id="btnBottomToggleRecord" aria-label="${this.isRecording ? 'Detener y guardar grabación' : 'Grabar toma de ensayo'}" aria-pressed="${this.isRecording}">
-            <span class="dock-record-icon">${glyph(this.isRecording ? 'stop' : 'record', 24)}</span><span data-recording-button-label>${this.isRecording ? 'Detener' : 'Grabar'}</span>
+            <span class="dock-record-icon">${glyph(this.isRecording ? 'stop' : 'record', 24)}</span><span data-recording-button-label>${this.isRecording ? this.recordingTime || '00:00' : 'Grabar'}</span>
           </button>
 
           <button type="button" class="dock-btn" id="btnBottomEnterStage" aria-label="Modo atril a pantalla completa">${glyph('stand', 24)}<span>Atril</span></button>
@@ -558,13 +507,8 @@ export class BottomNav extends Component {
       });
 
       this.container.querySelector('#btnBottomToggleRecord')?.addEventListener('click', () => {
-        const trigger = this.container.querySelector('#btnBottomToggleRecord');
-        this.recordingReturnFocus = trigger;
-        if (this.isRecording) {
-          events.emit('song:toggleRecording', { video: false });
-        } else if (!this.isRecordingPending) {
-          this.openRecordingDialog(trigger);
-        }
+        if (this.isRecording) events.emit('song:toggleRecording', { video: false });
+        else this.openRecordingDialog();
       });
 
       this.container.querySelector('#btnBottomEnterStage')?.addEventListener('click', () => {

@@ -1,5 +1,6 @@
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
+import { saveTheme, storedTheme } from './Theme.js';
 import { db } from '../data/Database.js';
 import { escapeHTML } from '../utils/sanitize.js';
 
@@ -113,10 +114,7 @@ export class CommandPalette extends Component {
       case 'nav_tools': events.emit('ui:navigate', 'tools'); break;
       case 'nav_settings': events.emit('ui:navigate', 'settings'); break;
       case 'action_theme':
-        const current = localStorage.getItem('app_visual_theme');
-        const next = current === 'paper' ? 'oled' : 'paper';
-        localStorage.setItem('app_visual_theme', next);
-        document.body.className = next === 'paper' ? 'theme-ivory' : 'theme-charcoal';
+        saveTheme(storedTheme() === 'paper' ? 'oled' : 'paper');
         break;
       case 'play_song':
         events.emit('ui:loadSong', cmd.song);

@@ -5,8 +5,8 @@
 import { chordEngine } from '../../tools/ChordEngine.js';
 import { resumeAudio } from '../../audio/AudioSession.js';
 import { parseMeter, patternsForMeter, suggestPattern } from '../../playalong/PlayAlongModel.js';
-import { escapeHTML } from '../../utils/sanitize.js';
 import { glyph } from '../Glyphs.js';
+import { segmented } from '../Controls.js';
 
 const STROKES = { D: ['↓', 'abajo'], U: ['↑', 'arriba'], B: ['●', 'bajo'], T: ['●', 'bajo'], P: ['○', 'agudas'], '.': ['', 'suena'] };
 
@@ -33,12 +33,10 @@ export class StrumPractice {
       <details class="practice-strumming" ${this.open ? 'open' : ''}>
         <summary>Practicar el rasgueo</summary>
         <div class="strumming-pattern-card">
-          <fieldset class="tc-segmented strum-patterns"><legend>Patrón</legend>
-            <div class="tc-segmented-track">${this.patterns.map(p => `<label><input type="radio" name="strumPattern" value="${p.id}" ${p.id === this.patternId ? 'checked' : ''}><span>${escapeHTML(p.label)}</span></label>`).join('')}</div>
-          </fieldset>
+          ${segmented('strumPattern', 'Patrón', this.patterns.map(p => [p.id, p.label]), this.patternId)}
           <div class="strum-cells" role="img"></div>
           <p class="strum-hint"></p>
-          <button type="button" class="btn-secondary" id="btnPreviewStrumming"></button>
+          <button type="button" class="tc-button" id="btnPreviewStrumming"></button>
         </div>
       </details>`;
   }
@@ -47,7 +45,7 @@ export class StrumPractice {
     this.host = container.querySelector('.practice-strumming');
     if (!this.host) { this.stop(); return; }
     this.host.addEventListener('toggle', () => { this.open = this.host.open; if (!this.open) this.stop(); });
-    this.host.querySelector('.strum-patterns').addEventListener('change', event => { this.patternId = event.target.value; this.paint(); });
+    this.host.querySelector('.tc-segmented').addEventListener('change', event => { this.patternId = event.target.value; this.paint(); });
     this.host.querySelector('#btnPreviewStrumming').addEventListener('click', () => (this.playing ? this.stop() : this.play()));
     this.paint();
   }

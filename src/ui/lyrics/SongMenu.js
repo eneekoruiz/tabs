@@ -6,6 +6,7 @@
  */
 import { Sheet } from '../Sheet.js';
 import { glyph } from '../Glyphs.js';
+import { segmented, toggleRow } from '../Controls.js';
 import { suggestCapo } from '../../tools/chord/CapoAdvisor.js';
 import { events } from '../../core/EventBus.js';
 import { escapeHTML } from '../../utils/sanitize.js';
@@ -23,17 +24,6 @@ const step = ({ label, name, down, up, value, hint = '' }) => `
     </div>
     <span class="song-step-hint" data-hint="${name}">${hint}</span>
   </div>`;
-
-const segmented = (name, label, options) => `
-  <fieldset class="tc-segmented" data-segmented="${name}">
-    <legend>${label}</legend>
-    <div class="tc-segmented-track">${options.map(([value, text, spoken]) => `<label><input type="radio" name="${name}" value="${value}" ${spoken ? `aria-label="${spoken}"` : ''}><span>${text}</span></label>`).join('')}</div>
-  </fieldset>`;
-
-const toggle = (id, title, detail) => `
-  <button type="button" class="tc-switch-row" id="${id}" role="switch" aria-checked="false">
-    <span><strong>${title}</strong><small>${detail}</small></span><i aria-hidden="true"></i>
-  </button>`;
 
 export class SongMenu {
   constructor(view) {
@@ -68,11 +58,10 @@ export class SongMenu {
     const { view } = this;
     const tool = name => () => events.emit(name);
     return {
+      // Atril, scroll y grabar no se repiten aquí: están siempre a la vista en la barra de abajo.
       main: [
-        ['btnEnterStageMode', 'stand', 'Modo atril', () => view.enterStageMode()],
         ['btnSongTopMetronome', 'metronome', 'Metrónomo', () => view.openSongMetronomePanel()],
         ['btnOpenTunerQuick', 'tuner', 'Afinador', tool('tuner:open')],
-        ['btnQuickRecordAction', 'record', 'Grabar', () => view.toggleRecording()],
         ['btnShareSong', 'share', 'Compartir', () => view.shareSong()],
         ['btnQuickExportPdf', 'print', 'Imprimir', () => window.print()],
       ],
@@ -118,8 +107,8 @@ export class SongMenu {
       ${segmented('songNotation', 'Cifrado', NOTATIONS)}
       ${segmented('songInstrument', 'Diagramas de', INSTRUMENTS)}
       <div class="tc-switches">
-        ${toggle('btnToggleSimplified', 'Acordes fáciles', 'Quita séptimas, novenas y bajos')}
-        ${toggle('btnToggleHideChords', 'Solo la letra', 'Oculta los acordes')}
+        ${toggleRow('btnToggleSimplified', 'Acordes fáciles', 'Quita séptimas, novenas y bajos')}
+        ${toggleRow('btnToggleHideChords', 'Solo la letra', 'Oculta los acordes')}
       </div>
       <div class="song-actions">
         ${main.map(([id, icon, label]) => `<button type="button" id="${id}">${glyph(icon, 24)}<span>${label}</span></button>`).join('')}
@@ -166,9 +155,9 @@ export class SongMenu {
     const names = view.keyNames();
     put('key', names.sounding || `${shift > 0 ? '+' : ''}${shift}`, shift ? `${shift > 0 ? '+' : ''}${shift} ${Math.abs(shift) === 1 ? 'semitono' : 'semitonos'}` : 'original');
     const keys = view.currentInstrument === 'piano';
-    put('capo', view.capoFret ? `Traste ${view.capoFret}` : 'Sin', keys && !view.capoFret ? 'el piano no la usa' : view.capoFret && names.shapes ? `tocas en ${names.shapes}` : 'suena igual');
-    put('font', `${view.fontSizeScale}%`, 'también pellizcando');
-    put('scroll', `${view.autoScroller.speedPercent}%`, view.autoScroller.isRunning ? 'en marcha' : 'se pone abajo');
+    put('capo', view.capoFret ? String(view.capoFret) : 'Sin', keys && !view.capoFret ? 'el piano no la usa' : view.capoFret && names.shapes ? `tocas en ${names.shapes}` : 'al aire');
+    put('font', `${view.fontSizeScale}%`, matchMedia('(pointer: coarse)').matches ? 'o con dos dedos' : '');
+    put('scroll', `${view.autoScroller.speedPercent}%`, view.autoScroller.isRunning ? 'en marcha' : 'se activa en la barra');
 
     const disable = (id, off) => { body.querySelector(`#${id}`).disabled = off; };
     disable('btnSongTransposeDown', shift <= -12); disable('btnSongTransposeUp', shift >= 12);
@@ -181,12 +170,6 @@ export class SongMenu {
     }
     body.querySelector('#btnToggleSimplified').setAttribute('aria-checked', String(view.isSimplified));
     body.querySelector('#btnToggleHideChords').setAttribute('aria-checked', String(view.hideChordsMode));
-
-    const recording = Boolean(view.audioRecorder.isRecording);
-    const record = body.querySelector('#btnQuickRecordAction');
-    record.classList.toggle('is-on', recording);
-    record.innerHTML = `${glyph(recording ? 'stop' : 'record', 24)}<span>${recording ? 'Parar' : 'Grabar'}</span>`;
-    body.querySelector('#btnSongTopMetronome span').textContent = `Metrónomo ${view.songMetronome.bpm}`;
 
     const tip = body.querySelector('#btnEasyCapo');
     const easier = suggestCapo(view.soundingChords(), { instrument: view.currentInstrument, current: view.capoFret });

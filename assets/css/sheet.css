@@ -117,14 +117,15 @@
 .tc-segmented legend { margin-bottom: 6px; padding: 0; color: var(--tc-ink-3); font-size: .84rem; }
 
 .tc-segmented-track {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--tc-option, 58px), 1fr));
   overflow: hidden;
   border: 1.5px solid var(--tc-ink);
   border-radius: 10px;
 }
 
-.tc-segmented-track > * { position: relative; flex: 1 1 0; min-width: 0; }
-.tc-segmented-track > * + * { box-shadow: -1px 0 0 var(--tc-line-strong); }
+/* Las rayas entre opciones valen también si pasan a una segunda fila. */
+.tc-segmented-track > * { position: relative; min-width: 0; box-shadow: -1px -1px 0 var(--tc-line-strong); }
 .tc-segmented input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
 .tc-segmented label > span,
@@ -150,6 +151,34 @@
 .tc-segmented input:focus-visible + span,
 .tc-segmented-track > button:focus-visible { outline: 2px solid var(--tc-blue) !important; outline-offset: -5px !important; }
 .tc-segmented-track > button:active { transform: none !important; }
+
+/* ---------- Botón ---------- */
+
+.tc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--tc-ink);
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: .96rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tc-button.is-primary { background: var(--tc-ink); color: var(--tc-card); }
+.tc-button:disabled { border-color: var(--tc-line-strong); }
+
+@media (hover: hover) {
+  .tc-button:hover:not(:disabled, .is-primary) { background: var(--tc-paper-2); }
+}
 
 /* ---------- Encender y apagar ---------- */
 

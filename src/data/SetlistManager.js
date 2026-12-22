@@ -200,7 +200,7 @@ class SetlistManager {
     return true;
   }
 
-  /** Vuelve a guardar un repertorio recién borrado, con el mismo id y el mismo orden. */
+  /** Guarda un repertorio con su id: al deshacer un borrado o al restaurar una copia. */
   async restoreSetlist(record) {
     await db.init();
     await new Promise((resolve, reject) => {
@@ -209,8 +209,7 @@ class SetlistManager {
       tx.oncomplete = () => resolve(true);
       tx.onerror = tx.onabort = () => reject(tx.error || new Error('No se pudo recuperar el repertorio.'));
     });
-    if (!this.setlists.some((setlist) => setlist.id === record.id)) this.setlists.push(record);
-    this.setlists.sort((a, b) => a.id - b.id);
+    this.setlists = [...this.setlists.filter((setlist) => setlist.id !== record.id), record].sort((a, b) => a.id - b.id);
     this.emitUpdated();
   }
 
