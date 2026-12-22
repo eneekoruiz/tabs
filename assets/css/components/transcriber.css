@@ -311,12 +311,7 @@
   color: var(--text-muted);
 }
 
-.chord-card-name {
-  font-size: 1.4rem;
-  font-weight: 900;
-  color: #ffb300;
-  letter-spacing: -0.02em;
-}
+.chord-timeline-card .chord-card-name { color: var(--tc-pencil); font: 600 1.4rem/1.2 var(--tc-serif); }
 
 .chord-card-confidence {
   width: 100%;

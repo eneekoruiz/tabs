@@ -58,24 +58,10 @@ import { bandRoomTool } from './ui/tools/BandRoomTool.js';
 import { stageAutomationTool } from './ui/tools/StageAutomationTool.js';
 import './ui/KeyboardShortcuts.js';
 import { toast } from './ui/Toast.js';
+import { applyTheme } from './ui/Theme.js';
 import { installAudioSession } from './audio/AudioSession.js';
 
 installAudioSession();
-
-function applyStoredTheme() {
-  let theme = 'paper';
-  try {
-    theme = localStorage.getItem('app_visual_theme') || 'paper';
-    if (!localStorage.getItem('app_visual_theme')) localStorage.setItem('app_visual_theme', theme);
-  } catch {
-    // The default remains usable when storage is restricted.
-  }
-
-  document.body.classList.remove('theme-ivory', 'theme-charcoal', 'theme-amber');
-  if (theme === 'oled') document.body.classList.add('theme-charcoal');
-  else if (theme === 'amber') document.body.classList.add('theme-amber');
-  else document.body.classList.add('theme-ivory');
-}
 
 class AppV2 {
   constructor() {
@@ -163,7 +149,7 @@ class AppV2 {
 
     } catch (error) {
       console.error('❌ [Tabs & Chords PRO V2] Error crítico durante el arranque:', error);
-      toast.show('Error iniciando el sistema: ' + error.message, 'error');
+      toast.show(`La app no ha podido arrancar del todo: ${error.message}`, 'error');
     }
   }
 
@@ -209,7 +195,7 @@ class AppV2 {
       e.preventDefault();
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const files = e.dataTransfer.files;
-        toast.show(`Procesando ${files.length} archivo(s)...`, 'info');
+        toast.show(files.length === 1 ? 'Leyendo el archivo…' : `Leyendo ${files.length} archivos…`);
         
         await metadataParser.processFilesBatch(files);
 
@@ -232,7 +218,7 @@ class AppV2 {
   setupGestureControls() {
     // Evitar zoom involuntario en botones de interfaz con doble clic
     document.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.chord-badge, .btn-popover-inst, button, .lyrics-line, .lyrics-chords-container, .nav-tab-btn')) {
+      if (e.target.closest('.chord-badge, button, .lyrics-line, .lyrics-chords-container, .nav-tab-btn')) {
         e.preventDefault();
       }
     });
@@ -272,7 +258,7 @@ function showCrashRecovery() {
 
 function bootstrapApp() {
   try {
-    applyStoredTheme();
+    applyTheme();
     const app = new AppV2();
     app.setupGestureControls();
     app.start();

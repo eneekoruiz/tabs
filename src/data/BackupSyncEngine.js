@@ -5,9 +5,11 @@
  */
 
 import { db } from './Database.js';
+import { setlistManager } from './SetlistManager.js';
 import { practiceTrackerService } from './PracticeTrackerService.js';
 import { events } from '../core/EventBus.js';
 import { toast } from '../ui/Toast.js';
+import { saveTheme, storedTheme } from '../ui/Theme.js';
 
 const BACKUP_SIGNATURE = 'AGY_TABS_SECURE_V2';
 const BINARY_ENCODING = 'tabs-score-base64-v1';
@@ -101,7 +103,7 @@ export class BackupSyncEngine {
    */
   async exportFullBackup(password = null) {
     try {
-      toast.show(password ? 'Generando copia de seguridad cifrada...' : 'Generando copia de seguridad...', 'info');
+      toast.show(password ? 'Cifrando la copia…' : 'Preparando la copia…', { id: 'copia' });
       if (password && !this.crypto) throw new Error('El cifrado no está disponible en este navegador.');
 
       // 1. Recopilar todas las canciones de IndexedDB
@@ -112,13 +114,16 @@ export class BackupSyncEngine {
 
       // 3. Recopilar ajustes y preferencias de usuario
       const settings = {
-        userName: localStorage.getItem('user_name') || 'Músico PRO',
-        userEmail: localStorage.getItem('user_email') || 'musico.pro@studio.com',
+        userName: localStorage.getItem('user_name') || '',
         isLeftHanded: localStorage.getItem('app_lefthanded') === 'true',
         defaultInstrument: localStorage.getItem('app_instrument') || 'guitar',
         masterTuning: localStorage.getItem('app_master_tuning') || '440',
-        visualTheme: localStorage.getItem('app_visual_theme') || 'paper'
+        accidentals: localStorage.getItem('app_accidental_preference') || 'sharps',
+        visualTheme: storedTheme()
       };
+
+      // Los repertorios guardan los id de sus canciones, y las canciones conservan el suyo.
+      const setlists = await setlistManager.loadAllSetlists();
 
       // 4. Construir payload consolidado
       const payload = {
@@ -128,6 +133,7 @@ export class BackupSyncEngine {
         device: navigator.userAgent,
         data: {
           songs,
+          setlists,
           analytics,
           settings
         }
@@ -150,11 +156,11 @@ export class BackupSyncEngine {
 
       // Descargar archivo
       this._triggerDownload(exportBlob, filename);
-      toast.show(`Backup creado con éxito (${songs.length} canciones)`, 'success');
+      toast.show(`Copia guardada con ${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`, 'success', { id: 'copia' });
       return { success: true, songCount: songs.length, filename };
     } catch (err) {
       console.error('[BackupSyncEngine] Error exportando backup:', err);
-      toast.show('Error al generar la copia de seguridad', 'error');
+      toast.show('No se ha podido crear la copia', 'error', { id: 'copia' });
       return { success: false, error: err.message };
     }
   }
@@ -166,7 +172,7 @@ export class BackupSyncEngine {
    */
   async importFullBackup(fileOrContent, password = null) {
     try {
-      toast.show('Validando y restaurando datos...', 'info');
+      toast.show('Restaurando la copia…', { id: 'copia' });
 
       let rawText;
       if (fileOrContent instanceof File || fileOrContent instanceof Blob) {
@@ -192,13 +198,14 @@ export class BackupSyncEngine {
       }
 
       const { songs, analytics, settings } = parsed.data || {};
-      if (!Array.isArray(songs) || (analytics != null && (typeof analytics !== 'object' || Array.isArray(analytics))) ||
+      const setlists = parsed.data?.setlists ?? [];
+      if (!Array.isArray(songs) || !Array.isArray(setlists) || setlists.some(item => !Number.isInteger(item?.id) || !Array.isArray(item.songIds)) || (analytics != null && (typeof analytics !== 'object' || Array.isArray(analytics))) ||
           (settings != null && (typeof settings !== 'object' || Array.isArray(settings)))) {
         throw new Error('La estructura de la copia de seguridad no es válida.');
       }
       if (analytics && ((analytics.stats != null && (typeof analytics.stats !== 'object' || Array.isArray(analytics.stats))) ||
           (analytics.sessions != null && !Array.isArray(analytics.sessions)) ||
-          (analytics.milestones != null && !Array.isArray(analytics.milestones)))) {
+          ['days', 'songs'].some(key => analytics[key] != null && (typeof analytics[key] !== 'object' || Array.isArray(analytics[key]))))) {
         throw new Error('Las analíticas de la copia no son válidas.');
       }
       // Validate every score before opening the write transaction. A malformed later
@@ -208,6 +215,8 @@ export class BackupSyncEngine {
       // 1. Restaurar canciones en IndexedDB
       const restoredCount = restoredSongs.length ? await db.saveSongsBatch(restoredSongs) : 0;
 
+      for (const setlist of setlists) await setlistManager.restoreSetlist(setlistManager.normalizeSetlist(setlist));
+
       // 2. Restaurar analíticas de práctica
       if (analytics) {
         practiceTrackerService.importData(analytics);
@@ -216,26 +225,27 @@ export class BackupSyncEngine {
       // 3. Restaurar ajustes de usuario
       if (settings) {
         if (settings.userName) localStorage.setItem('user_name', settings.userName);
-        if (settings.userEmail) localStorage.setItem('user_email', settings.userEmail);
         if (settings.isLeftHanded !== undefined) localStorage.setItem('app_lefthanded', String(settings.isLeftHanded));
         if (settings.defaultInstrument) localStorage.setItem('app_instrument', settings.defaultInstrument);
         if (settings.masterTuning) localStorage.setItem('app_master_tuning', settings.masterTuning);
-        if (settings.visualTheme) localStorage.setItem('app_visual_theme', settings.visualTheme);
+        if (settings.accidentals) localStorage.setItem('app_accidental_preference', settings.accidentals === 'flats' ? 'flats' : 'sharps');
+        if (settings.visualTheme) saveTheme(settings.visualTheme);
       }
 
       events.emit('db:backupRestored', { songCount: restoredCount });
       events.emit('settings:updated');
-      toast.show(`Restauración completada: ${restoredCount} canciones recuperadas`, 'success');
+      toast.show(`Copia restaurada: ${restoredCount} ${restoredCount === 1 ? 'canción' : 'canciones'}`, 'success', { id: 'copia' });
 
       return {
         success: true,
         restoredSongs: restoredCount,
+        restoredSetlists: setlists.length,
         restoredAnalytics: !!analytics,
         restoredSettings: !!settings
       };
     } catch (err) {
       console.error('[BackupSyncEngine] Error importando backup:', err);
-      toast.show(`Error al restaurar: ${err.message}`, 'error');
+      toast.show(`No se ha podido restaurar: ${err.message}`, 'error', { id: 'copia' });
       return { success: false, error: err.message };
     }
   }

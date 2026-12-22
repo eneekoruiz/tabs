@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { openTool, waitForSong } from './helpers/journeys.js';
+import { choose, openTool, waitForSong } from './helpers/journeys.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 test.use({serviceWorkers:'block',reducedMotion:'reduce'});
@@ -23,9 +23,9 @@ for(const width of [375,768,1440])test('essentials and advanced controls across 
   await openTool(page,'metronome');await expect(page.locator('#btnToggleMetronome')).toBeVisible();expect(await page.locator('#toolModalHost > div').evaluate(e=>getComputedStyle(e).position)).toBe('static');await audit(page,'metronome',info);
   await page.locator('#toolAdvanced > summary').click();await expect(page.locator('.metro-pill-btn').first()).toBeVisible();await page.locator('#btnCloseToolModal').click();await expect(page.locator('[data-tool="metronome"] [data-preview-action]')).toBeFocused();
   await openTool(page,'dictionary');await page.locator('#selDictRoot').focus();await page.locator('#selDictRoot').selectOption('D');await page.locator('#selDictQuality').focus();await page.locator('#selDictQuality').selectOption('m7');await expect(page.locator('.dict-chord-title-big')).toHaveText('Dm7');await expect(page.locator('#selDictQuality')).toBeFocused();await expect(page.locator('.dict-svg-viewport svg')).toBeVisible();await audit(page,'dictionary',info);await page.locator('#btnCloseToolModal').click();
-  await page.locator('.nav-tab-btn[data-tab="settings"]').click();await expect(page.locator('#selSettingsDefaultInst')).toBeVisible();await expect(page.locator('#selSettingsMasterTuning')).toBeHidden();await audit(page,'settings',info);await page.locator('#settingsAdvanced > summary').click();await expect(page.locator('#selSettingsMasterTuning')).toBeVisible();await page.locator('#selSettingsMasterTuning').selectOption('432');await expect(page.locator('#selSettingsMasterTuning')).toHaveValue('432');
+  await page.locator('.nav-tab-btn[data-tab="settings"]').click();await expect(page.locator('[data-segmented="settingsInstrument"]')).toBeVisible();await audit(page,'settings',info);await choose(page,'settingsTuning','432');
   await page.locator('.nav-tab-btn[data-tab="explore"]').click();await page.locator('.discovery-song-card').first().click();await waitForSong(page);await audit(page,'song',info);
-  await page.locator('#btnMoreOptions').click();expect(await page.locator('#lyricsToolsBottomSheetOverlay').evaluate(e=>getComputedStyle(e).position)).toBe('static');await page.locator('#songReadingOptions > summary').click();await expect(page.locator('#selCapoQuick')).toBeVisible();await page.locator('#btnCloseToolsSheet').click();await expect(page.locator('#btnMoreOptions')).toBeFocused();
+  await page.locator('#btnMoreOptions').click();const menu=page.locator('#lyricsToolsBottomSheetOverlay');await expect(menu.getByRole('dialog')).toHaveAttribute('aria-modal','true');expect(await menu.evaluate(e=>getComputedStyle(e).position)).toBe('fixed');await expect(page.locator('#btnSongCapoUp')).toBeVisible();await page.waitForTimeout(350);await audit(page,'song-menu',info);await page.locator('#btnCloseToolsSheet').click();await expect(page.locator('#btnMoreOptions')).toBeFocused();
   await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#karaokeSecondaryDrawer')).not.toHaveAttribute('open','');await expect(page.locator('#btnKaraokeMic')).toBeVisible();await expect(page.locator('#btnImportKaraokeBacking')).toBeVisible();await audit(page,'karaoke',info);
   await page.locator('#karaokeSecondaryDrawer > summary').click();await expect(page.locator('#karaokeTolerance')).toBeVisible();await expect(page.locator('#btnImportVocalReference')).toBeVisible();expect(errors).toEqual([]);
 });

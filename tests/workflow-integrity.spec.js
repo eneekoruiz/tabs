@@ -105,24 +105,26 @@ test('search title import and printed songbook preserve literal text without inj
   expect(await page.locator('.importer-modal-card img').count()).toBe(0);
   expect(await page.evaluate(() => window.__importInjection)).toBeUndefined();
   const printed = await page.evaluate(async payload => {
-    const { exporter } = await import('/src/data/Exporter.js');
-    const original = window.open;
-    let html = '';
-    window.open = () => ({ document: { open() {}, write(value) { html = value; }, close() {} } });
-    let success;
-    try {
-      success = exporter.exportSongbookPDF({ title: payload, songs: [{ title: payload, artist: payload,
-        key: payload, tempo: payload, capo: payload, chords: [payload], lyricsChords: '<script>window.opener.__printInjection=1</script>' }] });
-    } finally { window.open = original; }
-    const document = new DOMParser().parseFromString(html, 'text/html');
-    return { success, images: document.querySelectorAll('img').length, scripts: document.querySelectorAll('script').length,
-      title: document.querySelector('.cover-title').textContent, lyrics: document.querySelector('.song-lyrics-body').textContent };
+    const { clearSongbook, printSongbook } = await import('/src/ui/Songbook.js');
+    let prints = 0;
+    window.print = () => { prints += 1; };
+    printSongbook({ title: payload, author: payload, songs: [{ title: payload, artist: payload, setlistCapo: payload, tempo: payload,
+      lyricsChords: `[Verse]\n[C]Uno <script>window.__printInjection=1</script>\n[G]${payload}` }] });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const root = document.querySelector('#songbookPrint');
+    const result = { prints, images: root.querySelectorAll('img').length, scripts: root.querySelectorAll('script').length,
+      title: root.querySelector('.songbook-cover h1').textContent, lyrics: root.querySelector('.songbook-song').textContent,
+      injected: window.__printInjection ?? window.__importInjection ?? null };
+    clearSongbook();
+    return { ...result, left: document.querySelectorAll('#songbookPrint, body.prints-songbook').length };
   }, payload);
-  expect(printed.success).toBe(true);
+  expect(printed.prints).toBe(1);
   expect(printed.images).toBe(0);
-  expect(printed.scripts).toBe(1); // Only the application's own print-on-load script.
+  expect(printed.scripts).toBe(0);
+  expect(printed.injected).toBeNull();
   expect(printed.title).toBe(payload);
-  expect(printed.lyrics).toBe('<script>window.opener.__printInjection=1</script>');
+  expect(printed.lyrics).toContain('<script>');
+  expect(printed.left).toBe(0);
 });
 
 function midiNotes(bytes) {

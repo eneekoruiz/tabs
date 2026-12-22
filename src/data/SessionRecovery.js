@@ -243,7 +243,7 @@ export class SessionRecovery {
       capoFret: Math.max(0, Math.min(12, finiteNumber(snapshot.capoFret, 0))),
       instrument: boundedString(snapshot.instrument, 40) || 'guitar',
       visualTheme: boundedString(snapshot.visualTheme, 40) || 'paper',
-      notationSystem: snapshot.notationSystem === 'latin' ? 'latin' : 'anglo',
+      notationSystem: ['latin', 'degrees'].includes(snapshot.notationSystem) ? snapshot.notationSystem : 'anglo',
       hideChordsMode: Boolean(snapshot.hideChordsMode),
       isSimplified: Boolean(snapshot.isSimplified),
       viewMode: snapshot.viewMode === 'score' ? 'score' : 'lyrics',
@@ -253,7 +253,7 @@ export class SessionRecovery {
       activeSectionId: boundedString(snapshot.activeSectionId, 120),
       autoScroll: {
         isRunning: Boolean(snapshot.autoScroll?.isRunning),
-        speedPercent: Math.max(1, Math.min(100, finiteNumber(snapshot.autoScroll?.speedPercent, 25)))
+        rate: Math.max(0.5, Math.min(5, finiteNumber(snapshot.autoScroll?.rate, 1)))
       }
     };
 

@@ -19,7 +19,13 @@ html, body {
   touch-action: manipulation;
 }
 
-button, a, input, select, textarea, .chord-badge, .btn-popover-inst, .lyrics-line, .lyrics-word, .tool-card-pro {
+button,
+a,
+input,
+select,
+textarea,
+.btn-popover-inst,
+.tool-card-pro  {
   touch-action: manipulation;
 }
 
@@ -118,7 +124,6 @@ button, a, input, select, textarea, .chord-badge, .btn-popover-inst, .lyrics-lin
   overflow-y: auto;
   overflow-x: hidden;
   background-color: var(--bg-viewport);
-  padding: 12px 12px 180px 12px;
   display: block;
   position: relative;
 }
@@ -141,10 +146,6 @@ button, a, input, select, textarea, .chord-badge, .btn-popover-inst, .lyrics-lin
 
 /* Modo Zurdos para Mástil */
 .fretboard-left-handed {
-  transform: scaleX(-1);
-}
-
-.fretboard-left-handed .fret-marker-label {
   transform: scaleX(-1);
 }
 
@@ -230,30 +231,6 @@ button, a, input, select, textarea, .chord-badge, .btn-popover-inst, .lyrics-lin
 /* ==========================================================================
    Modo Atril / Stage Fullscreen Mode (Oculta absolutamente todo excepto la partitura)
    ========================================================================== */
-body.stage-mode-active #bottom-nav-container,
-body.stage-mode-active .bottom-nav-bar,
-body.stage-mode-active .bottom-dock,
-body.stage-mode-active #transport-container,
-body.stage-mode-active .song-info-strip {
-  display: none !important;
-}
-
-body.stage-mode-active .main-workspace {
-  padding-bottom: 0 !important;
-  margin-bottom: 0 !important;
-}
-
-body.stage-mode-active .score-viewport {
-  padding: 16px 20px 80px 20px !important;
-  background-color: var(--bg-app) !important;
-}
-
-body.stage-mode-active .lyrics-chords-container {
-  max-width: 1000px !important;
-  border-radius: 0 !important;
-  padding: 16px 20px 120px 20px !important;
-  box-shadow: none !important;
-}
 
 @media print {
   body, html {
@@ -304,13 +281,6 @@ body.stage-mode-active .lyrics-chords-container {
     page-break-after: always;
   }
 }
-.top-app-bar {
-  background: var(--bg-surface) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
-  border-bottom: 1px solid var(--border-subtle) !important;
-  box-shadow: var(--shadow-sm) !important;
-}
 .explore-search-input:focus {
   outline: none;
   border-color: var(--accent-primary);
@@ -322,94 +292,20 @@ body.stage-mode-active .lyrics-chords-container {
   border: 1px solid var(--border-strong);
   border-radius: 24px;
 }
-.tool-card {
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
-  border: 1px solid rgba(255,255,255,0.05) !important;
-}
-.tool-card:hover {
-  transform: translateY(-4px) scale(1.02) !important;
-  box-shadow: 0 12px 30px rgba(0, 229, 255, 0.2) !important;
-  border-color: rgba(0, 229, 255, 0.5) !important;
-}
-.tool-glass-card.collapsed > *:not(.tool-card-head) {
-  display: none !important;
-}
-.tool-glass-card .collapse-icon {
-  transition: transform 0.3s ease;
-  font-size: 12px;
-  opacity: 0.7;
-}
-.tool-glass-card.collapsed .collapse-icon {
-  transform: rotate(-90deg);
-}
-.btn-card-fullscreen {
-  background: rgba(255,255,255,0.1);
-  border: none;
-  color: white;
-  border-radius: 4px;
-  padding: 4px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-.btn-card-fullscreen:hover {
-  background: rgba(255,255,255,0.25);
-}
-.tool-glass-card:fullscreen {
-  background: #0d0d14 !important;
-  padding: 40px !important;
-  border-radius: 0 !important;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.tool-glass-card:fullscreen > *:not(.tool-card-head) {
-  display: flex !important; /* Force expand in fullscreen */
-}
-.tool-glass-card:fullscreen .tool-card-head {
-  margin-bottom: 40px;
-}
-.tool-glass-card:fullscreen .collapse-icon {
-  display: none;
-}
 body { font-family: var(--font-sans); }
-h1, h2, h3, .song-card-title, .lyrics-song-title { font-family: var(--font-sans); letter-spacing: 0; }
+h1,
+h2,
+h3,
+.song-card-title  { font-family: var(--font-sans); letter-spacing: 0; }
 button, input, select, textarea { font: inherit; }
-input, textarea, .lyrics-line { user-select: text; }
+input,
+textarea  { user-select: text; }
 :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .app-root { height: 100dvh; width: 100%; }
 .main-workspace { min-height: 0; }
-
-
-
-.player-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; width: 100%; }
 #alphatab { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; overflow: auto; background: #fcfbf8; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); border: 1px solid var(--border-subtle); padding: 20px; }
 
 @media print {
-  body * { visibility: hidden; }
-  #alphatab,
-  #alphatab *,
-  #lyrics-chords-container,
-  #lyrics-chords-container * { visibility: visible; }
-  #alphatab {
-    position: absolute;
-    left: 0;
-    top: 0;
-    box-shadow: none;
-    border: none;
-  }
-  #lyrics-chords-container {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-  }
-  .lyrics-top-hud,
-  .player-bottom-nav,
-  .autoScrollOverlay,
-  .sidebar { display: none !important; }
+  #alphatab { border: none; box-shadow: none; }
 }

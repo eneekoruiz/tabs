@@ -344,7 +344,7 @@ for (const width of [375, 768, 1440]) {
     await page.keyboard.press('Enter');
     await expect(popover.locator('.piano-svg')).toBeVisible();
     await expect(popover.locator('[data-active="true"]')).toHaveCount(4);
-    await popover.locator('#btnVoicingNext').click();
+    await popover.locator('[data-voicing="1"]').click();
     await expect(popover.locator('[data-active="true"]')).toHaveCount(4);
     const active = await popover.locator('[data-active="true"]').evaluateAll(nodes => nodes.map(node => ({ key: node.dataset.note, oct: Number(node.dataset.oct) })));
     expect(active.map(note => 12 * (note.oct + 1) + pitchClass(note.key)).sort((a, b) => a - b)).toEqual([64, 67, 71, 72]);

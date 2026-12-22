@@ -4,7 +4,6 @@
  */
 
 import { audioFeedback } from '../../audio/AudioFeedback.js';
-import { toast } from '../Toast.js';
 
 export class MetronomeTool {
   constructor(getAudioContext) {
@@ -51,7 +50,6 @@ export class MetronomeTool {
       const calculatedBpm = Math.round(60000 / avgInterval);
       if (calculatedBpm >= 30 && calculatedBpm <= 280) {
         this.setBpm(calculatedBpm, container);
-        toast.show(`TAP Tempo: ${calculatedBpm} BPM`, 'info', 600);
       }
     }
   }
@@ -60,10 +58,8 @@ export class MetronomeTool {
     this.isRunning = !this.isRunning;
     if (this.isRunning) {
       this.start(container);
-      toast.show(`Metrónomo: ${this.bpm} BPM (${this.timeSignature})`, 'info', 800);
     } else {
       this.stop(container);
-      toast.show('Metrónomo detenido', 'info', 700);
     }
     this.updateUI(container);
   }

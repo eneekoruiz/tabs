@@ -175,8 +175,8 @@ export class SmartLooperEngine {
     if (song && song.title && elapsedMinutes > 0) {
       practiceTrackerService.recordSession({
         songTitle: song.title,
-        minutes: elapsedMinutes,
-        speedTrainerTarget: Math.round(this.currentSpeed * 100)
+        artist: song.artist,
+        minutes: elapsedMinutes
       });
     }
 

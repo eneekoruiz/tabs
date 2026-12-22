@@ -262,11 +262,6 @@ export class GigRecorder {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    toast.show(
-      'Descargando ' + (this.latestRecordingIsVideo ? 'video' : 'audio') + ' de la toma...',
-      'success',
-      1000
-    );
   }
 
   formatTime(seconds) {

@@ -47,6 +47,26 @@ export function parseChord(value) {
     required, key: `${match[1]}${suffix}${match[3] ? `/${match[3]}` : ''}` };
 }
 
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+// Cuántas letras sube cada intervalo: una tercera menor es siempre "dos letras más".
+const LETTER_STEPS = { 0: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 13: 1, 14: 1, 15: 1, 17: 3 };
+
+/** Notas que lleva el acorde, de la fundamental a la extensión y con el bajo aparte al principio. */
+export function chordNoteNames(value) {
+  const spec = parseChord(value);
+  if (!spec) return [];
+  const rootLetter = LETTERS.indexOf(spec.root[0]);
+  const names = spec.intervals.map(interval => {
+    const steps = spec.suffix === 'dim7' && interval === 9 ? 6 : LETTER_STEPS[interval];
+    const letter = (rootLetter + steps) % 7;
+    const shift = mod12(spec.rootPc + interval - NATURAL[letter] + 6) - 6;
+    // Una doble alteración es correcta en teoría, pero en el atril se lee peor que su nota real.
+    return Math.abs(shift) > 1 ? CHROMATIC_SCALE_SHARPS[mod12(spec.rootPc + interval)] : LETTERS[letter] + (shift > 0 ? '#' : shift < 0 ? 'b' : '');
+  });
+  return spec.bass ? [spec.bass, ...names.filter(name => notePitchClass(name) !== spec.bassPc)] : names;
+}
+
 export function chordPitches(chord, instrument) {
   if (!chord || !STRING_TUNINGS[instrument]) return [];
   return chord.frets.flatMap((fret, index) => fret >= 0 ? [STRING_TUNINGS[instrument][index] + fret] : []);

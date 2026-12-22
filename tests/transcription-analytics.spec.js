@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { waitForSong, openSongOptions , openToolCatalogAdvanced } from './helpers/journeys.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -105,42 +106,48 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
     await expect(page.locator('.lyrics-song-title')).toContainText('Idea Transcrita');
   });
 
-  test('3. Panel de Rendimiento & Analíticas del Músico (Dashboard)', async ({ page }) => {
-    // Ir a pestaña de Herramientas y abrir Analíticas
+  test('3. Tu práctica: empieza a cero, cuenta lo que se toca y abre las canciones', async ({ page }) => {
+    // Sin haber tocado nada no se inventan minutos, rachas ni canciones.
     await page.click('button[data-tab="tools"]');
     await openToolCatalogAdvanced(page);
     await page.click('.premium-list-item[data-tool="analytics"] [data-preview-action="open-full"]');
-
-    const modal = page.locator('#modal-practice-analytics');
-    await expect(modal).toBeVisible();
-    await expect(page.locator('.analytics-badge')).toContainText('PRACTICE INTELLIGENCE');
-
-    // Verificar KPIs
-    await expect(page.locator('#lblKpiTotalHours')).toBeVisible();
-    await expect(page.locator('#lblKpiStreak')).toContainText('Días');
-
-    // Verificar gráfico semanal con 7 columnas
-    const bars = page.locator('.bar-chart-col');
-    await expect(bars).toHaveCount(7);
-
-    // Verificar mapa de calor de 30 días
-    const heatmapCells = page.locator('.heatmap-cell');
-    await expect(heatmapCells).toHaveCount(30);
-
-    await page.locator('#toolAdvanced > summary').click();
-    // Verificar lista de top canciones y logros
-    await expect(page.locator('.top-song-row').first()).toBeVisible();
-    await expect(page.locator('.milestone-badge-card').first()).toBeVisible();
-
-    // Cerrar modal
+    const sheet = page.locator('#practiceSheet');
+    await expect(sheet.getByRole('dialog')).toBeVisible();
+    await expect(sheet.locator('.practice-empty')).toBeVisible();
+    await expect(sheet.locator('.practice-figures')).toHaveCount(0);
     await page.click('#btnCloseAnalytics');
-    await expect(modal).not.toBeVisible();
+    await expect(sheet).toHaveCount(0);
+
+    // Con dos sesiones reales salen sus minutos y nada más.
+    await page.evaluate(async () => {
+      const { practiceTrackerService } = await import('/src/data/PracticeTrackerService.js');
+      practiceTrackerService.recordSession({ songTitle: 'Blackbird', artist: 'The Beatles', minutes: 12 });
+      practiceTrackerService.recordSession({ songTitle: 'Let It Be', artist: 'The Beatles', minutes: 5 });
+      const { events } = await import('/src/core/EventBus.js');
+      events.emit('analytics:open');
+    });
+    await expect(sheet.locator('.practice-figures dd').first()).toHaveText('17 min');
+    const days = sheet.locator('.practice-day');
+    await expect(days).toHaveCount(14);
+    await expect(sheet.locator('.practice-day i')).toHaveCount(1);
+    await expect(sheet.locator('.practice-reading')).toContainText('17 min');
+    await days.first().click();
+    await expect(sheet.locator('.practice-reading')).toContainText('Nada');
+    const songs = sheet.locator('.practice-songs [data-song]');
+    await expect(songs).toHaveCount(2);
+    await expect(songs.first()).toContainText('Blackbird');
+    const audit = await new AxeBuilder({ page }).include('#practiceSheet').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(audit.violations).toEqual([]);
+
+    // Tocar una canción de la lista la abre.
+    await songs.first().click();
+    await waitForSong(page);
+    await expect(page.locator('.lyrics-song-title')).toContainText('Blackbird');
   });
 
   test('4. Respaldo Cifrado y Sincronización (Exportación / Importación 1-Clic)', async ({ page }) => {
     // Ir a pestaña de Ajustes
     await page.click('button[data-tab="settings"]');
-    await page.locator('#settingsAdvanced > summary').click();
     await page.waitForTimeout(300);
 
     // Verificar botón de exportar respaldo blindado
@@ -153,9 +160,9 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
     await btnDashboard.click();
 
     // Debe abrir el modal de analíticas
-    await expect(page.locator('#modal-practice-analytics')).toBeVisible();
+    await expect(page.locator('#practiceSheet')).toBeVisible();
     await page.click('#btnCloseAnalytics');
-    await expect(page.locator('#modal-practice-analytics')).not.toBeVisible();
+    await expect(page.locator('#practiceSheet')).not.toBeVisible();
 
     // Probar restauración con payload seguro estructurado
     const restoreResult = await page.evaluate(async () => {
@@ -192,8 +199,7 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
     // Verificar que el perfil refleje los datos restaurados
     await page.click('button[data-tab="explore"]');
     await page.click('button[data-tab="settings"]');
-    await page.locator('#settingsAdvanced > summary').click();
-    await expect(page.locator('.settings-user-name')).toContainText('Músico Restaurado PRO');
+    await expect(page.locator('#inpSettingsName')).toHaveValue('Músico Restaurado PRO');
   });
 
   test('5. Acceso Rápido a Transcripción y Analíticas desde el Menú de Opciones de Canción', async ({ page }) => {
@@ -216,7 +222,7 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
     // Abrir Analíticas desde Opciones
     await openSongOptions(page, { advanced: true });
     await page.click('#btnOpenAnalyticsQuick');
-    await expect(page.locator('#modal-practice-analytics')).toBeVisible();
+    await expect(page.locator('#practiceSheet')).toBeVisible();
     await page.click('#btnCloseAnalytics');
   });
 

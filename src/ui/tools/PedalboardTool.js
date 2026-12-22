@@ -4,6 +4,7 @@
  * Pedales boutique con footswitches iluminados, knobs analógicos interactivos y medidor VU.
  */
 
+import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
 import { state } from '../../core/State.js';
@@ -305,16 +306,14 @@ export class PedalboardTool extends Component {
           this.engine.stopLiveInput();
           liveBtn.classList.remove('active');
           liveBtn.innerHTML = '<span class="mic-dot"></span> 🎙️ ACTIVAR ENTRADA (GUITARRA / MIC)';
-          toast.show('Entrada de audio desactivada', 'info');
         } else {
           const started = await this.engine.startLiveInput();
           if (!started || !liveBtn.isConnected) return;
           liveBtn.classList.add('active');
           liveBtn.innerHTML = '<span class="mic-dot pulse"></span> 🔴 ENTRADA EN VIVO ACTIVA';
-          toast.show('¡Procesador DSP activo! Toca tu guitarra o canta.', 'success');
         }
       } catch (err) {
-        toast.show('Error accediendo al micrófono: ' + err.message, 'error');
+        toast.show(describeMicrophoneProblem(err), 'error');
       } finally {
         liveBtn.disabled = false;
         liveBtn.setAttribute('aria-pressed', String(this.engine.isActive));
@@ -333,7 +332,6 @@ export class PedalboardTool extends Component {
         const preset = e.currentTarget.dataset.preset;
         this.engine.applyPreset(preset);
         this.open(this.currentHost || '#pedalboard-modal-container');
-        toast.show(`Preset cargado: ${this._getPresetDisplayName(preset)}`, 'info');
       });
     });
 

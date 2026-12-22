@@ -1,0 +1,33 @@
+/* Tu práctica: tres cifras, las dos últimas semanas y las canciones que más se tocan. */
+.practice-empty { margin: 20px 0 18px; color: var(--tc-ink-2); font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
+
+.practice-figures { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 22px; margin: 18px 0 26px; }
+.practice-figures dt { color: var(--tc-ink-3); font-size: .86rem; }
+.practice-figures dd { margin: 2px 0 0; font: 600 1.5rem/1.2 var(--tc-serif); letter-spacing: -.012em; }
+.practice-figures small { display: block; color: var(--tc-ink-3); font: 400 .82rem/1.3 var(--tc-sans); letter-spacing: 0; }
+
+.practice-chart { --practice-bar: var(--tc-pencil); margin: 0; }
+/* En los temas oscuros, el lápiz es demasiado claro para una mancha de color grande. */
+body.theme-charcoal .practice-chart { --practice-bar: #e8744c; }
+body.theme-amber .practice-chart { --practice-bar: #d67f00; }
+.practice-chart figcaption { margin-bottom: 18px; color: var(--tc-ink-3); font-size: .92rem; }
+.practice-plot { position: relative; height: 140px; margin: 0 0 30px 32px; }
+
+.practice-line { position: absolute; right: 0; bottom: calc(var(--at) * 100%); left: 0; border-top: 1px solid var(--tc-line); }
+.practice-line b { position: absolute; top: -.72em; right: calc(100% + 8px); color: var(--tc-ink-3); font: 500 .8rem/1.4 var(--tc-sans); font-variant-numeric: tabular-nums; }
+
+.practice-bars { position: absolute; inset: 0; display: flex; border-bottom: 1.5px solid var(--tc-ink-3); }
+/* Se toca toda la columna, no solo la barra. */
+.practice-day { position: relative; flex: 1 1 0; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--tc-ink-3); cursor: pointer; }
+.practice-day i { position: absolute; right: 0; bottom: 0; left: 0; width: min(62%, 22px); height: max(3px, calc(var(--value) * 100%)); margin-inline: auto; border-radius: 4px 4px 0 0; background: var(--practice-bar); }
+.practice-day span { position: absolute; top: calc(100% + 6px); right: 0; left: 0; font-size: .8rem; line-height: 1.4; text-align: center; }
+.practice-day[aria-pressed="true"] span { color: var(--tc-ink); font-weight: 700; }
+.practice-reading { min-height: 1.5em; color: var(--tc-ink-2); font-size: .95rem; line-height: 1.5; }
+.practice-reading strong { color: var(--tc-ink); font-weight: 600; }
+
+.practice-songs { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--tc-line); }
+.practice-songs h3 { margin-bottom: 4px; color: var(--tc-ink-3); font: italic 500 1.05rem/1.3 var(--tc-serif); }
+.practice-songs .song-action-row > span { flex: 1; min-width: 0; }
+.practice-songs .song-action-row b { flex: none; color: var(--tc-ink-2); font-size: .95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) { .practice-day:hover { background: var(--tc-paper-2); } }

@@ -1,109 +1,94 @@
 /**
- * @file HandsFreeController.js
- * @description Controlador de voz (Web Speech API) y gestos para mantener las manos en el instrumento.
+ * Control por voz con el reconocimiento del navegador, para no soltar el instrumento.
+ *
+ * Solo obedece frases cortas y completas («para», «más rápido»). El micrófono también oye
+ * la canción: si bastara con que la frase contuviera la palabra, cualquier verso con un
+ * «para» detendría el scroll.
  */
-
 import { events } from '../core/EventBus.js';
+
+const COMMANDS = [
+  ['play', /^(?:tocar|toca|empieza|empezar|vale|sigue|seguir|play|dale|arranca|scroll)$/],
+  ['pause', /^(?:para|parar|stop|pausa|quieto|espera|detente)$/],
+  ['faster', /^(?:mas rapido|rapido|acelera|sube la velocidad)$/],
+  ['slower', /^(?:mas lento|mas despacio|lento|despacio|frena|baja la velocidad)$/],
+  ['up', /^(?:sube(?: el)? tono|subir(?: el)? tono|sube un semitono|mas agudo)$/],
+  ['down', /^(?:baja(?: el)? tono|bajar(?: el)? tono|baja un semitono|mas grave)$/],
+  ['metronome', /^(?:metronomo|(?:pon|quita|apaga|enciende)(?: el)? metronomo)$/],
+  ['top', /^(?:al principio|desde el principio|arriba|vuelve arriba|otra vez)$/],
+  ['next', /^(?:siguiente|siguiente cancion|la siguiente|otra cancion)$/],
+  ['previous', /^(?:anterior|cancion anterior|la anterior)$/],
+];
+
+export const VOICE_HELP = '«toca», «para», «más rápido», «más lento», «sube el tono», «metrónomo», «al principio»';
+
+/** Orden que corresponde a lo dicho, o null si no es una orden clara. */
+export function parseVoiceCommand(transcript) {
+  const text = String(transcript || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:oye|ey|hey|por favor) /, '').replace(/ por favor$/, '');
+  return COMMANDS.find(([, pattern]) => pattern.test(text))?.[0] || null;
+}
+
+const EVENTS = {
+  play: ['song:play'], pause: ['song:pause'],
+  faster: ['song:stepScrollRate', 1], slower: ['song:stepScrollRate', -1],
+  up: ['song:transpose', 1], down: ['song:transpose', -1],
+  metronome: ['song:toggleMetronome'], top: ['song:toStart'],
+  next: ['setlist:step', 1], previous: ['setlist:step', -1],
+};
 
 export class HandsFreeController {
   constructor() {
-    this.recognition = null;
     this.isListening = false;
-    this.manualStop = false;
-    this.permissionDenied = false;
     this.restartTimer = null;
-    this.permissionWarningShown = false;
-    this._initSpeechRecognition();
+    this.recognition = null;
   }
 
-  _initSpeechRecognition() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn('[HandsFreeController] Web Speech API no está soportada en este navegador.');
-      return;
-    }
+  get isSupported() {
+    return typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
 
-    this.recognition = new SpeechRecognition();
-    this.recognition.continuous = true;
-    this.recognition.interimResults = false;
-    this.recognition.lang = 'es-ES'; // Podría ser dinámico
-
-    this.recognition.onresult = (event) => {
-      const last = event.results.length - 1;
-      const command = event.results[last][0].transcript.trim().toLowerCase();
-      console.log('[HandsFreeController] Comando de voz detectado:', command);
-      this._parseCommand(command);
+  /** Empieza a escuchar. Devuelve false si el navegador no sabe hacerlo. */
+  start() {
+    if (this.isListening) return true;
+    if (!this.isSupported) return false;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new Recognition();
+    this.recognition = recognition;
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'es-ES';
+    recognition.onresult = event => {
+      const result = event.results[event.results.length - 1];
+      const command = parseVoiceCommand(result?.[0]?.transcript);
+      if (!command) return;
+      events.emit('handsFree:command', command);
+      events.emit(...EVENTS[command]);
     };
-
-    this.recognition.onerror = (event) => {
-      const error = event?.error || 'unknown';
-      if (error === 'not-allowed' || error === 'service-not-allowed') {
-        this.permissionDenied = true;
-        this.isListening = false;
-        clearTimeout(this.restartTimer);
-        if (!this.permissionWarningShown) {
-          this.permissionWarningShown = true;
-          console.warn('[HandsFreeController] El navegador no ha concedido permiso para la escucha activa.');
-          events.emit('handsFree:permissionDenied');
-        }
-        return;
-      }
-      // Los errores transitorios no deben llenar la consola mientras el
-      // reconocimiento intenta recuperarse en segundo plano.
-      console.warn('[HandsFreeController] Reconocimiento temporalmente no disponible:', error);
+    recognition.onerror = event => {
+      if (event?.error !== 'not-allowed' && event?.error !== 'service-not-allowed') return;
+      this.stop();
+      events.emit('handsFree:permissionDenied');
     };
-
-    this.recognition.onend = () => {
-      if (!this.isListening || this.manualStop || this.permissionDenied) return;
-      // Algunos motores finalizan la sesión aunque continuous sea true.
-      // Reintentamos con una pequeña pausa para evitar carreras start/stop.
+    // Safari y Chrome cierran la sesión cada pocos segundos aunque continuous sea true.
+    recognition.onend = () => {
+      if (!this.isListening || this.recognition !== recognition) return;
       clearTimeout(this.restartTimer);
       this.restartTimer = setTimeout(() => {
-        if (!this.isListening || this.manualStop || this.permissionDenied) return;
-        try { this.recognition.start(); } catch (_) { /* ya estaba iniciada */ }
+        if (this.isListening && this.recognition === recognition) { try { recognition.start(); } catch { /* ya estaba en marcha */ } }
       }, 180);
     };
-  }
-
-  start() {
-    if (!this.recognition || this.isListening) return;
-    this.manualStop = false;
-    this.permissionDenied = false;
-    this.permissionWarningShown = false;
     this.isListening = true;
-    try {
-      this.recognition.start();
-    } catch (error) {
-      this.isListening = false;
-      console.warn('[HandsFreeController] No se pudo iniciar la escucha activa:', error?.message || error);
-      return;
-    }
-    console.log('[HandsFreeController] Escucha activa iniciada.');
-    events.emit('handsFree:started');
+    try { recognition.start(); } catch { this.isListening = false; this.recognition = null; return false; }
+    return true;
   }
 
   stop() {
-    if (!this.recognition || !this.isListening) return;
-    this.manualStop = true;
-    this.isListening = false;
     clearTimeout(this.restartTimer);
-    try { this.recognition.stop(); } catch (_) { /* ya estaba detenida */ }
-    console.log('[HandsFreeController] Escucha detenida.');
-    events.emit('handsFree:stopped');
-  }
-
-  _parseCommand(command) {
-    if (command.includes('tocar') || command.includes('play')) {
-      events.emit('song:play');
-    } else if (command.includes('parar') || command.includes('stop')) {
-      events.emit('song:pause');
-    } else if (command.includes('subir tono') || command.includes('sube el tono')) {
-      events.emit('song:transpose', 1);
-    } else if (command.includes('bajar tono') || command.includes('baja el tono')) {
-      events.emit('song:transpose', -1);
-    } else if (command.includes('metrónomo')) {
-      events.emit('metronome:toggle');
-    }
+    this.isListening = false;
+    const { recognition } = this;
+    this.recognition = null;
+    try { recognition?.stop(); } catch { /* ya estaba parada */ }
   }
 }
 

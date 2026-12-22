@@ -66,14 +66,10 @@ class ChordEngine {
     return this.renderChordSVG(chordName, { instrument, voicingIndex });
   }
 
-  renderChordSVG(chordName, { instrument = this.currentInstrument, isLeftHanded = this.isLeftHanded, voicingIndex = 0, displayName = null } = {}) {
+  renderChordSVG(chordName, { instrument = this.currentInstrument, isLeftHanded = this.isLeftHanded, voicingIndex = 0, displayName = null, bare = false, noteName } = {}) {
     if (!['guitar', 'ukulele', 'piano'].includes(instrument)) return '<div class="chord-not-found">Instrumento no disponible</div>';
-    if (instrument === 'piano') {
-      return ChordSvgRenderer.renderPiano(chordName, voicingIndex, displayName);
-    } else if (instrument === 'ukulele') {
-      return ChordSvgRenderer.renderUkulele(chordName, isLeftHanded, voicingIndex, displayName);
-    }
-    return ChordSvgRenderer.renderGuitar(chordName, isLeftHanded, voicingIndex, displayName);
+    if (instrument === 'piano') return ChordSvgRenderer.renderPiano(chordName, { voicingIndex, displayName, bare, noteName });
+    return ChordSvgRenderer.renderStrings(chordName, { instrument, isLeftHanded, voicingIndex, displayName, bare });
   }
 
   auditionChord(chordName, instrument = this.currentInstrument, voicingIndex = 0) {

@@ -254,7 +254,7 @@ export class PlayAlongView {
   }
 
   _diagram(chord) {
-    try { return chordEngine.renderChordSVG(chord, { instrument: this.prefs.instrument, displayName: '' }); } catch { return ''; }
+    try { return chordEngine.renderChordSVG(chord, { bare: true, instrument: this.prefs.instrument, displayName: '' }); } catch { return ''; }
   }
 
   _sheetHtml() {

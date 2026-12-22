@@ -1,191 +1,105 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('🖥️ Chord Popover Desktop Positioning, Piano Interaction & Scroll Auto-Dismiss', () => {
-  test.use({
-    viewport: { width: 1280, height: 800 },
-    isMobile: false
-  });
+// La ficha del acorde en un ordenador: al lado de la letra, con el teclado y el ratón.
+test.describe('Ficha del acorde en pantalla ancha', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, serviceWorkers: 'block' });
 
-  let consoleErrors = [];
-
+  let problems = [];
   test.beforeEach(async ({ page }) => {
-    consoleErrors = [];
-    page.on('console', msg => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-    page.on('pageerror', err => consoleErrors.push(err.message));
-
+    problems = [];
+    page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
+    page.on('pageerror', error => problems.push(error.message));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.bottom-nav-bar', { timeout: 15000 });
-
-    // Cargar directamente Bohemian Rhapsody en el visor de letras y cambiar a la vista player
+    await page.waitForSelector('.discovery-song-card', { timeout: 20_000 });
     await page.evaluate(async () => {
       const { events } = await import('./src/core/EventBus.js');
       events.emit('ui:switchTab', 'player');
       events.emit('ui:loadLyricsSong', {
-        title: 'Bohemian Rhapsody',
-        artist: 'Queen',
-        lyricsChords: '[Verse 1]\n[Bb]Mama, just [Gm]killed a man\nPut a [Cm]gun against his head, pulled my [F7]trigger, now he is dead',
-        data: ''
+        title: 'Canción de prueba', artist: 'Tradicional', data: '',
+        lyricsChords: `[Verse 1]\n${'[Bb]Mira, ya [Gm]viene el alba\nPor la [Cm]orilla del río, cantando [F7]sola\n'.repeat(14)}`,
       });
     });
-
-    await page.waitForSelector('.lyrics-chords-container', { timeout: 10000 });
-    await page.waitForSelector('.chord-badge', { timeout: 10000 });
+    await page.waitForSelector('#lyricsBodyContent .chord-badge', { timeout: 10_000 });
   });
 
-  test.afterEach(async () => {
-    const realErrors = consoleErrors.filter(e => !e.includes('Failed to load resource') && !e.includes('favicon') && !e.includes('isExternalMethodAvailable'));
-    expect(realErrors, `Errores de consola: ${realErrors.join(', ')}`).toEqual([]);
+  test.afterEach(() => {
+    expect(problems.filter(text => !/Failed to load resource|favicon|isExternalMethodAvailable/.test(text))).toEqual([]);
   });
 
-  test('1. En Desktop, el modal de acorde se acopla lateralmente a la derecha sin tapar la letra', async ({ page }) => {
-    // Localizar el acorde Cm en la letra (el acorde del reporte de usuario)
-    const cmBadge = page.locator('.chord-badge[data-chord="Cm"]').first();
-    await expect(cmBadge).toBeVisible();
-    await cmBadge.click();
+  const open = async (page, index = 0) => {
+    const badge = page.locator('#lyricsBodyContent .chord-badge[data-chord="Cm"]').nth(index);
+    await badge.click();
+    const card = page.locator('#chordPopoverCard');
+    await expect(card).toHaveClass(/is-open/);
+    return { badge, card };
+  };
 
-    // El popover card debe aparecer
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
-
-    // Obtener la posición del popover en pantalla
-    const popoverBox = await popover.boundingBox();
-    expect(popoverBox).not.toBeNull();
-
-    // En Desktop (1280px): debe estar flotando lateralmente a la derecha (> 900px)
-    expect(popoverBox.x + popoverBox.width).toBeGreaterThan(950);
-    // Y anclado en la parte superior (top <= 120px)
-    expect(popoverBox.y).toBeLessThanOrEqual(120);
-
-    // Comprobar que la letra en el centro de la pantalla permanece 100% visible
-    const lyricLine = page.locator('.lyrics-line').first();
-    await expect(lyricLine).toBeVisible();
-  });
-
-  test('2. Modo Piano: Texto de ayuda dinámico, teclas interactivas con feedback visual y sonido parejo', async ({ page }) => {
-    // Abrir modal de Cm
-    const cmBadge = page.locator('.chord-badge[data-chord="Cm"]').first();
-    await cmBadge.click();
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
-
-    // Inicialmente en guitarra, el hint dice "cuerda"
-    const hint = popover.locator('.chord-popover-interactive-hint span');
-    await expect(hint).toContainText('cuerda');
-
-    // Cambiar a pestaña Piano usando force: true para evitar scroll artificial de Playwright
-    const pianoTab = popover.locator('.btn-popover-inst[data-popinst="piano"]');
-    await pianoTab.click({ force: true });
-    await expect(pianoTab).toHaveClass(/active/);
-
-    // El texto de ayuda cambia dinámicamente a "tecla"
-    await expect(hint).toContainText('tecla');
-
-    // Deben existir teclas interactivas de piano (.chord-interactive-key)
-    const interactiveKeys = popover.locator('.chord-interactive-key');
-    const keyCount = await interactiveKeys.count();
-    expect(keyCount).toBeGreaterThan(12);
-
-    // Pulsar una tecla del piano y verificar que no genera errores
-    const firstKey = interactiveKeys.first();
-    await firstKey.click({ force: true });
-
-    // Audicionar acorde Cm en piano (comprobar síntesis acústica calibrada)
-    const auditionBtn = popover.locator('#btnAuditionPopoverChord');
-    await auditionBtn.click({ force: true });
-  });
-
-  test('3. Auto-Dismiss al hacer scroll: se cierra al deslizar en la letra, pero NO al scrollear dentro del modal', async ({ page }) => {
-    // Abrir modal de Cm
-    const cmBadge = page.locator('.chord-badge[data-chord="Cm"]').first();
-    await cmBadge.click();
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
-
-    // Desplegar el acordeón de voicings
-    const foldBtn = popover.locator('#btnToggleVoicingsFold');
-    if (await foldBtn.isVisible()) {
-      await foldBtn.click({ force: true });
-      const drawer = popover.locator('#voicingsCollapsibleDrawer');
-      await expect(drawer).not.toHaveClass(/is-folded/);
-
-      // Scrollear dentro del cajón de voicings NO debe cerrar el modal
-      await drawer.evaluate(el => el.dispatchEvent(new Event('scroll', { bubbles: true })));
-      await page.waitForTimeout(250);
-      await expect(popover).toBeVisible();
-    }
-
-    // Esperar a que pase el período de gracia inicial de montaje (180ms)
-    await page.waitForTimeout(250);
-
-    // Ahora simular desplazamiento del usuario en el viewport de la letra (.score-viewport)
-    await page.evaluate(() => {
-      const vp = document.querySelector('.score-viewport') || document.querySelector('.lyrics-chords-container');
-      if (vp) {
-        vp.scrollTop = 200;
-        vp.dispatchEvent(new Event('scroll', { bubbles: false }));
-      }
+  test('se queda a un lado y no tapa ni el acorde ni su verso', async ({ page }) => {
+    const { badge, card } = await open(page);
+    await page.waitForTimeout(350);
+    // La caja del verso ocupa todo el ancho: lo que cuenta es hasta dónde llega el texto.
+    const line = await page.locator('.lyrics-line').nth(1).evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      const right = Math.max(...[...element.children].map(child => child.getBoundingClientRect().right));
+      return { x, y, width: Math.min(width, right - x), height };
     });
-    await page.waitForTimeout(300);
-
-    // El modal debe haberse cerrado automáticamente porque se sobreentiende que el usuario continuó
-    await expect(popover).toHaveCount(0);
+    const [box, chord] = await Promise.all([card.boundingBox(), badge.boundingBox()]);
+    const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    expect(overlaps(box, chord)).toBe(false);
+    expect(overlaps(box, line)).toBe(false);
+    expect(box.x + box.width).toBeLessThanOrEqual(1280);
+    expect(box.y + box.height).toBeLessThanOrEqual(800);
   });
 
-  test('4. Stepper rápido de voicings y modo Arpegio interactivo', async ({ page }) => {
-    // Abrir modal de Cm
-    const cmBadge = page.locator('.chord-badge[data-chord="Cm"]').first();
-    await cmBadge.click();
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
-
-    // Comprobar stepper rápido presente
-    const stepper = popover.locator('#popoverVoicingStepper');
-    await expect(stepper).toBeVisible();
-
-    const titleEl = popover.locator('#voicingStepperTitle');
-    await expect(titleEl).toContainText('1');
-
-    // Pulsar flecha siguiente (Next Voicing)
-    const nextBtn = popover.locator('#btnVoicingNext');
-    await nextBtn.click({ force: true });
-    await expect(titleEl).toContainText('2');
-
-    // Botón de Arpegio presente y funcional
-    const arpeggioBtn = popover.locator('#btnArpeggiatePopoverChord');
-    await expect(arpeggioBtn).toBeVisible();
-    await arpeggioBtn.click({ force: true });
-
-    // El botón debe recibir clase pulsante temporal
-    await page.waitForTimeout(100);
-    // Verificar que no se produjeron errores en la síntesis de arpegio
-    await expect(popover).toBeVisible();
+  test('el piano se toca tecla a tecla y la ayuda cambia con el instrumento', async ({ page }) => {
+    const { card } = await open(page);
+    const hint = card.locator('.chord-card-hint');
+    await expect(hint).toHaveText('Toca una cuerda para oírla');
+    await card.locator('[data-popinst="piano"]').click();
+    await expect(card.locator('[data-popinst="piano"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(hint).toHaveText('Toca una tecla para oírla');
+    const keys = card.locator('.chord-interactive-key');
+    expect(await keys.count()).toBeGreaterThan(12);
+    // Las notas del acorde llevan su nombre encima: C, E♭ y G.
+    expect(await card.locator('.piano-key-name').allTextContents()).toEqual(expect.arrayContaining(['C', 'G']));
+    await keys.first().click();
+    await card.locator('#btnAuditionPopoverChord').click();
+    await expect(card).toBeVisible();
   });
 
-  test('5. Atajo de teclado Escape y Clic Fuera cierran el modal', async ({ page }) => {
-    // Abrir modal de Cm
-    const cmBadge = page.locator('.chord-badge[data-chord="Cm"]').first();
-    await cmBadge.click();
-    const popover = page.locator('#chordPopoverCard');
-    await expect(popover).toBeVisible();
+  test('sigue abierta al mover la ficha y se cierra al seguir leyendo', async ({ page }) => {
+    const { card } = await open(page);
+    await card.locator('#popoverDiagramBox').click();
+    await expect(card).toBeVisible();
+    await page.mouse.move(300, 500);
+    await page.mouse.wheel(0, 240);
+    await expect(card).toHaveCount(0);
+  });
 
-    // Esperar buffer de apertura (160ms)
-    await page.waitForTimeout(200);
+  test('las flechas recorren las posiciones y el arpegio suena sin cerrar', async ({ page }) => {
+    const { card } = await open(page);
+    const positions = card.locator('[data-voicing]');
+    expect(await positions.count()).toBeGreaterThan(1);
+    await page.keyboard.press('ArrowRight');
+    await expect(positions.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await expect(positions.first()).toHaveAttribute('aria-pressed', 'true');
+    await card.locator('#btnArpeggiatePopoverChord').click();
+    await expect(card.locator('.is-ringing').first()).toBeVisible();
+    await expect(card).toBeVisible();
+  });
 
-    // Pulsar tecla Escape
+  test('Escape devuelve el foco al acorde y tocar otro acorde cambia la ficha', async ({ page }) => {
+    const { badge, card } = await open(page);
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(150);
-    await expect(popover).toHaveCount(0);
-
-    // Abrir de nuevo y probar clic fuera
-    await cmBadge.click();
-    await expect(popover).toBeVisible();
-    await page.waitForTimeout(200);
-
-    // Clic fuera del modal (en la columna de la letra a la izquierda)
-    await page.mouse.click(200, 200);
-    await page.waitForTimeout(200);
-    await expect(popover).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await expect(badge).toBeFocused();
+    await open(page);
+    await page.locator('#lyricsBodyContent .chord-badge[data-chord="Gm"]').first().click();
+    await expect(card.locator('.chord-card-name')).toHaveText('Gm');
+    await page.locator('.lyrics-section-header').first().click();
+    await expect(card).toHaveCount(0);
   });
 });

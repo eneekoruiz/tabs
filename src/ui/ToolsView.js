@@ -13,7 +13,6 @@
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { chordEngine } from '../tools/ChordEngine.js';
-import { toast } from './Toast.js';
 import { trapModalFocus } from './ModalFocus.js';
 import { foldControls } from './ProgressiveDisclosure.js';
 import { MetronomeTool } from './tools/MetronomeTool.js';
@@ -87,6 +86,8 @@ export class ToolsView extends Component {
 
   initEvents() {
     this.registerUnsub(events.on('ui:openTool', (toolName) => {
+      // La práctica es una hoja: se abre encima de donde se esté, sin cambiar de pestaña.
+      if (toolName === 'analytics') { this.analyticsTool.open(); return; }
       const origin = document.querySelector('.nav-tab-btn.active')?.dataset.tab || (document.querySelector('#score-viewport.active-player-view') ? 'player' : null);
       events.emit('ui:switchTab', 'tools');
       this.openToolModal(toolName);
@@ -95,6 +96,7 @@ export class ToolsView extends Component {
   }
 
   openToolModal(toolName) {
+    if (toolName === 'analytics') { this.analyticsTool.open(); return; }
     const modalHost = this.container?.querySelector('#toolModalHost');
     if (!modalHost) return;
     if (this.activeToolModal && this.activeToolModal !== toolName) {
@@ -109,7 +111,7 @@ export class ToolsView extends Component {
     const previousFocusId = modalHost.contains(document.activeElement) ? document.activeElement.id : null;
     this.activeToolModal = toolName;
     const inline = !['arcade', 'spatial'].includes(toolName);
-    const externalIds = { bandroom:'bandroom-modal-container', stage:'stage-automation-modal-container', smart_band:'smart-band-modal-container', stems:'stems-modal-container', pedalboard:'pedalboard-modal-container', looper:'looper-modal-container', transcriber:'transcription-modal-container', analytics:'analytics-modal-container' };
+    const externalIds = { bandroom:'bandroom-modal-container', stage:'stage-automation-modal-container', smart_band:'smart-band-modal-container', stems:'stems-modal-container', pedalboard:'pedalboard-modal-container', looper:'looper-modal-container', transcriber:'transcription-modal-container' };
     if (inline && externalIds[toolName]) {
       const host = document.getElementById(externalIds[toolName]);
       if (host && host.parentElement !== modalHost) {
@@ -146,9 +148,6 @@ export class ToolsView extends Component {
         break;
       case 'transcriber':
         this.transcriberTool.open('#transcription-modal-container');
-        break;
-      case 'analytics':
-        this.analyticsTool.open('#analytics-modal-container');
         break;
       case 'vocal':
         modalHost.innerHTML = this.vocalCoachTool.renderModal();
@@ -229,7 +228,6 @@ export class ToolsView extends Component {
       capo:['.tool-panoramic-side','.tool-panoramic-layout','Tabla de transposición',this.capoCalcTool],
       circle:['.tool-panoramic-side','.tool-panoramic-layout','Guía de armonía',this.circleTool],
       looper:['.looper-section-card:nth-child(2)','.looper-modal-body','Aumentar velocidad por vuelta',this.smartLooperTool],
-      analytics:['.analytics-section-card:nth-of-type(4), .analytics-split-row','.analytics-modal-card','Actividad y logros',this.analyticsTool],
       pedalboard:['.pedals-rack-container','.modal-pedalboard-card','Ajustar cada efecto',this.pedalboardTool],
       smart_band:['.quick-progressions-row, .band-channel-box, .styles-grid','.smartband-modal-body','Progresiones y mezcla',this.smartBandTool],
       stems:['.stems-quick-presets','.stems-modal-body','Preajustes de las bandas',this.stemSeparatorTool]
@@ -264,8 +262,6 @@ export class ToolsView extends Component {
       this.smartLooperTool.close(document.querySelector('#looper-modal-container'));
     } else if (this.activeToolModal === 'transcriber') {
       this.transcriberTool.close(document.querySelector('#transcription-modal-container'));
-    } else if (this.activeToolModal === 'analytics') {
-      this.analyticsTool.close(document.querySelector('#analytics-modal-container'));
     } else if (this.activeToolModal === 'metronome') {
       this.metronomeTool.stop(this.container);
     } else if (this.activeToolModal === 'tuner') {
@@ -371,7 +367,6 @@ export class ToolsView extends Component {
         localStorage.setItem('app_accidental_preference', pref);
         events.emit('settings:accidentalsChanged', pref);
         this.openToolModal('dictionary');
-        toast.show(pref === 'flats' ? 'Notas unificadas en bemoles (♭)' : 'Notas unificadas en sostenidos (♯)', 'info', 800);
       });
     });
 
@@ -388,7 +383,6 @@ export class ToolsView extends Component {
     host.querySelector('#btnDictAudition')?.addEventListener('click', (e) => {
       const chord = e.currentTarget.dataset.chord;
       chordEngine.auditionChord(chord, this.chordDictTool.instrument);
-      toast.show(`Sonando ${chord}`, 'info', 600);
     });
   }
 

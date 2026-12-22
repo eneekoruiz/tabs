@@ -1,0 +1,731 @@
+/* La pantalla de una canción: cabecera, acordes, letra, pie, barra de abajo y su menú.
+   Es la hoja de un cancionero: papel, tinta y los acordes en lápiz rojo encima de la letra. */
+
+.score-viewport { padding-bottom: 0; background-color: var(--tc-card); }
+
+.lyrics-chords-container {
+  --lyrics-font-scale: 1;
+  --lyrics-font-size: 1.12rem;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 860px);
+  min-height: 100%;
+  margin: 0 auto;
+  /* Abajo queda aire para que el último verso pueda subir hasta media pantalla. */
+  padding: 6px 20px 32vh;
+  overflow-x: clip;
+  background: var(--tc-card);
+  color: var(--tc-ink);
+}
+
+/* La pista de canto necesita sitio para la columna de controles. */
+.lyrics-chords-container:has(.tc-stage) { width: min(100%, 1120px); }
+
+/* ---------- Cabecera ---------- */
+
+.song-head { padding-bottom: 12px; border-bottom: 1px solid var(--tc-line); }
+
+.song-head-bar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  margin-inline: -12px;
+}
+
+.song-head-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  cursor: pointer;
+}
+
+.song-head-btn.active { background: var(--tc-ink); color: var(--tc-card); }
+.song-head-tools { display: flex; }
+.song-head-titles { min-width: 0; padding-top: 8px; }
+
+.lyrics-song-title {
+  color: var(--tc-ink);
+  font: 600 clamp(1.42rem, 1.12rem + 1.35vw, 2.15rem)/1.16 var(--tc-serif);
+  letter-spacing: -.016em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.lyrics-song-meta-line { margin-top: 2px; color: var(--tc-ink-3); font-size: .92rem; line-height: 1.42; }
+.lyrics-song-meta-line > span + span::before { content: "·"; margin-inline: .3em .5em; }
+/* «Tono: C» y «Cejilla 5» no se parten; un nombre de grupo largo, sí. */
+.lyrics-song-meta-line > span + span { white-space: nowrap; }
+
+.song-head-modes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+.tc-mode-switch,
+.btn-open-playalong {
+  min-height: 44px;
+  border: 1.5px solid var(--tc-ink);
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tc-mode-switch {
+  position: relative;
+  display: grid;
+  flex: 1 1 156px;
+  grid-template-columns: 1fr 1fr;
+  max-width: 300px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tc-mode-switch::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--tc-ink); }
+.tc-mode-switch.is-sing::before { inset: 0 0 0 50%; }
+.btn-mode-toggle { position: relative; display: grid; place-items: center; padding: 0 8px; }
+.btn-mode-toggle.active { color: var(--tc-card); }
+
+.btn-open-playalong { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; }
+.pa-mini-cells { display: inline-flex; gap: 2px; }
+.pa-mini-cells i { width: 5px; height: 14px; border-radius: 2px; background: var(--tc-pencil); }
+.pa-mini-cells i:nth-child(2) { background: #6f93bd; }
+.pa-mini-cells i:nth-child(3) { background: #7fae6f; }
+
+/* ---------- Acordes de la canción ---------- */
+
+.song-chords { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--tc-line); }
+
+.song-chords-row {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: -10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+}
+
+.song-chords-row::-webkit-scrollbar { display: none; }
+.song-chords-row::after { content: ""; flex: 0 0 18px; }
+
+.used-chord-pill {
+  flex: none;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tc-pencil);
+  font: 700 1.04rem/1 var(--tc-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.song-chords-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tc-ink-2);
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.song-chords-toggle[aria-pressed="true"] { color: var(--tc-pencil); }
+.song-chords.is-diagrams { align-items: flex-start; }
+.song-chords.is-diagrams .song-chords-row { padding-block: 8px 10px; }
+
+.song-chord-visual-card {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 108px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-pencil);
+  cursor: pointer;
+}
+
+.song-chord-visual-card svg { display: block; width: 100%; height: auto; }
+.song-chord-visual-card b { order: -1; font: 700 1rem/1.2 var(--tc-sans); }
+
+/* ---------- Letra ---------- */
+
+#lyricsBodyContent { padding-top: 18px; }
+
+.lyrics-content-body {
+  font-size: var(--lyrics-font-size);
+  line-height: 1.42;
+  /* En píxeles enteros: con medios píxeles, las palabras con acorde bailan un punto. */
+  line-height: round(1.42em, 1px);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lyrics-stanza { margin-bottom: 1.45em; }
+.lyrics-section-header { margin-bottom: .4em; color: var(--tc-ink-3); font: italic 500 .9em/1.3 var(--tc-serif); }
+
+/* Si un verso no cabe, lo que sobra baja sangrado y se ve que sigue siendo el mismo. */
+.lyrics-line { margin-bottom: .38em; padding-left: 1.2em; text-indent: -1.2em; overflow-wrap: break-word; }
+.lyrics-chord-word-pair { display: inline-block; text-indent: 0; }
+.lyrics-joined { white-space: nowrap; }
+
+.lyrics-chord-word-pair .chord-badge {
+  position: relative;
+  display: block;
+  width: max-content;
+  padding: 0 .36em 0 0;
+  border: 0;
+  background: none;
+  color: var(--tc-pencil);
+  font: 700 .88em/1.3 var(--tc-sans);
+  line-height: round(1.3em, 1px);
+  text-align: left;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* El acorde es pequeño; el sitio donde se puede tocar, no. */
+.lyrics-chord-word-pair .chord-badge::after { content: ""; position: absolute; inset: -9px -3px -8px -5px; }
+
+.lyrics-line.is-chords { display: flex; flex-wrap: wrap; column-gap: 1.15em; padding-left: 0; text-indent: 0; }
+.lyrics-line.is-chords .lyrics-joined { display: contents; }
+.lyrics-line.is-chords .lyrics-word { display: none; }
+.lyrics-line.is-chords .chord-badge { padding: .22em 0; font-size: 1em; }
+
+.generated-guide-notice {
+  margin-bottom: 1.4em;
+  padding-left: 14px;
+  border-left: 2px solid var(--tc-pencil);
+  color: var(--tc-ink-2);
+  font-size: .92rem;
+  line-height: 1.45;
+}
+
+.generated-guide-notice strong { display: block; color: var(--tc-ink); font-weight: 600; }
+
+/* ---------- Pie: practicar, vídeo y de dónde sale ---------- */
+
+.song-foot { margin-top: 30px; border-top: 1px solid var(--tc-line); }
+
+.practice-strumming > summary,
+.youtube-companion-trigger,
+.song-advanced-options > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--tc-line);
+  border-radius: 0;
+  background: none;
+  color: var(--tc-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+}
+
+.practice-strumming > summary::-webkit-details-marker,
+.song-advanced-options > summary::-webkit-details-marker { display: none; }
+
+.practice-strumming > summary::after,
+.song-advanced-options > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin: -4px 6px 0 auto;
+  border: solid var(--tc-ink-3);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform .18s ease;
+}
+
+.practice-strumming[open] > summary::after,
+.song-advanced-options[open] > summary::after { margin-top: 5px; transform: rotate(225deg); }
+.practice-strumming[open] > summary { border-bottom-color: transparent; }
+
+.strumming-pattern-card { padding-bottom: 20px; border-bottom: 1px solid var(--tc-line); }
+.strumming-pattern-card .tc-segmented { --tc-option: 82px; margin-top: 0; }
+.strum-cells { display: flex; gap: 2px; margin-top: 16px; }
+
+.strum-cells i {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  height: 46px;
+  border-bottom: 2px solid var(--tc-line);
+  color: var(--tc-ink);
+  font: 600 1.25rem/1 var(--tc-sans);
+}
+
+.strum-cells i.on-beat { border-bottom-color: var(--tc-ink); }
+.strum-cells i.is-now { background: var(--tc-pencil); color: var(--tc-card); }
+.strum-hint { margin: 10px 0 14px; color: var(--tc-ink-3); font-size: .9rem; line-height: 1.4; }
+
+.song-content-audit { margin-top: 18px; color: var(--tc-ink-3); font-size: .85rem; line-height: 1.5; }
+.song-content-audit strong { color: var(--tc-ink-2); font-weight: 600; }
+
+.song-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tc-line);
+}
+
+.song-take strong { font-size: .95rem; font-weight: 600; }
+.song-take audio { flex: 1 1 220px; min-width: 0; height: 44px; }
+.song-take video { flex: 1 1 100%; max-height: 50vh; border-radius: 8px; background: #14110e; }
+.song-take-actions { display: flex; gap: 8px; }
+
+/* ---------- Ficha de un acorde ---------- */
+
+.chord-card {
+  position: fixed;
+  z-index: 10020;
+  right: 0;
+  left: 0;
+  max-height: 86dvh;
+  padding: 6px 20px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--tc-card);
+  color: var(--tc-ink);
+  outline: 0 !important;
+  opacity: 0;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .12s ease;
+}
+
+.chord-card[data-side="bottom"] { bottom: 0; border-top: 1.5px solid var(--tc-ink); border-radius: 16px 16px 0 0; box-shadow: 0 -14px 40px rgba(20, 16, 11, .16); transform: translateY(18px); }
+.chord-card[data-side="top"] { top: 0; border-bottom: 1.5px solid var(--tc-ink); border-radius: 0 0 16px 16px; box-shadow: 0 14px 40px rgba(20, 16, 11, .16); transform: translateY(-18px); }
+.chord-card.is-open { opacity: 1; transform: none; }
+
+.chord-card-head { display: flex; align-items: center; gap: 12px; margin-right: -12px; }
+.chord-card-name { color: var(--tc-pencil); font: 600 2rem/1.25 var(--tc-serif); letter-spacing: -.02em; }
+.chord-card-notes { flex: 1; min-width: 0; color: var(--tc-ink-2); font-size: 1rem; }
+.chord-card .tc-segmented { margin-top: 4px; }
+.chord-card-positions { --tc-option: 92px; }
+
+.chord-card-diagram { display: grid; place-items: center; min-height: 176px; padding: 10px 0 0; }
+.chord-card-diagram svg { width: 178px; height: auto; }
+.chord-card-diagram .piano-svg { width: min(100%, 420px); }
+.chord-card-hint { min-height: 1.5em; margin: 2px 0 10px; color: var(--tc-ink-3); font-size: .9rem; line-height: 1.5; text-align: center; }
+.chord-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+@media (min-width: 681px) {
+  .chord-card[data-side] {
+    top: 84px;
+    right: 24px;
+    bottom: auto;
+    left: auto;
+    width: 332px;
+    max-height: calc(100dvh - 108px);
+    padding-bottom: 20px;
+    border: 1.5px solid var(--tc-ink);
+    border-radius: 14px;
+    box-shadow: 0 16px 48px rgba(20, 16, 11, .18);
+    transform: translateX(14px);
+  }
+  .chord-card.is-open[data-side] { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { .chord-card { transition: none; } }
+
+/* ---------- Menú de la canción ---------- */
+
+.song-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  margin-inline: -20px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--tc-line);
+}
+
+.song-step { padding: 12px 10px; box-shadow: -1px -1px 0 var(--tc-line); text-align: center; }
+.song-step-label { color: var(--tc-ink-3); font-size: .84rem; }
+.song-step-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin: 4px 0 2px; }
+
+.song-step-row button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--tc-line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--tc-ink);
+  cursor: pointer;
+}
+
+.song-step-row button:disabled { opacity: .35; }
+.song-step-row output { padding: 0 4px; font: 600 1.22rem/1.1 var(--tc-serif); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.song-step-hint { display: block; min-height: 1.3em; color: var(--tc-ink-3); font-size: .8rem; line-height: 1.3; }
+
+.song-capo-tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px 10px 12px;
+  border: 1.5px dashed var(--tc-pencil);
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: .94rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.song-capo-tip > svg { flex: none; color: var(--tc-pencil); }
+.song-capo-tip > span { flex: 1; min-width: 0; }
+.song-capo-tip > b { color: var(--tc-pencil); }
+.song-menu .tc-switches { margin-top: 8px; }
+
+.song-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px -12px 0; }
+
+.song-actions button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 78px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: .88rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.song-actions button.is-on { color: var(--tc-pencil); }
+.song-advanced-options { margin-top: 10px; border-top: 1px solid var(--tc-line); }
+.song-advanced-options h3 { margin: 16px 0 2px; color: var(--tc-ink-3); font: 500 .84rem/1.3 var(--tc-sans); }
+
+.song-action-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: .98rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.song-action-row > svg { flex: none; color: var(--tc-ink-2); }
+.song-action-row strong { display: block; font-weight: 600; }
+.song-action-row small { display: block; color: var(--tc-ink-3); font-size: .85rem; }
+.recording-choice .song-action-row { min-height: 64px; border-bottom: 1px solid var(--tc-line); border-radius: 0; }
+.recording-choice .song-action-row:last-child { border-bottom: 0; }
+
+.song-shortcuts { display: grid; }
+.song-shortcuts > div { display: flex; align-items: center; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--tc-line); }
+.song-shortcuts dt { flex: 0 0 9.5em; }
+.song-shortcuts dd { margin: 0; color: var(--tc-ink-2); }
+.song-shortcuts kbd { padding: 3px 8px; border: 1px solid var(--tc-line-strong); border-bottom-width: 2px; border-radius: 6px; font: 600 .86rem var(--tc-sans); }
+
+/* ---------- Metrónomo y vídeo ---------- */
+
+.metro-tempo { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; padding: 18px 0 10px; text-align: center; }
+.metro-tempo strong { display: block; font: 600 3.6rem/1 var(--tc-serif); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.metro-tempo p > span { color: var(--tc-ink-3); font-size: .92rem; }
+
+.metro-tempo button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1.5px solid var(--tc-line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--tc-ink);
+  cursor: pointer;
+}
+
+#songMetroBpmRange { width: 100%; height: 44px; accent-color: var(--tc-pencil); }
+.metro-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+
+.youtube-frame { margin: 18px -20px 0; }
+.youtube-frame iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; background: #14110e; }
+#youtubeCompanionForm { padding-top: 18px; }
+#youtubeCompanionForm label { display: block; margin-bottom: 6px; color: var(--tc-ink-3); font-size: .84rem; }
+#youtubeCompanionForm > div { display: flex; gap: 8px; }
+
+#youtubeCompanionUrl {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--tc-line-strong);
+  border-radius: 10px;
+  background: var(--tc-paper);
+  color: var(--tc-ink);
+  /* Con menos de 16px, Safari amplía la página al escribir. */
+  font-size: 16px;
+}
+
+#youtubeCompanionUrl[aria-invalid="true"] { border-color: var(--status-danger); }
+#youtubeCompanionStatus { min-height: 1.4em; margin: 8px 0 12px; color: var(--tc-ink-2); font-size: .9rem; }
+
+/* ---------- Barra de abajo ---------- */
+
+#bottom-nav-container > .song-dock {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  width: 100%;
+  height: auto;
+  min-height: 66px;
+  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+}
+
+.dock-tone,
+.dock-more { display: grid; grid-template-columns: 44px minmax(40px, auto) 44px; align-items: center; }
+.dock-scroll, .dock-metro { display: contents; }
+.dock-more { display: none; }
+
+.dock-step,
+.dock-btn,
+button.dock-value { border: 0; border-radius: 10px; background: none; color: var(--tc-ink); cursor: pointer; }
+
+.dock-step { display: grid; place-items: center; width: 44px; height: 48px; font-size: .84rem; font-weight: 700; }
+.dock-value { display: grid; justify-items: center; line-height: 1.1; }
+.dock-value b { font: 600 1.12rem/1.1 var(--tc-serif); font-variant-numeric: tabular-nums; }
+
+.dock-metro .dock-btn b { font-weight: inherit; }
+.dock-metro .dock-btn small { display: none; font-size: inherit; }
+
+.dock-value small,
+.dock-btn > span:last-of-type { color: var(--tc-ink-3); font-size: .74rem; font-weight: 500; white-space: nowrap; }
+
+.dock-btn {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 2px;
+}
+
+.dock-metro-icon, .dock-record-icon { display: grid; }
+.dock-btn.active, .dock-btn.active > span:last-of-type { color: var(--tc-pencil); }
+.dock-btn.recording-active, .dock-btn.recording-active > span:last-of-type { color: var(--status-danger); }
+
+.dock-beat { position: absolute; top: 7px; right: calc(50% - 20px); width: 7px; height: 7px; border-radius: 50%; background: transparent; }
+.dock-beat.active { background: var(--tc-line-strong); }
+.dock-beat.beat-pulse { animation: dock-beat .22s ease-out; }
+.dock-beat.beat-accent { animation: dock-beat-accent .26s ease-out; }
+@keyframes dock-beat { from { background: var(--tc-ink); transform: scale(1.7); } }
+@keyframes dock-beat-accent { from { background: var(--tc-pencil); transform: scale(2.3); } }
+
+/* Con el scroll en marcha, lo que hace falta a mano es la velocidad, no el tono.
+   Ocupa su mismo sitio y el botón de parar no se mueve de debajo del dedo. */
+@media (max-width: 899px) {
+  .song-dock.is-scrolling .dock-tone { display: none; }
+  .song-dock:is(.is-scrolling, .is-stage-dock) .dock-scroll > .dock-more { display: grid; order: -1; }
+}
+
+@media (max-width: 899px) and (min-width: 600px) {
+  #bottom-nav-container > .song-dock { justify-content: center; grid-template-columns: auto repeat(4, minmax(0, 110px)); }
+}
+
+@media (min-width: 900px) {
+  #bottom-nav-container > .song-dock { display: flex; width: max-content; min-width: 0; padding: 4px 8px; }
+  .dock-scroll, .dock-metro { display: flex; align-items: center; }
+  .dock-more { display: grid; }
+  .dock-metro .dock-more { grid-template-columns: 44px minmax(52px, auto) 44px auto; }
+  .dock-btn { min-width: 74px; }
+  /* El tempo ya se lee al lado, con sus botones. */
+  .dock-metro .dock-btn small { display: inline; }
+  .dock-metro .dock-btn b { display: none; }
+  .dock-tone, .dock-scroll, .dock-metro { padding-right: 6px; margin-right: 6px; border-right: 1px solid var(--tc-line); }
+  .dock-tap { width: auto; padding: 0 10px; }
+}
+
+/* ---------- Ratón ---------- */
+
+@media (hover: hover) {
+  :is(.song-head-btn:not(.active), .stage-head-tools button, .used-chord-pill, .song-chords-toggle, .song-chord-visual-card, .song-step-row button, .song-actions button, .song-action-row, .metro-tempo button, .dock-step, .dock-btn, button.dock-value):hover:not(:disabled) { background: var(--tc-paper-2); }
+  .song-action-row:hover { margin-inline: -10px; padding-inline: 10px; width: calc(100% + 20px); }
+  .lyrics-chord-word-pair .chord-badge:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* ---------- Anchos ---------- */
+
+@media (max-width: 520px) {
+  .song-chords-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (min-width: 681px) {
+  .score-viewport { background-color: var(--bg-viewport); }
+  .lyrics-chords-container { padding: 20px 44px 36vh; box-shadow: -1px 0 0 var(--tc-line), 1px 0 0 var(--tc-line); }
+  .song-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: -24px; }
+  .youtube-frame { margin-inline: -24px; }
+}
+
+/* ---------- Atril ---------- */
+
+/* Negro puro y letra blanca: se lee de lejos y no deslumbra en un escenario.
+   Con el botón de contraste pasa a papel blanco, para tocar a la luz del día. */
+body.is-stage {
+  color-scheme: dark;
+  --tc-paper: #000;
+  --tc-paper-2: #1d1d1d;
+  --tc-card: #000;
+  --tc-ink: #fff;
+  --tc-ink-2: #dcdcdc;
+  --tc-ink-3: #b3b3b3;
+  --tc-pencil: #ffd700;
+  --tc-pencil-ink: #ffe566;
+  --tc-blue: #7fd4ff;
+  --tc-line: rgba(255, 255, 255, .2);
+  --tc-line-strong: rgba(255, 255, 255, .42);
+  --studio-on-accent: #000;
+  --text-inverse: #000;
+  --status-danger: #ff7d69;
+}
+
+body.is-stage.is-stage-light {
+  color-scheme: light;
+  --tc-paper: #fff;
+  --tc-paper-2: #ececec;
+  --tc-card: #fff;
+  --tc-ink: #000;
+  --tc-ink-2: #2b2b2b;
+  --tc-ink-3: #4d4d4d;
+  --tc-pencil: #a32000;
+  --tc-pencil-ink: #7d1900;
+  --tc-blue: #0b4f8a;
+  --tc-line: rgba(0, 0, 0, .2);
+  --tc-line-strong: rgba(0, 0, 0, .45);
+  --studio-on-accent: #fff;
+  --text-inverse: #fff;
+  --status-danger: #b3170a;
+}
+
+body.is-stage .score-viewport { background-color: var(--tc-card); }
+body.is-stage .song-take { display: none; }
+
+.lyrics-chords-container.stage-mode-view {
+  width: min(100%, 1040px);
+  padding: max(10px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) 50vh max(22px, env(safe-area-inset-left));
+  box-shadow: none;
+}
+
+.stage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--tc-line); }
+.stage-head > div:first-child { min-width: 0; padding-top: 6px; }
+.stage-head-tools { display: flex; flex: none; margin-right: -12px; }
+
+.stage-head-tools button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tc-ink);
+  font: 600 1.5rem/1 var(--tc-serif);
+  cursor: pointer;
+}
+
+.stage-head-tools small { font-size: 1.05rem; }
+
+/* El móvil está en un atril, más lejos que en la mano. */
+.stage-mode-view .lyrics-content-body { font-size: calc(var(--lyrics-font-size) * 1.16); }
+
+/* La barra se aparta mientras corre el scroll. Tocar la letra lo para y la barra vuelve. */
+body.is-stage #bottom-nav-container { position: absolute; z-index: 5; right: 0; bottom: 0; left: 0; transition: opacity .3s ease, visibility 0s; pointer-events: none; }
+body.is-stage #bottom-nav-container > .song-dock { pointer-events: auto; }
+body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+
+/* ---------- En papel ---------- */
+
+#songbookPrint { display: none; }
+
+@media print {
+  @page { margin: 16mm 15mm; }
+  /* En papel siempre hay tinta oscura sobre blanco, sea cual sea el tema de la pantalla. */
+  html body[class] {
+    --tc-paper: #fff;
+    --tc-paper-2: #fff;
+    --tc-card: #fff;
+    --tc-ink: #000;
+    --tc-ink-2: #222;
+    --tc-ink-3: #555;
+    --tc-pencil: #8f2a14;
+    --tc-line: #ccc;
+    --tc-line-strong: #999;
+  }
+  html, body, .app-root, .main-workspace, #score-viewport { display: block !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > :not(.app-root), .app-root > :not(.main-workspace), .main-workspace > :not(#score-viewport),
+  .song-head-btn, .song-head-tools, .song-head-modes, .song-chords-toggle, .song-foot, .song-take, .sing-stage-workspace, .stage-head-tools { display: none !important; }
+  .lyrics-chords-container { width: 100%; min-height: 0; margin: 0; padding: 0; background: #fff; color: #000; }
+  .song-head-bar { display: block; margin: 0; }
+  .song-chords-row { flex-wrap: wrap; overflow: visible; margin: 0; -webkit-mask-image: none; mask-image: none; }
+  .used-chord-pill { min-width: 0; min-height: 0; padding: 4px 14px 4px 0; }
+  .lyrics-content-body { font-size: calc(11.5pt * var(--lyrics-font-scale)); }
+  .lyrics-stanza { break-inside: avoid; }
+  .lyrics-song-title, .lyrics-song-meta-line, .lyrics-section-header, .lyrics-word { color: #000; }
+  .chord-badge, .used-chord-pill, .song-chord-visual-card { color: #8f2a14 !important; }
+
+  /* Cancionero: una portada, un índice y una canción por hoja. */
+  body.prints-songbook > * { display: none !important; }
+  body.prints-songbook > #songbookPrint { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
+  .songbook-cover { margin: 42mm 0 14mm; }
+  .songbook-cover h1 { margin-bottom: 6mm; font: 600 34pt/1.1 var(--tc-serif); letter-spacing: -.02em; text-wrap: balance; }
+  .songbook-cover p { font-size: 12pt; }
+  .songbook-index { margin: 0; padding: 7mm 0 0 9mm; border-top: .4pt solid #999; }
+  .songbook-index li { padding: 1.6mm 0 1.6mm 2mm; break-inside: avoid; }
+  .songbook-index li::marker { color: #8f2a14; font-variant-numeric: tabular-nums; }
+  .songbook-index span, .songbook-facts span { color: #444; }
+  .songbook-index span::before, .songbook-facts span + span::before { content: " · "; }
+  .songbook-song { break-before: page; }
+  .songbook-song h2:not(.lyrics-section-header) { font: 600 20pt/1.15 var(--tc-serif); letter-spacing: -.015em; }
+  .songbook-chords { display: flex; flex-wrap: wrap; gap: 3mm 5mm; margin: 5mm 0 7mm; }
+  .songbook-chords figure { width: 15mm; margin: 0; text-align: center; break-inside: avoid; }
+  .songbook-chords svg { width: 100%; height: auto; }
+  .songbook-chords figcaption { color: #8f2a14; font-size: 9.5pt; font-weight: 700; }
+  .songbook-note { margin-top: 8mm; }
+}

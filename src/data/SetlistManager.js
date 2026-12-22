@@ -6,7 +6,6 @@
 import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
 import { db } from './Database.js';
-import { audioEngine } from '../core/AudioEngineV2.js';
 import { toast } from '../ui/Toast.js';
 
 const DEFAULT_COUNT_IN_SECONDS = 3;
@@ -34,7 +33,13 @@ class SetlistManager {
 
   initEvents() {
     this.registerDatabaseEvents();
+    // Voz, teclado o pedal: tema siguiente o anterior.
+    this.unsubscribeCallbacks.push(events.on('setlist:step', direction => {
+      if (!this.getActiveSetlist()) { toast.show('Abre un repertorio para pasar de un tema a otro', 'info', { id: 'repertorio' }); return; }
+      void (direction > 0 ? this.playNextSongInSetlist() : this.playPreviousSongInSetlist());
+    }));
     this.unsubscribeCallbacks.push(events.on('playback:finished', () => this.handleSongFinished()));
+    this.unsubscribeCallbacks.push(events.on('song:finished', () => this.handleSongFinished()));
     this.unsubscribeCallbacks.push(
       events.on('playback:state', ({ state: playbackState }) => {
         if (playbackState !== 'stopped') return;
@@ -176,7 +181,6 @@ class SetlistManager {
 
     this.setlists.push(created);
     this.emitUpdated();
-    if (!silent) toast.show(`Repertorio "${created.name}" creado`, 'success');
     return created;
   }
 
@@ -193,11 +197,25 @@ class SetlistManager {
       tx.onabort = () => reject(tx.error || new Error('Eliminación de repertorio cancelada.'));
     });
 
+    const removedSetlist = this.setlists.find((setlist) => setlist.id === numericId);
     this.setlists = this.setlists.filter((setlist) => setlist.id !== numericId);
     if (this.activeSetlistId === numericId) this.stopActiveSetlist();
     this.emitUpdated();
-    toast.show('Repertorio eliminado', 'info');
+    if (removedSetlist) toast.show(`Repertorio «${removedSetlist.name}» borrado`, { action: { label: 'Deshacer', onClick: () => void this.restoreSetlist(removedSetlist) } });
     return true;
+  }
+
+  /** Guarda un repertorio con su id: al deshacer un borrado o al restaurar una copia. */
+  async restoreSetlist(record) {
+    await db.init();
+    await new Promise((resolve, reject) => {
+      const { tx, store } = db._transaction('playlists', 'readwrite');
+      store.put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('No se pudo recuperar el repertorio.'));
+    });
+    this.setlists = [...this.setlists.filter((setlist) => setlist.id !== record.id), record].sort((a, b) => a.id - b.id);
+    this.emitUpdated();
   }
 
   enqueueWrite(setlistId, operation) {
@@ -273,7 +291,7 @@ class SetlistManager {
       draft.songMetadata[String(numericSongId)] = this.normalizeSongMetadata(metadata);
       return true;
     });
-    if (added) toast.show('Canción añadida al repertorio', 'success');
+    if (added) toast.show(`Añadida a «${this.getSetlist(setlistId)?.name || 'tu repertorio'}»`, 'success');
     return added;
   }
 
@@ -282,6 +300,7 @@ class SetlistManager {
     const numericSongId = Number(songId);
     const setlistBefore = this.getSetlist(numericSetlistId);
     const removedIndex = setlistBefore?.songIds.indexOf(numericSongId) ?? -1;
+    const removedMetadata = setlistBefore?.songMetadata?.[String(numericSongId)];
     const removed = await this.updateSetlist(numericSetlistId, (draft) => {
       const index = draft.songIds.indexOf(numericSongId);
       if (index === -1) return false;
@@ -304,7 +323,12 @@ class SetlistManager {
         this.emitActiveChanged();
       }
     }
-    toast.show('Canción eliminada del repertorio', 'info');
+    toast.show(`Quitada de «${setlistBefore?.name || 'tu repertorio'}»`, { action: { label: 'Deshacer', onClick: () => void this.updateSetlist(numericSetlistId, (draft) => {
+      if (draft.songIds.includes(numericSongId)) return false;
+      draft.songIds.splice(removedIndex, 0, numericSongId);
+      if (removedMetadata) draft.songMetadata[String(numericSongId)] = removedMetadata;
+      return true;
+    }) } });
     return true;
   }
 
@@ -558,17 +582,11 @@ class SetlistManager {
     return nextIndex < setlist.songIds.length ? db.getSong(setlist.songIds[nextIndex]) : null;
   }
 
-  async loadSongInPlayer(index, directionLabel = '') {
+  /** Abre el tema en la vista que toque: la abre la biblioteca, que sabe de letras y de partituras. */
+  async openSong(index) {
     const selected = await this.selectActiveSong(index);
-    if (!selected?.song?.data) return false;
-    if (!audioEngine.isInitialized || !audioEngine.api) {
-      toast.show('El reproductor todavía no está listo', 'warning');
-      return false;
-    }
-    const { song } = selected;
-    state.set('activeSong', { id: song.id, title: song.title, artist: song.artist });
-    audioEngine.load(song.data);
-    if (directionLabel) toast.show(`${directionLabel}: ${song.title}`, 'info');
+    if (!selected) return false;
+    events.emit('setlist:openSong', selected.song.id);
     return true;
   }
 
@@ -579,12 +597,12 @@ class SetlistManager {
       toast.show('Fin del repertorio', 'success');
       return false;
     }
-    return this.loadSongInPlayer(this.activeSongIndex + 1, 'Siguiente tema');
+    return this.openSong(this.activeSongIndex + 1);
   }
 
   async playPreviousSongInSetlist() {
     if (!this.getActiveSetlist() || this.activeSongIndex <= 0) return false;
-    return this.loadSongInPlayer(this.activeSongIndex - 1, 'Tema anterior');
+    return this.openSong(this.activeSongIndex - 1);
   }
 
   handleSongFinished() {
@@ -604,13 +622,13 @@ class SetlistManager {
         setlistId: setlist.id,
         songIndex: this.activeSongIndex,
       });
-      toast.show('Tema terminado. Avanza cuando estés listo.', 'info');
+      toast.show('Canción terminada', 'info', { id: 'repertorio', action: { label: 'Siguiente', onClick: () => { void this.playNextSongInSetlist(); } } });
       return;
     }
 
     const expectedSetlistId = this.activeSetlistId;
     const expectedSongIndex = this.activeSongIndex;
-    toast.show(`Siguiente tema en ${this.autoAdvanceDelay}s...`, 'info', 3000);
+    toast.show(`La siguiente empieza en ${this.autoAdvanceDelay} s`, { duration: this.autoAdvanceDelay * 1000, action: { label: 'Quedarme', onClick: () => this.cancelAutoAdvance() } });
     this.autoAdvanceTimer = setTimeout(() => {
       this.autoAdvanceTimer = null;
       if (this.isDestroyed || this.activeSetlistId !== expectedSetlistId || this.activeSongIndex !== expectedSongIndex) return;

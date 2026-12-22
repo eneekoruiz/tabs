@@ -203,18 +203,6 @@
   font-size: 1.1rem;
 }
 
-.discovery-filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  width: 100%;
-  max-width: 980px;
-  margin-inline: auto;
-  margin-top: 16px;
-}
-
 .catalog-version-select,
 .discovery-detail-version-field select {
   min-height: 40px;
@@ -227,29 +215,7 @@
   cursor: pointer;
 }
 
-.discovery-minimal-select {
-  background: var(--bg-surface-raised);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  outline: none;
-  font-family: inherit;
-  appearance: none;
-  /* Add custom dropdown arrow */
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23999%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px top 50%;
-  background-size: 10px auto;
-  padding-right: 32px;
-}
-
-.discovery-filter-button,
-.discovery-reset-button,
-.discovery-load-more {
+.discovery-load-more  {
   padding: 8px 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
@@ -259,27 +225,6 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.discovery-filter-button:hover,
-.discovery-minimal-select:hover {
-  border-color: var(--border-strong);
-}
-
-.discovery-filter-button.is-active {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--text-inverse);
-}
-
-.discovery-reset-button {
-  border-color: transparent;
-  background: transparent;
-  color: var(--accent-primary);
-}
-
-.discovery-reset-button:hover {
-  background: rgba(0, 122, 255, 0.1);
 }
 
 .quick-chip-btn {
@@ -349,36 +294,6 @@ body.theme-ivory .quick-chip-btn:hover {
   min-width: 0;
 }
 
-.discovery-artist-section + .discovery-artist-section {
-  margin-top: 22px;
-}
-
-.discovery-artist-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.discovery-artist-heading h3 {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-  font-size: 0.96rem;
-  font-weight: 800;
-}
-
-.discovery-artist-heading span {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .artist-song-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -416,43 +331,8 @@ body.theme-ivory .quick-chip-btn:hover {
   width: 100%;
 }
 
-.song-card-badge-row {
-  margin-bottom: 2px;
-}
-
-.song-card-badge-row .song-badge-diff {
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
 .version-count-badge {
   color: var(--accent-primary);
-}
-
-.catalog-version-row {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 42px;
-  padding: 6px 10px 9px 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.catalog-version-row label {
-  display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: auto minmax(110px, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 700;
 }
 
 .catalog-version-select {
@@ -461,47 +341,6 @@ body.theme-ivory .quick-chip-btn:hover {
   min-height: 34px;
   padding-block: 4px;
   font-size: 0.78rem;
-}
-
-.single-version-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.catalog-version-row .btn-load-explore-song {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 82px;
-  max-width: 190px;
-  min-height: 36px;
-  padding: 6px 10px;
-  overflow: hidden;
-  border: 1px solid var(--accent-primary);
-  border-radius: 6px;
-  background: var(--accent-primary);
-  color: var(--text-inverse);
-  font-size: 0.76rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.discovery-open-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.catalog-version-row .btn-load-explore-song:hover {
-  filter: brightness(1.08);
 }
 
 .sr-only {
@@ -715,24 +554,19 @@ body.theme-ivory .quick-chip-btn:hover {
   to { opacity: 0.9; }
 }
 
-.discovery-filter-bar button:focus-visible,
-.discovery-filter-bar select:focus-visible,
 .catalog-version-select:focus-visible,
 .btn-select-song:focus-visible,
-.catalog-version-row .btn-load-explore-song:focus-visible,
 .btn-load-detail-song:focus-visible,
 .discovery-load-more:focus-visible,
 .recent-search-button:focus-visible,
 .recent-search-remove:focus-visible,
 .recents-clear-all:focus-visible,
-.discovery-detail-version-field select:focus-visible {
+.discovery-detail-version-field select:focus-visible  {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 
-body.theme-ivory .discovery-filter-button.is-active,
-body.theme-ivory .btn-load-detail-song,
-body.theme-ivory .catalog-version-row .btn-load-explore-song {
+body.theme-ivory .btn-load-detail-song  {
   color: #ffffff;
 }
 
@@ -783,26 +617,6 @@ body.theme-ivory .catalog-version-row .btn-load-explore-song {
   .discovery-search-row .btn-genre-filter-toggle {
     max-width: none;
   }
-
-  .discovery-filter-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-
-  .discovery-reset-button {
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-
-  .discovery-artist-section + .discovery-artist-section {
-    margin-top: 16px;
-  }
-
-  .catalog-version-row label {
-    grid-template-columns: auto minmax(0, 1fr);
-    flex: 1 1 auto;
-  }
 }
 
 .artist-card-item {
@@ -817,8 +631,6 @@ body.theme-ivory .catalog-version-row .btn-load-explore-song {
 
 body.theme-ivory .artist-card-item:hover {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-}
-
 }
 
 /* ============================================================

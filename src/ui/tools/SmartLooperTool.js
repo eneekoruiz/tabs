@@ -8,7 +8,6 @@ import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
 import { state } from '../../core/State.js';
 import { smartLooperEngine } from '../../audio/SmartLooperEngine.js';
-import { toast } from '../Toast.js';
 import { audioEngine } from '../../core/AudioEngineV2.js';
 
 export class SmartLooperTool extends Component {
@@ -244,13 +243,8 @@ export class SmartLooperTool extends Component {
     const toggleBtn = card.querySelector('#btnLooperToggle');
     toggleBtn?.addEventListener('click', () => {
       this._updateRange();
-      const newState = this.engine.toggleLooper();
+      this.engine.toggleLooper();
       this.open(this.currentHost);
-      if (newState) {
-        toast.show(`Smart Looper activo: Compases ${this.engine.startBar} a ${this.engine.endBar} al ${Math.round(this.engine.currentSpeed * 100)}%`, 'success');
-      } else {
-        toast.show('Bucle detenido', 'info');
-      }
     });
 
     // Restablecer
@@ -259,7 +253,6 @@ export class SmartLooperTool extends Component {
       this.engine.setBarRange(1, 4);
       this.engine.configureSpeedTrainer(0.70, 1.00, 0.05);
       this.open(this.currentHost);
-      toast.show('Looper restablecido', 'info');
     });
 
     // Escuchar actualizaciones de ciclo

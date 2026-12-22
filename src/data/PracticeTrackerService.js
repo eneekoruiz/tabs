@@ -1,379 +1,199 @@
 /**
- * @file PracticeTrackerService.js
- * @description Servicio silencioso de Tracking de Práctica, Progresión y Analíticas del Músico:
- * - Registro de tiempo activo de práctica (cronometraje exacto mientras toca/reproduce).
- * - Cálculo de Racha de Práctica en días consecutivos (Streak).
- * - Métricas por canción (número de ensayos, tiempo total dedicado, BPM máximo alcanzado).
- * - Registro de hitos del Speed Trainer y afinación.
- * - Generador de matrices de actividad mensual (Heatmap) y gráficos de barras semanales.
+ * Cuánto se ha practicado de verdad: segundos por día y por canción, guardados en este
+ * dispositivo. Cuenta el tiempo con una canción abierta en pantalla. Tras diez minutos sin
+ * tocarla, sin scroll y sin metrónomo, se da por hecho que nadie está tocando.
  */
-
 import { events } from '../core/EventBus.js';
 
-const STORAGE_KEY_SESSIONS = 'agy_practice_sessions_v1';
-const STORAGE_KEY_STATS = 'agy_practice_stats_v1';
-const STORAGE_KEY_MILESTONES = 'agy_practice_milestones_v1';
+const KEY = 'tc_practice_v2';
+const OLD_KEYS = { stats: 'agy_practice_stats_v1', sessions: 'agy_practice_sessions_v1', milestones: 'agy_practice_milestones_v1' };
+const TICK_MS = 5000;
+const SAVE_MS = 30_000;
+const IDLE_MS = 10 * 60_000;
+/** Con un minuto, el día ya cuenta para la racha. */
+const DAY_COUNTS = 60;
+
+const pad = number => String(number).padStart(2, '0');
+/** El día en la hora de quien toca: de madrugada, en UTC todavía es ayer. */
+export const dayKey = (date = new Date()) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const dayDate = key => { const [year, month, day] = key.split('-').map(Number); return new Date(year, month - 1, day, 12); };
+const addDays = (key, count) => { const date = dayDate(key); date.setDate(date.getDate() + count); return dayKey(date); };
+const songKey = ({ title, artist }) => `${title}|${artist}`.toLowerCase();
+
+/** 45 min · 1 h · 1 h 20 min */
+export function formatMinutes(minutes) {
+  const total = Math.max(0, Math.round(minutes));
+  if (total < 60) return `${total} min`;
+  return `${Math.floor(total / 60)} h${total % 60 ? ` ${total % 60} min` : ''}`;
+}
+
+/** Días seguidos hasta hoy (o hasta ayer, si hoy aún no se ha tocado) y la mejor racha. */
+export function streaksOf(days, today = dayKey()) {
+  const played = new Set(Object.keys(days).filter(day => days[day] >= DAY_COUNTS));
+  const run = (day, step) => { let count = 0; for (let at = day; played.has(at); at = addDays(at, step)) count++; return count; };
+  const best = [...played].filter(day => !played.has(addDays(day, -1))).reduce((longest, day) => Math.max(longest, run(day, 1)), 0);
+  return { current: run(played.has(today) ? today : addDays(today, -1), -1), best };
+}
+
+/**
+ * Las versiones anteriores traían práctica inventada de fábrica: siete días, tres canciones
+ * y dos minutos por cada canción abierta. Se quita eso y se conserva lo que se tocó.
+ */
+export function fromVersion1({ stats, sessions } = {}) {
+  const practice = { days: {}, songs: {} };
+  const list = Array.isArray(sessions) ? sessions.filter(item => /^\d{4}-\d\d-\d\d$/.test(item?.date) && Number.isFinite(item.minutes)) : [];
+  const isSeed = item => item.song === 'Práctica diaria';
+  const seededToday = list.filter(isSeed).map(item => item.date).sort().at(-1);
+  for (const item of list) {
+    const minutes = !isSeed(item) ? item.minutes : item.date === seededToday ? item.minutes - 25 : 0;
+    if (minutes > 0) practice.days[item.date] = minutes * 60;
+  }
+  const seeds = { Blackbird: 45, 'Dust in the Wind': 32, Wonderwall: 68 };
+  for (const [title, info] of Object.entries(stats?.songsPracticed || {})) {
+    const minutes = Number(info?.totalMinutes) - (seeds[title] ?? 2);
+    if (!(minutes > 0)) continue;
+    const song = { title, artist: info.artist === 'Desconocido' ? '' : String(info.artist || '') };
+    practice.songs[songKey(song)] = { ...song, seconds: minutes * 60, last: stats.lastPracticeDate || dayKey() };
+  }
+  return practice;
+}
+
+const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 
 export class PracticeTrackerService {
   constructor() {
-    this.isTracking = false;
-    this.currentSongTitle = null;
-    this.currentSongArtist = null;
-    this.activeSessionStartTime = null;
-    this.sessionActiveSeconds = 0;
-    this.timerInterval = null;
-
-    this.stats = this._loadStats();
-    this.sessions = this._loadSessions();
-    this.milestones = this._loadMilestones();
-
+    this.song = null;
+    this.onSongScreen = false;
+    this.isBusy = false;
+    this.isSinging = false;
+    this.lastTouch = performance.now();
+    this.unsaved = 0;
+    this.load();
     this.initEvents();
   }
 
+  load() {
+    const saved = readJson(KEY);
+    this.practice = { days: { ...saved?.days }, songs: { ...saved?.songs } };
+    if (saved) return;
+    const old = { stats: readJson(OLD_KEYS.stats), sessions: readJson(OLD_KEYS.sessions) };
+    if (old.stats || old.sessions) { this.practice = fromVersion1(old); this.save(); }
+    try { Object.values(OLD_KEYS).forEach(key => localStorage.removeItem(key)); } catch { /* sin almacenamiento no hay nada que limpiar */ }
+  }
+
+  save() {
+    this.unsaved = 0;
+    try { localStorage.setItem(KEY, JSON.stringify(this.practice)); } catch { /* lleno o en modo privado: se pierde la cuenta, no la canción */ }
+  }
+
   initEvents() {
-    // Escuchar carga de canciones
-    events.on('song:loaded', (song) => {
-      this.currentSongTitle = song?.title || 'Canción sin título';
-      this.currentSongArtist = song?.artist || 'Desconocido';
-      this._recordSongEncounter(this.currentSongTitle, this.currentSongArtist);
-    });
-
-    // Escuchar reproducción / interacción activa
-    events.on('player:play', () => this.startPracticeTracking());
-    events.on('player:pause', () => this.pausePracticeTracking());
-    events.on('song:stateChanged', ({ isAutoScrolling }) => {
-      if (isAutoScrolling) this.startPracticeTracking();
-    });
-
-    // Escuchar Speed Trainer
-    events.on('speedtrainer:tempoChanged', (bpm) => {
-      this.recordSpeedMilestone(bpm);
-    });
-
-    // Escuchar Vocal Coach / Afinador
-    events.on('vocalCoach:started', () => this.startPracticeTracking());
-    events.on('vocalCoach:stopped', () => this.pausePracticeTracking());
-    events.on('tuner:pitchDetected', () => this.startPracticeTracking());
-
-    // Actualizar racha al arrancar
-    this._updateStreak();
+    const onSong = song => { if (song?.title) this.song = { title: song.title, artist: song.artist || '' }; };
+    events.on('song:loaded', onSong);
+    events.on('ui:loadLyricsSong', onSong);
+    events.on('ui:switchTab', tab => { this.onSongScreen = tab === 'player'; this.update(); });
+    events.on('song:stateChanged', ({ isAutoScrolling, isRecording, metronome }) => { this.isBusy = Boolean(isAutoScrolling || isRecording || metronome?.isRunning); });
+    events.on('vocalCoach:started', () => { this.isSinging = true; this.update(); });
+    events.on('vocalCoach:stopped', () => { this.isSinging = false; this.update(); });
+    const touched = () => { this.lastTouch = performance.now(); };
+    ['pointerdown', 'keydown', 'wheel'].forEach(type => addEventListener(type, touched, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', () => this.update());
+    addEventListener('pagehide', () => { this.tick(); this.save(); });
   }
 
-  _loadStats() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_STATS);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
+  get shouldCount() { return !document.hidden && (this.onSongScreen || this.isSinging); }
 
+  /** Arranca o para el reloj según lo que haya en pantalla. */
+  update() {
+    if (this.shouldCount === Boolean(this.timer)) return;
+    if (this.timer) {
+      this.tick();
+      clearInterval(this.timer);
+      this.timer = null;
+      this.save();
+      return;
+    }
+    this.lastTouch = this.lastTick = performance.now();
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  tick() {
+    if (!this.timer) return;
+    const now = performance.now();
+    // Con el móvil bloqueado el reloj se congela: al volver, ese hueco no es práctica.
+    const elapsed = Math.min(now - this.lastTick, TICK_MS * 2);
+    this.lastTick = now;
+    if (!this.isBusy && !this.isSinging && now - this.lastTouch > IDLE_MS) return;
+    this.add(elapsed / 1000, this.onSongScreen ? this.song : null);
+    this.unsaved += elapsed;
+    if (this.unsaved >= SAVE_MS) this.save();
+  }
+
+  add(seconds, song = null) {
+    const today = dayKey();
+    this.practice.days[today] = (this.practice.days[today] || 0) + seconds;
+    if (!song?.title) return;
+    const key = songKey(song);
+    const known = this.practice.songs[key] || { title: song.title, artist: song.artist || '', seconds: 0 };
+    this.practice.songs[key] = { ...known, seconds: known.seconds + seconds, last: today };
+  }
+
+  /** Tiempo de una herramienta que no está en la pantalla de la canción, como el bucle. */
+  recordSession({ songTitle, artist = '', minutes = 0 } = {}) {
+    if (this.timer || !(minutes > 0)) return;
+    this.add(minutes * 60, songTitle ? { title: songTitle, artist } : null);
+    this.save();
+  }
+
+  getSummary() {
+    this.tick();
+    const { days, songs } = this.practice;
+    const minutesOf = list => Math.round(list.reduce((sum, day) => sum + (days[day] || 0), 0) / 60);
+    const today = dayKey();
+    const { current, best } = streaksOf(days, today);
     return {
-      totalPracticeMinutes: 145, // Seed inicial realista
-      currentStreakDays: 3,
-      bestStreakDays: 7,
-      lastPracticeDate: new Date().toISOString().split('T')[0],
-      songsPracticed: {
-        'Blackbird': { artist: 'The Beatles', count: 12, totalMinutes: 45, maxBpm: 120 },
-        'Dust in the Wind': { artist: 'Kansas', count: 8, totalMinutes: 32, maxBpm: 110 },
-        'Wonderwall': { artist: 'Oasis', count: 15, totalMinutes: 68, maxBpm: 125 }
-      }
+      totalMinutes: minutesOf(Object.keys(days)),
+      weekMinutes: minutesOf(Array.from({ length: 7 }, (_, index) => addDays(today, -index))),
+      todayMinutes: minutesOf([today]),
+      currentStreak: current,
+      bestStreak: best,
+      songs: Object.keys(songs).length,
     };
   }
 
-  _loadSessions() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_SESSIONS);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
-
-    // Seed de sesiones para los últimos 7 días
-    const sessions = [];
-    const today = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      const mins = i === 0 ? 25 : Math.floor(15 + Math.sin(i) * 12);
-      sessions.push({ date: dateStr, minutes: mins, song: 'Práctica diaria' });
-    }
-    return sessions;
+  /** Los últimos días, del más antiguo a hoy. */
+  getDays(count = 14) {
+    const today = dayKey();
+    return Array.from({ length: count }, (_, index) => {
+      const day = addDays(today, index - count + 1);
+      return { day, minutes: Math.round((this.practice.days[day] || 0) / 60), isToday: day === today };
+    });
   }
 
-  _loadMilestones() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_MILESTONES);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
-
-    return [
-      { id: 'first_song', title: 'Primera Canción', desc: 'Completaste tu primer tema', unlocked: true, icon: '🎸', date: '2026-08-28' },
-      { id: 'speed_100', title: 'Dominio de Velocidad', desc: 'Alcanzaste el 100% de BPM en Speed Trainer', unlocked: true, icon: '⚡', date: '2026-08-29' },
-      { id: 'streak_3', title: 'Hábito de Acero', desc: '3 días consecutivos practicando', unlocked: true, icon: '🔥', date: '2026-08-30' },
-      { id: 'vocal_in_tune', title: 'Afinación de Estudio', desc: 'Precisión mayor a 95% en Vocal Coach', unlocked: false, icon: '🎙️', date: null },
-      { id: 'practice_10h', title: 'Virtuoso en Camino', desc: '10 horas acumuladas de práctica', unlocked: false, icon: '🏆', date: null }
-    ];
-  }
-
-  _save() {
-    try {
-      localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(this.stats));
-      localStorage.setItem(STORAGE_KEY_SESSIONS, JSON.stringify(this.sessions));
-      localStorage.setItem(STORAGE_KEY_MILESTONES, JSON.stringify(this.milestones));
-    } catch (e) {}
-  }
-
-  startPracticeTracking() {
-    if (this.isTracking) return;
-    this.isTracking = true;
-    this.activeSessionStartTime = Date.now();
-
-    if (this.timerInterval) clearInterval(this.timerInterval);
-    this.timerInterval = setInterval(() => {
-      this.sessionActiveSeconds += 1;
-
-      if (this.sessionActiveSeconds % 60 === 0) {
-        this._addPracticeMinute();
-      }
-    }, 1000);
-  }
-
-  pausePracticeTracking() {
-    if (!this.isTracking) return;
-    this.isTracking = false;
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
-    this._flushCurrentSession();
-  }
-
-  _addPracticeMinute() {
-    const todayStr = new Date().toISOString().split('T')[0];
-    this.stats.totalPracticeMinutes += 1;
-
-    let todaySession = this.sessions.find(s => s.date === todayStr);
-    if (todaySession) {
-      todaySession.minutes += 1;
-    } else {
-      this.sessions.push({ date: todayStr, minutes: 1, song: this.currentSongTitle || 'Estudio libre' });
-    }
-
-    if (this.currentSongTitle && this.stats.songsPracticed[this.currentSongTitle]) {
-      this.stats.songsPracticed[this.currentSongTitle].totalMinutes += 1;
-    }
-
-    this._updateStreak();
-    this._save();
-    events.emit('practice:minuteAdded', { totalMinutes: this.stats.totalPracticeMinutes });
-  }
-
-  _flushCurrentSession() {
-    this._save();
-  }
-
-  _recordSongEncounter(title, artist) {
-    if (!this.stats.songsPracticed[title]) {
-      this.stats.songsPracticed[title] = {
-        artist: artist || 'Desconocido',
-        count: 1,
-        totalMinutes: 2,
-        maxBpm: 120
-      };
-    } else {
-      this.stats.songsPracticed[title].count += 1;
-    }
-    this._save();
-  }
-
-  recordSpeedMilestone(bpm) {
-    if (this.currentSongTitle && this.stats.songsPracticed[this.currentSongTitle]) {
-      const currentMax = this.stats.songsPracticed[this.currentSongTitle].maxBpm || 100;
-      if (bpm > currentMax) {
-        this.stats.songsPracticed[this.currentSongTitle].maxBpm = bpm;
-      }
-    }
-
-    if (bpm >= 120) {
-      const milestone = this.milestones.find(m => m.id === 'speed_100');
-      if (milestone && !milestone.unlocked) {
-        milestone.unlocked = true;
-        milestone.date = new Date().toISOString().split('T')[0];
-      }
-    }
-    this._save();
-  }
-
-  recordSession({ songTitle, minutes = 1, speedTrainerTarget = null } = {}) {
-    const todayStr = new Date().toISOString().split('T')[0];
-    const mins = Math.max(1, Math.round(minutes));
-    this.stats.totalPracticeMinutes += mins;
-
-    let todaySession = this.sessions.find(s => s.date === todayStr);
-    if (todaySession) {
-      todaySession.minutes += mins;
-    } else {
-      this.sessions.push({ date: todayStr, minutes: mins, song: songTitle || 'Práctica libre' });
-    }
-
-    if (songTitle) {
-      if (!this.stats.songsPracticed[songTitle]) {
-        this.stats.songsPracticed[songTitle] = { artist: 'Desconocido', count: 1, totalMinutes: mins, maxBpm: 120 };
-      } else {
-        this.stats.songsPracticed[songTitle].totalMinutes += mins;
-      }
-    }
-
-    if (speedTrainerTarget) {
-      this.recordSpeedMilestone(speedTrainerTarget);
-    }
-
-    this._updateStreak();
-    this._save();
-    events.emit('practice:sessionRecorded', { songTitle, minutes: mins });
-  }
-
-  _updateStreak() {
-    const todayStr = new Date().toISOString().split('T')[0];
-    const lastDate = this.stats.lastPracticeDate;
-
-    if (lastDate !== todayStr) {
-      const today = new Date(todayStr);
-      const last = new Date(lastDate);
-      const diffDays = Math.round((today - last) / (1000 * 60 * 60 * 24));
-
-      if (diffDays === 1) {
-        this.stats.currentStreakDays += 1;
-        if (this.stats.currentStreakDays > this.stats.bestStreakDays) {
-          this.stats.bestStreakDays = this.stats.currentStreakDays;
-        }
-      } else if (diffDays > 1) {
-        this.stats.currentStreakDays = 1;
-      }
-      this.stats.lastPracticeDate = todayStr;
-      this._save();
-    }
-  }
-
-  /**
-   * Obtiene el resumen general de métricas del Dashboard.
-   */
-  getStatsSummary() {
-    const totalHours = (this.stats.totalPracticeMinutes / 60).toFixed(1);
-    const totalSongs = Object.keys(this.stats.songsPracticed).length;
-    const streak = this.stats.currentStreakDays || 1;
-    const bestStreak = this.stats.bestStreakDays || 1;
-
-    return {
-      totalHours,
-      totalMinutes: this.stats.totalPracticeMinutes,
-      totalSongs,
-      currentStreak: streak,
-      bestStreak,
-      activeTodayMinutes: this.getTodayMinutes()
-    };
-  }
-
-  getTodayMinutes() {
-    const todayStr = new Date().toISOString().split('T')[0];
-    const s = this.sessions.find(x => x.date === todayStr);
-    return s ? s.minutes : 15;
-  }
-
-  /**
-   * Obtiene los últimos 7 días con nombres de días (Lunes a Domingo) para gráficos.
-   */
-  getWeeklyActivity() {
-    const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-    const result = [];
-    const today = new Date();
-
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      const dayName = days[d.getDay()];
-      const session = this.sessions.find(s => s.date === dateStr);
-      const minutes = session ? session.minutes : 0;
-
-      result.push({
-        date: dateStr,
-        dayName,
-        minutes,
-        isToday: i === 0
-      });
-    }
-
-    return result;
-  }
-
-  /**
-   * Obtiene el mapa de calor de 30 días para la matriz de constancia.
-   */
-  getMonthHeatmap() {
-    const matrix = [];
-    const today = new Date();
-
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      const session = this.sessions.find(s => s.date === dateStr);
-      const minutes = session ? session.minutes : 0;
-
-      let level = 0;
-      if (minutes > 30) level = 4;
-      else if (minutes > 20) level = 3;
-      else if (minutes > 10) level = 2;
-      else if (minutes > 0) level = 1;
-
-      matrix.push({ date: dateStr, minutes, level });
-    }
-
-    return matrix;
-  }
-
-  /**
-   * Obtiene las canciones más practicadas ordenadas por tiempo.
-   */
   getTopSongs(limit = 5) {
-    return Object.entries(this.stats.songsPracticed)
-      .map(([title, info]) => ({
-        title,
-        artist: info.artist,
-        count: info.count,
-        totalMinutes: info.totalMinutes,
-        maxBpm: info.maxBpm || 120
-      }))
-      .sort((a, b) => b.totalMinutes - a.totalMinutes)
-      .slice(0, limit);
+    return Object.values(this.practice.songs)
+      .filter(song => song.seconds >= DAY_COUNTS)
+      .sort((a, b) => b.seconds - a.seconds)
+      .slice(0, limit)
+      .map(song => ({ ...song, minutes: Math.round(song.seconds / 60) }));
   }
 
-  /**
-   * Obtiene todos los hitos e insignias.
-   */
-  getMilestones() {
-    return this.milestones;
-  }
+  exportData() { return JSON.parse(JSON.stringify({ version: 2, ...this.practice })); }
 
-  /**
-   * Devuelve todos los datos brutos de analíticas para copias de seguridad.
-   */
-  exportData() {
-    return {
-      stats: this.stats,
-      sessions: this.sessions,
-      milestones: this.milestones,
-      exportedAt: new Date().toISOString()
-    };
-  }
-
-  /**
-   * Importa y restaura datos de analíticas.
-   */
+  /** Junta la copia con lo que haya: de cada día y canción se queda lo mayor, así restaurar dos veces no suma doble. */
   importData(data) {
     if (!data) return false;
-    if (data.stats) this.stats = data.stats;
-    if (data.sessions) this.sessions = data.sessions;
-    if (data.milestones) this.milestones = data.milestones;
-    this._save();
+    const incoming = data.version === 2 ? data : fromVersion1(data);
+    const { days, songs } = this.practice;
+    for (const [day, seconds] of Object.entries(incoming.days || {})) {
+      if (/^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(seconds)) days[day] = Math.max(days[day] || 0, seconds);
+    }
+    for (const song of Object.values(incoming.songs || {})) {
+      if (typeof song?.title !== 'string' || !Number.isFinite(song.seconds)) continue;
+      const entry = { title: song.title, artist: String(song.artist || ''), seconds: song.seconds, last: String(song.last || dayKey()) };
+      const key = songKey(entry);
+      if (!songs[key] || songs[key].seconds < entry.seconds) songs[key] = entry;
+    }
+    this.save();
     return true;
   }
 }

@@ -10,6 +10,7 @@
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
 import { pitchDetector } from '../audio/PitchDetector.js';
+import { describeMicrophoneProblem } from '../audio/AudioSession.js';
 import { toast } from './Toast.js';
 
 // Configuraciones de Clavijeros e Instrumentos
@@ -134,7 +135,7 @@ export class TunerScoreFollower extends Component {
       this.render();
     } catch (err) {
       this.isListening = false;
-      toast.show('🎙️ Micrófono no activo. Puedes pulsar las clavijas para afinar de oído.', 'info', 1500);
+      toast.show(`${describeMicrophoneProblem(err)} Mientras, toca una clavija para afinar de oído.`, 'warning');
       this.render();
     }
   }
@@ -276,14 +277,12 @@ export class TunerScoreFollower extends Component {
 
     this.container.querySelector('#btnModeAutoDetect')?.addEventListener('click', () => {
       this.isAutoDetectMode = true;
-      toast.show('⚡ Modo Automático: Escuchando cualquier cuerda', 'info', 1000);
       this.render();
       if (!this.isListening) this.startMic();
     });
 
     this.container.querySelector('#btnModeManualTone')?.addEventListener('click', () => {
       this.isAutoDetectMode = false;
-      toast.show('🖐️ Modo Oído: Pulsa cada clavija para escuchar su tono', 'info', 1000);
       this.render();
     });
 
@@ -301,7 +300,6 @@ export class TunerScoreFollower extends Component {
         const freq = parseFloat(btn.dataset.freq);
         const note = btn.dataset.note;
         this.playReferencePitch(freq);
-        toast.show(`🔊 Tono de referencia: ${note} (${Math.round(freq)} Hz)`, 'info', 800);
       });
     });
   }

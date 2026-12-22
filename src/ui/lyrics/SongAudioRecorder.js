@@ -4,6 +4,7 @@
  */
 
 import { gigRecorder } from '../../audio/GigRecorder.js';
+import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { toast } from '../Toast.js';
 
 export class SongAudioRecorder {
@@ -33,7 +34,6 @@ export class SongAudioRecorder {
       this.isRecording = false;
       this.recordedUrl = url;
       this.recordWithCamera = isVideo;
-      toast.show(isVideo ? '📹 Vídeo de ensayo guardado' : '🎙️ Grabación de ensayo completada', 'success');
       this.onStateChange({
         isRecording: false,
         duration: this.recordingDuration,
@@ -44,7 +44,7 @@ export class SongAudioRecorder {
 
     gigRecorder.onError = (err) => {
       this.isRecording = false;
-      toast.show('Error al acceder al micrófono/cámara: ' + err.message, 'error');
+      toast.show(describeMicrophoneProblem(err), 'error');
       this.onStateChange({ isRecording: false, duration: 0, url: null, isVideo: false });
     };
   }
@@ -64,7 +64,6 @@ export class SongAudioRecorder {
         if (this.recordWithCamera) {
           this.isCameraPipVisible = true;
         }
-        toast.show(this.recordWithCamera ? '📹 Grabando con cámara activada' : '🎙️ Grabando ensayo en directo...', 'info');
         this.onStateChange({
           isRecording: true,
           duration: 0,

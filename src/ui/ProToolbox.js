@@ -16,7 +16,6 @@ import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
 import { audioEngine } from '../core/AudioEngine.js';
 import { chordEngine } from '../tools/ChordEngine.js';
-import { toast } from './Toast.js';
 
 export class ProToolbox extends Component {
   constructor(container) {
@@ -82,7 +81,6 @@ export class ProToolbox extends Component {
       lbl.textContent = `${this.currentTranspose > 0 ? '+' : ''}${this.currentTranspose} st`;
     }
 
-    toast.show(`🎯 Transposición: ${this.currentTranspose > 0 ? '+' : ''}${this.currentTranspose} semitonos`, 'info', 1200);
   }
 
   setCapo(fret) {
@@ -96,7 +94,6 @@ export class ProToolbox extends Component {
     }
 
     events.emit('capo:changed', this.currentCapo);
-    toast.show(`🎸 Cejilla (Capo) en Traste ${this.currentCapo === 0 ? 'Desactivada' : this.currentCapo}`, 'info', 1200);
   }
 
   render() {
@@ -237,21 +234,18 @@ export class ProToolbox extends Component {
     this.container.querySelector('#chkFretboardToggle')?.addEventListener('change', (e) => {
       this.isFretboardVisible = e.target.checked;
       events.emit('ui:toggleFretboard', this.isFretboardVisible);
-      toast.show(`🎸 Mástil ${this.isFretboardVisible ? 'activado' : 'oculto'}`, 'info');
     });
 
     // Simplificador de acordes
     this.container.querySelector('#chkSimplifyChords')?.addEventListener('change', (e) => {
       this.isSimplified = e.target.checked;
       chordEngine.setSimplified(this.isSimplified);
-      toast.show(`🎼 Simplificador ${this.isSimplified ? 'activado' : 'desactivado'}`, 'info');
     });
 
     // Modo Zurdos
     this.container.querySelector('#chkLeftHandedMode')?.addEventListener('change', (e) => {
       this.isLeftHanded = e.target.checked;
       chordEngine.setLeftHanded(this.isLeftHanded);
-      toast.show(`🖐️ Modo Zurdos ${this.isLeftHanded ? 'activado' : 'desactivado'}`, 'info');
     });
 
     // Módulos

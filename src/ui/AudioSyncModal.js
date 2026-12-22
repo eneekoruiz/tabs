@@ -135,7 +135,7 @@ export class AudioSyncModal extends Component {
       if (e.target.files && e.target.files.length > 0) {
         const file = e.target.files[0];
         await audioSyncEngine.loadAudioFile(file);
-        toast.show(`Audio "${file.name}" cargado y sincronizado`, 'success');
+        toast.show('Audio cargado', 'success');
         this.render();
       }
     });
@@ -178,7 +178,6 @@ export class AudioSyncModal extends Component {
     this.container.querySelector('#btnMuteAudioSync')?.addEventListener('click', () => {
       const isMuted = audioSyncEngine.toggleMute();
       this.render();
-      toast.show(`Pista de audio ${isMuted ? 'silenciada' : 'activa'}`, 'info', 1000);
     });
   }
 }

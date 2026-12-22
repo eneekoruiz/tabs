@@ -20,7 +20,7 @@
   --transition-tactile: transform var(--duration-instant) var(--ease-spring), background var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
   --transition-spring: background-color var(--duration-normal) var(--ease-spring), border-color var(--duration-normal) var(--ease-spring), color var(--duration-normal) var(--ease-spring), box-shadow var(--duration-normal) var(--ease-spring), opacity var(--duration-normal) var(--ease-spring), transform var(--duration-normal) var(--ease-spring);
   --transition-modal: transform var(--duration-normal) var(--ease-spring), opacity var(--duration-normal) var(--ease-spring);
-  
+
   /* Tipografía */
   --font-serif: var(--font-sans);
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -88,7 +88,7 @@ body, body.theme-charcoal {
   --accent-secondary: #ffb4a5; /* Cyan */
   --accent-secondary-glow: rgba(0, 229, 255, 0.4);
   --accent-amber: #ebbf66;
-  
+
   /* Texto (Alto Contraste) */
   --text-primary: #ffffff;
   --text-secondary: #c0cecc;
@@ -143,7 +143,7 @@ body.theme-ivory {
   --accent-secondary: #a73d51; /* Verde musgo suave */
   --accent-secondary-glow: rgba(90, 107, 92, 0.15);
   --accent-amber: #8a5900;
-  
+
   /* Texto (Marrón muy oscuro, elegante y legible) */
   --text-primary: #172b2a;
   --text-secondary: #425957;
@@ -234,27 +234,14 @@ button:active:not(:disabled),
 .genre-card-item:active,
 .genre-chip:active,
 .song-card:active,
-.btn-string-pitch:active,
 .btn-root:active,
 .btn-type:active,
-.btn-tuner-pitch:active,
 .btn-bpm-step:active,
 .btn-tap-tempo:active,
-.btn-metronome-play:active,
-.btn-ear-choice:active,
 .btn-ear-answer:active:not(:disabled),
-.btn-pitch-pipe-key:active,
-.btn-stage-exit:active,
-.btn-stage-autoscroll:active,
-.btn-transpose-step:active,
-.btn-font-scale-step:active,
-.btn-autoscroll-step-btn:active,
-.btn-autoscroll-toggle:active,
-.chord-badge:active,
 .btn-close-modal:active,
 .btn-close-tuner:active,
-.btn-popover-x-close:active,
-.cmd-item:active {
+.cmd-item:active     {
   transform: scale(0.96) !important;
   transition: transform var(--duration-instant) var(--ease-spring) !important;
 }

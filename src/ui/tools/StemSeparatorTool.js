@@ -308,7 +308,6 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
       this.open('#stems-modal-container');
-      toast.show('Resto estéreo silenciado', 'info');
     });
 
     card.querySelector('#btnPresetMuteVocals')?.addEventListener('click', () => {
@@ -317,7 +316,6 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
       this.open('#stems-modal-container');
-      toast.show('Centro y medios reducidos; puede quedar voz audible', 'info');
     });
 
     card.querySelector('#btnPresetSoloBassDrums')?.addEventListener('click', () => {
@@ -326,7 +324,6 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
       this.open('#stems-modal-container');
-      toast.show('Graves y transitorios activos', 'info');
     });
 
     card.querySelector('#btnPresetResetAll')?.addEventListener('click', () => {
@@ -336,7 +333,6 @@ export class StemSeparatorTool extends Component {
         this.engine.setStemSolo(name, false);
       });
       this.open('#stems-modal-container');
-      toast.show('Mezclador restablecido a balance original', 'info');
     });
 
     // Exportar WAV

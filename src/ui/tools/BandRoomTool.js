@@ -130,7 +130,7 @@ export class BandRoomTool extends Component {
     card.querySelector('#btnCreateRoom')?.addEventListener('click', async () => {
       try {
         const id = await this.engine.createRoom();
-        toast.show(`Sala local creada: usa ${id} en otra pestaña`, 'success');
+        toast.show(`Sala creada. Escribe ${id} en la otra pestaña`, 'success');
         this.open(this.currentHost || '#bandroom-modal-container');
       } catch (e) {
         toast.show('Error al crear sala: ' + e.message, 'error');
@@ -146,7 +146,6 @@ export class BandRoomTool extends Component {
       }
       try {
         await this.engine.joinRoom(code);
-        toast.show(`¡Conectado a la sala ${code.toUpperCase()}!`, 'success');
         this.open(this.currentHost || '#bandroom-modal-container');
       } catch (e) {
         toast.show('Error al unirse: ' + e.message, 'error');
@@ -156,7 +155,6 @@ export class BandRoomTool extends Component {
     // Abandonar Sala
     card.querySelector('#btnLeaveRoom')?.addEventListener('click', () => {
       this.engine.leaveRoom();
-      toast.show('Has abandonado la sala', 'info');
       this.open(this.currentHost || '#bandroom-modal-container');
     });
   }

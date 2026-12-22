@@ -518,9 +518,6 @@
 /* ==========================================================================
    Entrenador de Oído
    ========================================================================== */
-.ear-challenge-card { text-align: center; padding: 40px 0; }
-.ear-question-text { font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 20px; }
-.ear-answer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .btn-ear-answer { padding: 16px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-surface-solid); font-size: 1.1rem; font-weight: 600; cursor: pointer; }
 .btn-ear-answer:hover { border-color: var(--accent-primary); }
 
@@ -536,10 +533,3 @@
 .capo-transposition-table { width: 100%; border-collapse: collapse; text-align: center; }
 .capo-transposition-table th { background: var(--bg-surface-raised); padding: 12px; font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; }
 .capo-transposition-table td { padding: 12px; border-top: 1px solid var(--border-subtle); font-weight: 600; }
-
-/* ==========================================================================
-   Círculo de Quintas
-   ========================================================================== */
-.circle-canvas-container { display: flex; justify-content: center; align-items: center; padding: 20px; }
-.circle-key-info-card { background: var(--bg-surface-solid); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
-.circle-key-info-card h3 { font-size: 1.2rem; margin: 0 0 10px 0; }

@@ -201,13 +201,9 @@ export class VocalCoachTool {
       if (vocalCoachEngine.isRunning) {
         vocalCoachEngine.stop();
         this.isListening = false;
-        toast.show('Micrófono desactivado', 'info', 800);
       } else {
         await vocalCoachEngine.start();
         this.isListening = vocalCoachEngine.isRunning;
-        if (this.isListening) {
-          toast.show('🎙️ Vocal Coach escuchando...', 'success', 1000);
-        }
       }
       this.refreshControls(container);
     });
@@ -225,7 +221,6 @@ export class VocalCoachTool {
       const target = vocalCoachEngine.targetNote;
       const freq = target ? target.freq : 440;
       vocalCoachEngine.playReferenceTone(freq, 2.0);
-      toast.show(`Sonando ${target ? target.noteWithOctave : 'A4 440Hz'}`, 'info', 1000);
     });
 
     // Chips de notas objetivo
@@ -236,7 +231,6 @@ export class VocalCoachTool {
         vocalCoachEngine.setTargetNote(note);
         container.querySelectorAll('.btn-target-note-chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
-        toast.show(`Nota objetivo: ${note}`, 'info', 600);
       });
     });
 
@@ -266,9 +260,9 @@ export class VocalCoachTool {
     });
 
     if (exerciseKey === 'sustain') {
-      toast.show('🎯 Sostén el tono en verde durante 5 segundos continuos', 'info', 2000);
+      toast.show('Mantén la nota en verde cinco segundos seguidos');
     } else if (exerciseKey === 'scale5') {
-      toast.show('🎼 Canta la escala Do-Re-Mi-Fa-Sol subiendo y bajando', 'info', 2000);
+      toast.show('Canta Do, Re, Mi, Fa, Sol, subiendo y bajando');
     }
   }
 
