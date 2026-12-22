@@ -185,3 +185,23 @@ test('MIDI export contains the loaded score notes and MusicXML reports unavailab
   expect(unavailable).toEqual({ result: false, downloads: 0 });
   await expect(page.locator('#btnExportOptionXml')).toBeDisabled();
 });
+
+test('una canción abierta mientras la app todavía arranca sigue en pantalla al terminar', async ({ page }) => {
+  // Abre la canción en cuanto existe la barra de navegación, mucho antes de que acabe el arranque.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(async () => {
+      if (!document.querySelector('.bottom-nav-bar')) return;
+      observer.disconnect();
+      const { events } = await import('/src/core/EventBus.js');
+      events.emit('ui:switchTab', 'player');
+      window.__openedAt = document.querySelector('#speedtrainer-container')?.childElementCount ? 'tarde' : 'durante el arranque';
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  // El Speed Trainer se pinta en el último tramo del arranque.
+  await expect(page.locator('#speedtrainer-container > *').first()).toBeAttached();
+  expect(await page.evaluate(() => window.__openedAt)).toBe('durante el arranque');
+  await expect(page.locator('#score-viewport')).toHaveClass(/active-view/);
+  await expect(page.locator('#explore-view-container')).not.toHaveClass(/active-view/);
+});

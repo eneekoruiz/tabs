@@ -301,17 +301,14 @@ export class ChordPopoverModal {
     if (updateSvg) {
       const box = popoverEl.querySelector('#popoverDiagramBox');
       if (box) {
-        box.style.opacity = '0.35';
-        setTimeout(() => {
-          const newSvg = chordEngine.renderChordSVG(this.currentChord, {
-            instrument: this.currentInstrument,
-            voicingIndex: this.selectedVoicingIndex,
-            displayName: this.formattedName
-          });
-          box.innerHTML = newSvg;
-          box.style.opacity = '1';
-          this._bindInteractiveElements(popoverEl);
-        }, 60);
+        // El dibujo cambia a la vez que el sonido; el fundido es solo un adorno encima.
+        box.innerHTML = chordEngine.renderChordSVG(this.currentChord, {
+          instrument: this.currentInstrument,
+          voicingIndex: this.selectedVoicingIndex,
+          displayName: this.formattedName
+        });
+        this._bindInteractiveElements(popoverEl);
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
       }
     }
   }
