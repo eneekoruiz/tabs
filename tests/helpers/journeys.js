@@ -45,8 +45,12 @@ export async function openToolCatalogAdvanced(page) {
   if (!(await advanced.evaluate(element => element.open))) await advanced.locator('summary').click();
 }
 
-/** Pasa a la pantalla de cantar. */
+/**
+ * Pasa a la pantalla de cantar. La app mide la canción con LRCLIB si hay conexión: sin cortarla, los
+ * tiempos dependerían de que la máquina que prueba tenga internet.
+ */
 export async function openSinging(page) {
+  await page.route('https://lrclib.net/**', route => route.abort());
   await page.locator('#btnPlaySingToggle').click();
   await expect(page.locator('#singStageWorkspace')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__?.backing.loading)).toBe(false);

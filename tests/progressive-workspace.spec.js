@@ -37,10 +37,40 @@ test('all bundled public references parse with valid timing and retain traceable
     for(const ref of refs){const file=await loadPublicVocalReference(ref),parsed=parseVocalReference(await file.text());if(parsed.vocalMelody.length!==ref.noteCount||parsed.referenceInfo.sourceType!=='community_transcription'||!parsed.referenceInfo.sourceUrl)throw Error(ref.title);notes+=parsed.vocalMelody.length;}return {references:refs.length,notes};
   });expect(result.references).toBeGreaterThan(500);expect(result.notes).toBeGreaterThan(100000);await info.attach('public-reference-summary.json',{body:JSON.stringify(result),contentType:'application/json'});
 });
-test('ready licensed song plays with supplied notes, lyrics, instrumental and recovery',async({page},info)=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('#btnTryReadyKaraoke').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible({timeout:30000});await expect(page.locator('#singBaseStatus')).toContainText('Grabación con la voz original');
-  await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(373);await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.ready)).toBe(true);
-  const duration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(duration).toBeGreaterThan(180000);await page.locator('#btnSingPlayPause').click();await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs),{timeout:30000}).toBeGreaterThan(2100);await expect(page.locator('.sing-line').first()).toBeVisible();await page.locator('#btnSingPlayPause').click();
-  await openSingMusic(page);await choose(page,'practiceAudio','instrumental').catch(()=>{});await expect(page.locator('#singBaseStatus')).toContainText('Grabación sin voz',{timeout:30000});const instrumentalDuration=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.durationMs);expect(Math.abs(duration-instrumentalDuration)).toBeLessThan(100);
-  await page.reload();await page.locator('[data-resume-snapshot]').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible();await expect(page.locator('#singBaseStatus')).toContainText('Grabación sin voz');await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(373);await info.attach('ready-song.json',{body:JSON.stringify({duration,instrumentalDuration,notes:373}),contentType:'application/json'});
+test('ready licensed song plays with supplied notes, lyrics, instrumental and recovery', async ({ page }, info) => {
+  test.setTimeout(120000);
+  const status = page.locator('#singBaseStatus');
+  const read = key => page.evaluate(name => window.__ACTIVE_LYRICS_VIEW__.backing[name], key);
+  const notes = () => page.evaluate(() => window.__PITCH_LANE_INSTANCE__?.targetBlocks.length);
+  await page.goto('/');
+  await page.locator('#btnTryReadyKaraoke').click();
+  await expect(page.locator('#pitchLaneCanvas')).toBeVisible({ timeout: 30000 });
+  await expect(status).toContainText('Grabación sin voz');
+  await expect.poll(notes).toBe(373);
+  await expect.poll(() => read('ready')).toBe(true);
+  const duration = await read('durationMs');
+  expect(duration).toBeGreaterThan(180000);
+  await page.locator('#btnSingPlayPause').click();
+  await expect.poll(() => read('currentTimeMs'), { timeout: 30000 }).toBeGreaterThan(2100);
+  await expect(page.locator('.sing-line').first()).toBeVisible();
+  await page.locator('#btnSingPlayPause').click();
+
+  // De la pista sola a la grabación con voz, y vuelta: es la misma toma, con las mismas notas.
+  // Al elegir, la hoja se cierra sola: la etiqueta se toca sin esperar a verla marcada.
+  const pick = async value => { await openSingMusic(page); await page.locator(`label:has(> input[name="practiceAudio"][value="${value}"])`).click(); };
+  await pick('original');
+  await expect(status).toContainText('Grabación con la voz original', { timeout: 30000 });
+  await expect.poll(() => read('ready')).toBe(true);
+  const originalDuration = await read('durationMs');
+  expect(Math.abs(duration - originalDuration)).toBeLessThan(100);
+  await expect.poll(notes).toBe(373);
+  await pick('instrumental');
+  await expect(status).toContainText('Grabación sin voz', { timeout: 30000 });
+
+  await page.reload();
+  await page.locator('[data-resume-snapshot]').click();
+  await expect(page.locator('#pitchLaneCanvas')).toBeVisible();
+  await expect(status).toContainText('Grabación sin voz');
+  await expect.poll(notes).toBe(373);
+  await info.attach('ready-song.json', { body: JSON.stringify({ duration, originalDuration, notes: 373 }), contentType: 'application/json' });
 });
