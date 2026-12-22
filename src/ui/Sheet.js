@@ -15,7 +15,8 @@ export class Sheet {
     const titleId = `${id || 'tcSheet'}Title`;
     const root = document.createElement('div');
     root.className = `tc-sheet-overlay ${className}`.trim();
-    if (id) root.id = id;
+    // Si se vuelve a abrir mientras la anterior se está yendo, que no queden dos con el mismo id.
+    if (id) { document.getElementById(id)?.remove(); root.id = id; }
     root.innerHTML = `
       <section class="tc-sheet" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
         <header class="tc-sheet-head">

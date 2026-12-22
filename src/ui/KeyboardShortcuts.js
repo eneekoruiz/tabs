@@ -146,7 +146,7 @@ class KeyboardShortcuts {
         e.preventDefault();
         const isLyricsView = !!document.querySelector('.lyrics-chords-container');
         if (isLyricsView) {
-          events.emit('song:stepAutoScroll', 5);
+          events.emit('song:stepAutoScrollSpeed', 5);
           return;
         }
         const curTrack = state.get('activeTrackIndex') || 0;
@@ -157,7 +157,7 @@ class KeyboardShortcuts {
         e.preventDefault();
         const isLyricsView = !!document.querySelector('.lyrics-chords-container');
         if (isLyricsView) {
-          events.emit('song:stepAutoScroll', -5);
+          events.emit('song:stepAutoScrollSpeed', -5);
           return;
         }
         const curTrack = state.get('activeTrackIndex') || 0;

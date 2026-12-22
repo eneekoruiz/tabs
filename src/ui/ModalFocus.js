@@ -1,7 +1,7 @@
 /** Keep keyboard navigation inside a dialog and restore its trigger. */
 export function trapModalFocus(root, { onClose, returnFocus, initialFocus } = {}) {
   const previous = document.activeElement;
-  const focusable = () => [...root.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])')]
+  const focusable = () => [...root.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, iframe, [tabindex]:not([tabindex="-1"])')]
     .filter(element => element.getClientRects().length && !element.closest('[hidden], [inert]'));
   const onKeyDown = event => {
     if (event.key === 'Escape') {

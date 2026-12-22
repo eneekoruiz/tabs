@@ -29,7 +29,6 @@ import { ChordPopoverModal } from './lyrics/ChordPopoverModal.js';
 import { SongMetronomeCompanion } from './lyrics/SongMetronomeCompanion.js';
 import { extractYouTubeVideoId, saveSongYouTubeVideoId, buildYouTubeSearchUrl } from './lyrics/YouTubeCompanion.js';
 import { escapeHTML } from '../utils/sanitize.js';
-import { trapModalFocus } from './ModalFocus.js';
 import { Sheet } from './Sheet.js';
 import { glyph } from './Glyphs.js';
 import { SongMenu } from './lyrics/SongMenu.js';
@@ -74,8 +73,6 @@ export class LyricsChordsView extends Component {
     this.micStatus = 'Micrófono desactivado';
     this._sessionSaveTimer = null;
     this.sessionRecovery = new SessionRecovery();
-    this.isYouTubeCompanionOpen = false;
-    this.isYouTubeEditorOpen = false;
     this.songMetronome = new SongMetronomeCompanion({
       onStateChange: (metronome) => {
         events.emit('song:stateChanged', { metronome });
@@ -87,19 +84,33 @@ export class LyricsChordsView extends Component {
     // Submódulos desacoplados SRP
     this.autoScroller = new SongAutoScroller({
       initialSpeed: 25,
-      onStateChange: () => this.syncContextualState()
+      onStateChange: () => {
+        this.syncContextualState();
+        this.syncStageHud();
+        this.songMenu?.sync();
+      }
     });
 
     this.audioRecorder = new SongAudioRecorder({
-      onStateChange: () => {
+      onStateChange: ({ isRecording, url }) => {
         this.syncContextualState();
-        this.render();
+        this.syncStageHud();
+        this.songMenu?.sync();
+        // Mientras graba solo corre el reloj: la letra se queda como está.
+        if (isRecording !== this._drawnRecording || url !== this._drawnTake) this.render();
       }
     });
 
     this.chordPopover = new ChordPopoverModal({
       instrument: this.currentInstrument,
       notation: this.notationSystem
+    });
+
+    this.pinchZoom = new PinchZoom(this.container, {
+      read: () => this.fontSizeScale,
+      write: size => { this.fontSizeScale = size; this.updateFontSizeInDOM(); },
+      commit: () => this.setFontSizeScale(0),
+      scroller: () => this.autoScroller.readScrollMetrics().target,
     });
 
     chordEngine.setInstrument(this.currentInstrument);
@@ -207,7 +218,7 @@ export class LyricsChordsView extends Component {
         }
       } catch (e) {
         console.warn('[LyricsChordsView] Error obteniendo acordes online:', e);
-        import('./Toast.js').then(({ toast }) => toast.show('No se han podido cargar los acordes', 'error')).catch(console.error);
+        toast.show('No se han podido cargar los acordes', 'error');
       }
 
       if (this.currentSong !== song) return;
@@ -301,31 +312,14 @@ export class LyricsChordsView extends Component {
       this.toggleAutoScroll();
     }));
 
-    this.registerUnsub(events.on('song:stepAutoScroll', (delta) => {
-      if (this.autoScroller) {
-        this.autoScroller.stepSpeed(delta);
-      }
-    }));
-
     this.registerUnsub(events.on('ui:closeAllOverlays', () => {
-      const hadOverlay = this.isYouTubeCompanionOpen;
-      this.isYouTubeCompanionOpen = false;
-      this.isYouTubeEditorOpen = false;
       this.songMenu.close({ restoreFocus: false });
-      this.shortcutsSheet?.close({ restoreFocus: false });
-      this.closeSongMetronomePanel();
+      [this.shortcutsSheet, this.metronomeSheet, this.videoSheet].forEach(sheet => sheet?.close({ restoreFocus: false }));
       const scoreModal = document.getElementById('vocalScorecardModal');
       if (scoreModal) scoreModal.remove();
-      if (hadOverlay) this.render();
     }));
-    this.registerUnsub(events.on('song:stepAutoScrollSpeed', (delta) => {
-      this.autoScroller.stepSpeed(delta);
-      this.syncContextualState();
-    }));
-    this.registerUnsub(events.on('song:setAutoScrollSpeed', (speed) => {
-      this.autoScroller.setSpeed(speed);
-      this.syncContextualState();
-    }));
+    this.registerUnsub(events.on('song:stepAutoScrollSpeed', delta => this.stepScrollSpeed(delta)));
+    this.registerUnsub(events.on('song:setAutoScrollSpeed', speed => this.autoScroller.setSpeed(speed)));
 
     this.registerUnsub(events.on('song:toggleMetronome', () => this.songMetronome.toggle()));
     this.registerUnsub(events.on('song:stepMetronomeBpm', (delta) => this.songMetronome.stepBpm(delta)));
@@ -344,33 +338,7 @@ export class LyricsChordsView extends Component {
       this.exitStageMode();
     }));
 
-    this.registerUnsub(events.on('tuner:pitch', (pitch) => {
-      if (this.performanceMode !== 'sing' && pitch && pitch.frequency > 0) {
-        const noteEl = this.container?.querySelector('#singerNoteBig');
-        const freqEl = this.container?.querySelector('#singerFreqBadge');
-        const labelEl = this.container?.querySelector('#singerPitchNoteLabel');
-        const meterNeedle = this.container?.querySelector('#singerMeterNeedle');
-
-        if (noteEl) noteEl.textContent = pitch.note || '—';
-        if (freqEl) freqEl.textContent = `${Math.round(pitch.frequency)} Hz`;
-        if (labelEl) {
-          const cents = pitch.cents || 0;
-          const statusText = Math.abs(cents) <= 15 ? '🎯 ¡Afinación Perfecta!' : cents < 0 ? '♭ Un poco bajo (sube la voz)' : '♯ Un poco alto (baja la voz)';
-          labelEl.textContent = `🎤 Cantando: ${pitch.note} (${statusText})`;
-        }
-        if (meterNeedle) {
-          const clampedCents = Math.max(-50, Math.min(50, pitch.cents || 0));
-          const percent = 50 + (clampedCents / 50) * 45;
-          meterNeedle.style.left = `${percent}%`;
-        }
-      }
-      if (this.isLiveListening && pitch) {
-        this.handleLiveChordDetected(pitch.note);
-      }
-    }));
-
-    // Suscripción a eventos de audio para Smart Pause
-    // Suscripción a eventos de audio para Smart Pause (solo cuando el usuario lo active y tras silencio prolongado)
+    // Pausa si dejo de cantar: solo si está activada y tras un silencio largo.
     this._smartPauseTimer = null;
     this.registerUnsub(events.on('vocalCoach:silence', () => {
       if (this.smartPauseEnabled && this.isSingingPlaying()) {
@@ -382,7 +350,7 @@ export class LyricsChordsView extends Component {
               this._setSingerRibbonPausedState();
               const btn = this.container?.querySelector('#btnSingPlayPause');
               if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-              import('./Toast.js').then(({ toast }) => toast.show('En pausa: hace un rato que no se oye tu voz'));
+              toast.show('En pausa: hace un rato que no se oye tu voz');
             }
           }, 4500); // 4.5 segundos continuos para respetar pausas musicales naturales
         }
@@ -977,11 +945,7 @@ export class LyricsChordsView extends Component {
     this.render();
   }
 
-  stepScrollSpeed(delta) {
-    this.autoScroller.stepSpeed(delta);
-    this.syncContextualState();
-    this.songMenu.sync();
-  }
+  stepScrollSpeed(delta) { this.autoScroller.stepSpeed(delta); }
 
   /** Acordes tal como suenan (con la transposición, sin la cejilla), uno por aparición. */
   soundingChords() {
@@ -1044,9 +1008,24 @@ export class LyricsChordsView extends Component {
 
   toggleAutoScroll() {
     this.autoScroller.toggle();
-    this.queuePracticeAutosave();
-    this.render();
-    this.syncContextualState();
+  }
+
+  /** Botones del atril al día, sin volver a dibujar la letra. */
+  syncStageHud() {
+    const hud = this.container?.querySelector('.stage-floating-hud');
+    if (!hud) return;
+    const { isRunning, speedPercent } = this.autoScroller;
+    const scroll = hud.querySelector('#btnStageToggleAutoScroll');
+    scroll.classList.toggle('active', isRunning);
+    scroll.setAttribute('aria-pressed', String(isRunning));
+    scroll.querySelector('[data-label]').textContent = isRunning ? 'Pausa' : 'Auto-Scroll';
+    scroll.querySelector('#lblStageAutoScrollPercent').textContent = `${speedPercent}%`;
+    const { isRecording, recordingDuration } = this.audioRecorder;
+    const record = hud.querySelector('#btnStageRecord');
+    record.classList.toggle('recording-active', isRecording);
+    record.querySelector('[data-label]').textContent = isRecording ? 'Detener toma' : 'Grabar ensayo';
+    record.querySelector('.lbl-recording-time').textContent = isRecording ? this.audioRecorder.formatTime(recordingDuration) : '';
+    hud.querySelector('.stage-hud-font-badge').textContent = `${this.fontSizeScale}%`;
   }
 
   toggleRecording(wantVideo = false) {
@@ -1078,19 +1057,15 @@ export class LyricsChordsView extends Component {
     this.queuePracticeAutosave();
     const alphatabEl = document.getElementById('alphatab');
     const lyricsContent = this.container.querySelector('#lyricsBodyContent');
-    const lyricsToolbar = this.container.querySelector('.lyrics-essential-toolbar');
-    
     if (this.viewMode === 'score') {
       if(this.onlineKaraokeOpen) this.stopSinging();
       if (alphatabEl) alphatabEl.style.display = 'block';
       if (lyricsContent) lyricsContent.style.display = 'none';
-      if (lyricsToolbar) lyricsToolbar.style.display = 'none';
       // Forzar a AlphaTab a recalcular su tamaño al volverse visible
       window.dispatchEvent(new Event('resize'));
     } else {
       if (alphatabEl) alphatabEl.style.display = 'none';
       if (lyricsContent) lyricsContent.style.display = 'block';
-      if (lyricsToolbar) lyricsToolbar.style.display = 'flex';
     }
     this.render();
   }
@@ -1100,6 +1075,7 @@ export class LyricsChordsView extends Component {
     localStorage.setItem('lyrics_font_scale', this.fontSizeScale);
     this.queuePracticeAutosave();
     this.updateFontSizeInDOM();
+    this.syncStageHud();
     this.songMenu.sync();
   }
 
@@ -1177,28 +1153,12 @@ export class LyricsChordsView extends Component {
     }
   }
 
-  handleLiveChordDetected(detectedNote) {
-    if (!this.isLiveListening || !detectedNote) return;
-    const chordBadges = this.container?.querySelectorAll('.chord-badge');
-    if (!chordBadges || chordBadges.length === 0) return;
-    const currentBadge = chordBadges[0];
-    if (currentBadge) {
-      currentBadge.classList.add('chord-detected-active');
-      setTimeout(() => currentBadge.classList.remove('chord-detected-active'), 1000);
-    }
-  }
-
   render() {
     this.onlinePlayer?.destroy();
     this.onlinePlayer=null;
     if (!this.container) return;
-    // Focus that lives outside this view (the bottom bar, an overlay) must stay
-    // where it is: pulling it into the sheet reads as a manual interaction and
-    // stops the auto-scroll that was just started from the bar.
-    const active = document.activeElement;
-    const focusWasOutside = !!active && active !== document.body && !this.container.contains(active);
-    this._dialogFocusCleanup?.(false);
-    this._dialogFocusCleanup = null;
+    this._drawnRecording = this.audioRecorder.isRecording;
+    this._drawnTake = this.audioRecorder.recordedUrl;
 
     const title = this.currentSong?.title || 'Selecciona una canción';
     const artist = this.currentSong?.artist || 'Tabs & Chords PRO';
@@ -1233,13 +1193,13 @@ export class LyricsChordsView extends Component {
             <button class="btn-stage-exit" id="btnExitStageMode" aria-label="Salir de Modo Atril">
               <span>Salir de Atril</span>
             </button>
-            <button class="btn-stage-record ${this.audioRecorder.isRecording ? 'recording-active' : ''}" id="btnStageRecord">
+            <button class="btn-stage-record" id="btnStageRecord">
               <span class="record-red-dot"></span>
-              <span>${this.audioRecorder.isRecording ? 'Detener Toma' : 'Grabar Ensayo'}</span>
-              ${this.audioRecorder.isRecording ? `<span class="lbl-recording-time font-mono">${this.audioRecorder.formatTime(this.audioRecorder.recordingDuration)}</span>` : ''}
+              <span data-label></span>
+              <span class="lbl-recording-time font-mono"></span>
             </button>
-            <button class="btn-stage-autoscroll ${this.autoScroller.isRunning ? 'active' : ''}" id="btnStageToggleAutoScroll">
-              ${this.autoScroller.isRunning ? 'Pausa' : 'Auto-Scroll'} (<span id="lblStageAutoScrollPercent">${this.autoScroller.speedPercent}%</span>)
+            <button class="btn-stage-autoscroll" id="btnStageToggleAutoScroll">
+              <span data-label></span> (<span id="lblStageAutoScrollPercent"></span>)
             </button>
             <button class="btn-stage-metronome ${this.songMetronome.isRunning ? 'active' : ''}" id="btnStageMetronomeToggle" aria-pressed="${this.songMetronome.isRunning}">
               ${this.songMetronome.isRunning ? 'Pausa' : 'Metrónomo'} <span id="lblStageMetronomeBpm">${this.songMetronome.bpm}</span>
@@ -1254,8 +1214,8 @@ export class LyricsChordsView extends Component {
         ` : ''}
 
 
-          <header class="lyrics-header-main song-head">
-            <div class="lyrics-nav-tools-row song-head-bar">
+          <header class="song-head">
+            <div class="song-head-bar">
               <button class="song-head-btn" id="btnBackToExplore" type="button" aria-label="Volver a explorar">${glyph('back', 22)}</button>
               <div class="song-head-titles">
                 <h1 class="lyrics-song-title">${safeTitle}</h1>
@@ -1266,19 +1226,17 @@ export class LyricsChordsView extends Component {
                   ${/standard|est[aá]ndar/i.test(tuning) ? '' : `<span class="lyrics-song-tuning">Afinación: ${safeTuning}</span>`}
                 </p>
               </div>
-              <div class="lyrics-header-tools-group song-head-tools">
+              <div class="song-head-tools">
                 <button id="btnToggleScoreView" class="song-head-btn song-head-score ${this.viewMode === 'score' ? 'active' : ''}" type="button" ${this.currentSong?.data ? '' : 'hidden disabled'} aria-pressed="${this.viewMode === 'score'}" aria-label="${this.viewMode === 'score' ? 'Volver a letra y acordes' : 'Ver la partitura'}">${glyph('score', 22)}</button>
                 <button id="btnMoreOptions" class="song-head-btn" type="button" aria-label="Ajustes y herramientas de la canción" aria-haspopup="dialog" aria-expanded="${this.songMenu.isOpen}">${glyph('more', 22)}</button>
               </div>
             </div>
 
-            <div class="lyrics-hero-row song-head-modes">
-              <div class="performance-mode-segmented-control">
-                <button id="btnPlaySingToggle" class="tc-mode-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" aria-label="Modo cantar">
-                  <span class="btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
-                  <span class="btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
-                </button>
-              </div>
+            <div class="song-head-modes">
+              <button id="btnPlaySingToggle" class="tc-mode-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" aria-label="Modo cantar">
+                <span class="btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
+                <span class="btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
+              </button>
               ${hasPlayableChords(this.currentSong) ? `
               <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
                 <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -1334,18 +1292,17 @@ export class LyricsChordsView extends Component {
             </div>
           ` : ''}
 
-          <!-- TOMA RECIENTE -->
           ${this.audioRecorder.recordedUrl && !this.audioRecorder.isRecording ? `
-            <div class="recording-playback-card">
-              <div class="rec-card-meta">
-                <strong>🎙️ Toma Grabada</strong>
-                <audio controls src="${this.audioRecorder.recordedUrl}" class="rec-audio-element"></audio>
+            <section class="song-take" aria-label="Última toma grabada">
+              <strong>Última toma</strong>
+              ${this.audioRecorder.recordWithCamera
+                ? `<video controls playsinline src="${this.audioRecorder.recordedUrl}"></video>`
+                : `<audio controls src="${this.audioRecorder.recordedUrl}"></audio>`}
+              <div class="song-take-actions">
+                <button type="button" class="btn-secondary" id="btnDownloadRecording">Guardar</button>
+                <button type="button" class="btn-secondary" id="btnDismissRecording">Descartar</button>
               </div>
-              <div class="rec-card-actions">
-                <button class="btn-rec-download" id="btnDownloadRecording">Descargar Audio</button>
-                <button class="btn-rec-dismiss" id="btnDismissRecording">Descartar</button>
-              </div>
-            </div>
+            </section>
           ` : ''}
 
           ${this.performanceMode !== 'sing' && !this.hideChordsMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
@@ -1361,22 +1318,7 @@ export class LyricsChordsView extends Component {
           ${parsedHtml}
           <footer class="song-foot">
           ${this.hideChordsMode ? '' : this.strumPractice.render(this.currentSong, uniqueChords)}
-          <div class="youtube-companion ${this.isYouTubeCompanionOpen ? 'is-open' : ''}" id="youtubeCompanion" role="dialog" aria-modal="true" aria-label="Vídeo de referencia" ${this.isYouTubeCompanionOpen ? '' : 'hidden'}>
-            <div class="youtube-companion-header"><div><strong>Vídeo original</strong><span>Referencia opcional para practicar</span></div><button type="button" id="btnCloseYouTube" aria-label="Cerrar vídeo">×</button></div>
-            <form id="youtubeCompanionForm" class="youtube-companion-form" ${this.isYouTubeEditorOpen ? '' : 'hidden'}>
-              <label for="youtubeCompanionUrl">Enlace de YouTube</label>
-              <div class="youtube-companion-form-row"><input id="youtubeCompanionUrl" type="url" value="${this.currentSong?.youtubeVideoId ? `https://youtu.be/${this.currentSong.youtubeVideoId}` : ''}" placeholder="https://youtu.be/..." autocomplete="off"><button type="submit">Guardar</button></div>
-              <p id="youtubeCompanionStatus" role="status" aria-live="polite"></p>
-              <button type="button" class="btn-link-subtle" id="btnOpenYouTubeSearch">Buscar versión en YouTube</button>
-            </form>
-            ${this.isYouTubeCompanionOpen && /^[A-Za-z0-9_-]{11}$/.test(this.currentSong?.youtubeVideoId || '') ? `
-            <div class="youtube-pip-container">
-              <p class="youtube-reference-note">Vídeo de referencia · reproducción independiente de la letra</p>
-              <iframe title="Vídeo de referencia" width="100%" height="270" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${this.currentSong.youtubeVideoId}?autoplay=0&rel=0" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="display: block;"></iframe>
-            </div>
-          ` : '<div class="youtube-companion-empty">Añade un vídeo para tener una referencia visual durante el ensayo.</div>'}
-          </div>
-          <button type="button" id="btnToggleYouTube" class="youtube-companion-trigger">${glyph('video', 20)}${this.currentSong?.youtubeVideoId ? 'Abrir vídeo original' : 'Añadir vídeo original'}</button>
+          <button type="button" id="btnToggleYouTube" class="youtube-companion-trigger">${glyph('video', 20)}<span>${this.currentSong?.youtubeVideoId ? 'Ver el vídeo original' : 'Añadir el vídeo original'}</span></button>
           <aside class="song-content-audit" aria-label="Estado de verificación">
             <strong>${escapeHTML(quality.label)}</strong>
             <span>${quality.hasTempo ? 'Tempo declarado, sin contrastar con la grabación.' : 'Tempo de la canción sin documentar.'} ${quality.hasChords ? 'Autenticidad y letra completa pendientes de revisión.' : 'No se añadirán acordes inventados.'}</span>
@@ -1387,6 +1329,7 @@ export class LyricsChordsView extends Component {
     `;
 
     this.updateFontSizeInDOM();
+    this.syncStageHud();
     this.bindEvents();
     this.songMenu.sync();
     this.bindChordStrip(uniqueChords);
@@ -1450,11 +1393,6 @@ export class LyricsChordsView extends Component {
     this.syncOnlineKaraokeStage();
     const onlineFrame=this.container.querySelector('#onlineKaraokeIframe');
     if(onlineFrame) this.onlinePlayer=new OnlineKaraokePlayer(onlineFrame,this.container.querySelector('#onlineKaraokeStatus'));
-    if (this.isYouTubeCompanionOpen) {
-      this._dialogFocusCleanup = trapModalFocus(this.container.querySelector('#youtubeCompanion'), {
-        onClose: () => this.closeYouTubePanel(), returnFocus: () => this.container.querySelector('#btnToggleYouTube'),
-      });
-    }
   }
 
   bindEvents() {
@@ -1546,39 +1484,7 @@ export class LyricsChordsView extends Component {
     this.container.querySelector('#btnStageMetronomeToggle')?.addEventListener('click', () => this.songMetronome.toggle());
     this.container.querySelector('#btnStageMetronomeIncr')?.addEventListener('click', () => this.songMetronome.stepBpm(1));
 
-    this.container.querySelector('#btnToggleYouTube')?.addEventListener('click', () => {
-      this.isYouTubeCompanionOpen = true;
-      this.isYouTubeEditorOpen = true;
-      this.render();
-      this.container.querySelector('#youtubeCompanionUrl')?.focus();
-    });
-    this.container.querySelector('#btnCloseYouTube')?.addEventListener('click', () => {
-      this.closeYouTubePanel();
-    });
-    this.container.querySelector('#youtubeCompanionForm')?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const input = form.querySelector('#youtubeCompanionUrl');
-      const status = form.querySelector('#youtubeCompanionStatus');
-      const videoId = extractYouTubeVideoId(input?.value || '');
-      if (!videoId) {
-        input?.setAttribute('aria-invalid', 'true');
-        if (status) status.textContent = 'Introduce un enlace válido de YouTube.';
-        return;
-      }
-      input?.setAttribute('aria-invalid', 'false');
-      if (this.currentSong) {
-        this.currentSong.youtubeVideoId = saveSongYouTubeVideoId(this.currentSong, videoId) || videoId;
-      }
-      if (status) status.textContent = 'Vídeo guardado para esta canción.';
-      this.isYouTubeEditorOpen = false;
-      const iframe = this.container.querySelector('.youtube-companion iframe');
-      if (iframe) iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=0&rel=0&modestbranding=1`;
-      else this.render();
-    });
-    this.container.querySelector('#btnOpenYouTubeSearch')?.addEventListener('click', () => {
-      window.open(buildYouTubeSearchUrl(this.currentSong), '_blank', 'noopener,noreferrer');
-    });
+    this.container.querySelector('#btnToggleYouTube')?.addEventListener('click', () => this.openVideoSheet());
 
     this.container.querySelector('#btnStageRecord')?.addEventListener('click', () => this.toggleRecording());
     this.container.querySelector('#btnDownloadRecording')?.addEventListener('click', () => this.audioRecorder.download(this.currentSong?.title));
@@ -1707,10 +1613,8 @@ export class LyricsChordsView extends Component {
     });
 
     this.container.querySelector('#btnToggleVocalComfort')?.addEventListener('click', () => {
-      const active = this.backing.setVocalComfortMode();
+      this.backing.setVocalComfortMode();
       this.updateKaraokeState();
-      import('./Toast.js').then(({ toast }) => {
-      });
     });
 
     // --- Canto: Controles Flotantes y Sincronización de Audio ---
@@ -1732,8 +1636,6 @@ export class LyricsChordsView extends Component {
       try { vocalCoachEngine.resetSessionStats(); } catch (_) {}
       if (this.autoScroller) {
         this.autoScroller.stop('explicit');
-        const el = this.container?.querySelector('#lyricsBodyScroll');
-        if (el) el.scrollTop = 0;
       }
       this._setSingerRibbonPausedState();
       this.updateKaraokeState();
@@ -1870,70 +1772,88 @@ export class LyricsChordsView extends Component {
   }
 
   openSongMetronomePanel() {
-    if (!this.currentSong || !this.container) return;
-    let overlay = this.container.querySelector('#songMetronomeOverlay');
-    if (!overlay) {
-      overlay = document.createElement('div');
-      overlay.id = 'songMetronomeOverlay';
-      overlay.className = 'studio-modal-overlay song-metronome-overlay';
-      overlay.innerHTML = `
-        <section class="studio-modal-card song-metronome-card" role="dialog" aria-modal="true" aria-labelledby="songMetroTitle">
-          <button type="button" class="studio-modal-close" id="btnCloseSongMetronome" aria-label="Cerrar metrónomo">×</button>
-          <p class="eyebrow">Ritmo de práctica</p>
-          <h2 id="songMetroTitle">Metrónomo de canción</h2>
-          <div class="song-metro-display"><span id="songMetroTempoName">${this.songMetronome.getTempoName()}</span><strong id="songMetroBpmDisplay">${this.songMetronome.bpm}</strong><span>BPM</span></div>
-          <div class="song-metro-stepper"><button type="button" id="songMetroMinus" aria-label="Reducir 1 BPM">−</button><input id="songMetroBpmRange" type="range" min="30" max="280" value="${this.songMetronome.bpm}" aria-label="Tempo del metrónomo"><button type="button" id="songMetroPlus" aria-label="Aumentar 1 BPM">+</button></div><button type="button" id="songMetroTap">Tap tempo</button>
-          <div class="song-metro-options" role="group" aria-label="Compás">
-            ${['2/4','3/4','4/4','6/8','12/8'].map(ts => `<button type="button" class="metro-option ${this.songMetronome.timeSignature === ts ? 'active' : ''}" data-metro-signature="${ts}">${ts}</button>`).join('')}
-          </div>
-          <div class="song-metro-options" role="group" aria-label="Cuenta atrás"><span class="song-metro-label">Cuenta atrás</span>${[0,1,2,4].map(n => `<button type="button" class="metro-option ${this.songMetronome.countInMeasures === n ? 'active' : ''}" data-metro-countin="${n}">${n === 0 ? 'No' : `${n} compás${n > 1 ? 'es' : ''}`}</button>`).join('')}</div>
-          <button type="button" class="btn-primary studio-modal-main-action" id="btnSongMetroToggle">${this.songMetronome.isRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo'}</button>
-        </section>`;
-      this.container.appendChild(overlay);
-      overlay.addEventListener('click', (event) => { if (event.target === overlay) this.closeSongMetronomePanel(); });
-      overlay.querySelector('#btnCloseSongMetronome')?.addEventListener('click', () => this.closeSongMetronomePanel());
-      overlay.querySelector('#songMetroTap')?.addEventListener('click', () => this.songMetronome.handleTapTempo());
-      overlay.querySelector('#songMetroMinus')?.addEventListener('click', () => this.songMetronome.stepBpm(-1));
-      overlay.querySelector('#songMetroPlus')?.addEventListener('click', () => this.songMetronome.stepBpm(1));
-      overlay.querySelector('#songMetroBpmRange')?.addEventListener('input', (event) => this.songMetronome.setBpm(event.target.value));
-      overlay.querySelector('#btnSongMetroToggle')?.addEventListener('click', () => this.songMetronome.toggle());
-      overlay.querySelectorAll('[data-metro-signature]').forEach(btn => btn.addEventListener('click', () => this.songMetronome.setTimeSignature(btn.dataset.metroSignature)));
-      overlay.querySelectorAll('[data-metro-countin]').forEach(btn => btn.addEventListener('click', () => this.songMetronome.setCountIn(btn.dataset.metroCountin)));
-    }
-    overlay.hidden = false;
-    overlay.classList.add('active');
+    if (!this.currentSong || this.metronomeSheet) return;
+    const m = this.songMetronome;
+    const choices = (label, name, options) => `
+      <fieldset class="tc-segmented"><legend>${label}</legend><div class="tc-segmented-track">
+        ${options.map(([value, text]) => `<button type="button" class="metro-option" data-metro-${name}="${value}">${text}</button>`).join('')}
+      </div></fieldset>`;
+    this.metronomeSheet = new Sheet({
+      id: 'songMetronomeOverlay', className: 'song-metronome', closeId: 'btnCloseSongMetronome', closeLabel: 'Cerrar metrónomo',
+      title: 'Metrónomo', subtitle: this.currentSong.title || '',
+      onClose: () => { this.metronomeSheet = null; },
+    });
+    const { body } = this.metronomeSheet;
+    body.innerHTML = `
+      <div class="metro-tempo">
+        <button type="button" id="songMetroMinus" aria-label="Reducir 1 BPM">${glyph('minus', 24)}</button>
+        <p><strong id="songMetroBpmDisplay"></strong><span>BPM · <em id="songMetroTempoName"></em></span></p>
+        <button type="button" id="songMetroPlus" aria-label="Aumentar 1 BPM">${glyph('plus', 24)}</button>
+      </div>
+      <input id="songMetroBpmRange" type="range" min="30" max="280" aria-label="Tempo del metrónomo">
+      <div class="metro-actions">
+        <button type="button" class="btn-secondary" id="songMetroTap">Marcar a golpes</button>
+        <button type="button" class="btn-primary" id="btnSongMetroToggle"></button>
+      </div>
+      ${choices('Compás', 'signature', ['2/4', '3/4', '4/4', '6/8', '12/8'].map(ts => [ts, ts]))}
+      ${choices('Compases de entrada', 'countin', [[0, 'Sin'], [1, '1'], [2, '2'], [4, '4']])}`;
+    const on = (id, type, action) => body.querySelector(id).addEventListener(type, action);
+    on('#songMetroTap', 'click', () => m.handleTapTempo());
+    on('#songMetroMinus', 'click', () => m.stepBpm(-1));
+    on('#songMetroPlus', 'click', () => m.stepBpm(1));
+    on('#songMetroBpmRange', 'input', event => m.setBpm(event.target.value));
+    on('#btnSongMetroToggle', 'click', () => m.toggle());
+    body.querySelectorAll('[data-metro-signature]').forEach(button => button.addEventListener('click', () => m.setTimeSignature(button.dataset.metroSignature)));
+    body.querySelectorAll('[data-metro-countin]').forEach(button => button.addEventListener('click', () => m.setCountIn(button.dataset.metroCountin)));
     this.updateSongMetronomeDOM();
-    this._dialogFocusCleanup?.(false);
-    this._dialogFocusCleanup = trapModalFocus(overlay, {
-      onClose: () => this.closeSongMetronomePanel(), returnFocus: () => this.container.querySelector('#btnSongTopMetronome'),
+  }
+
+  closeSongMetronomePanel() { this.metronomeSheet?.close(); }
+
+  /** Vídeo de referencia de la canción: se ve aquí mismo y se puede cambiar el enlace. */
+  openVideoSheet() {
+    if (!this.currentSong || this.videoSheet) return;
+    const song = this.currentSong;
+    const saved = () => (/^[A-Za-z0-9_-]{11}$/.test(song.youtubeVideoId || '') ? song.youtubeVideoId : '');
+    const sheet = this.videoSheet = new Sheet({
+      id: 'youtubeCompanion', className: 'youtube-companion', closeId: 'btnCloseYouTube', closeLabel: 'Cerrar vídeo',
+      title: 'Vídeo original', subtitle: song.title || '',
+      returnFocus: () => this.container?.querySelector('#btnToggleYouTube'),
+      onClose: () => { this.videoSheet = null; },
+    });
+    sheet.body.innerHTML = `
+      <div class="youtube-frame" hidden></div>
+      <form id="youtubeCompanionForm" novalidate>
+        <label for="youtubeCompanionUrl">Enlace de YouTube</label>
+        <div><input id="youtubeCompanionUrl" type="url" inputmode="url" value="${saved() ? `https://youtu.be/${saved()}` : ''}" placeholder="https://youtu.be/…" autocomplete="off" aria-describedby="youtubeCompanionStatus"><button type="submit" class="btn-primary">Guardar</button></div>
+        <p id="youtubeCompanionStatus" role="status"></p>
+        <a class="btn-secondary" id="btnOpenYouTubeSearch" href="${escapeHTML(buildYouTubeSearchUrl(song))}" target="_blank" rel="noopener noreferrer">Buscar en YouTube</a>
+      </form>`;
+    const frame = sheet.body.querySelector('.youtube-frame');
+    const input = sheet.body.querySelector('#youtubeCompanionUrl');
+    const status = sheet.body.querySelector('#youtubeCompanionStatus');
+    const show = () => {
+      frame.hidden = !saved();
+      frame.innerHTML = saved() ? `<iframe title="Vídeo original de ${escapeHTML(song.title || 'la canción')}" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${saved()}?autoplay=0&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>` : '';
+    };
+    show();
+    if (!saved()) input.focus({ preventScroll: true });
+    sheet.body.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      const videoId = extractYouTubeVideoId(input.value);
+      input.setAttribute('aria-invalid', String(!videoId));
+      if (!videoId) { status.textContent = 'Introduce un enlace válido de YouTube.'; return; }
+      song.youtubeVideoId = saveSongYouTubeVideoId(song, videoId) || videoId;
+      status.textContent = 'Guardado para esta canción.';
+      show();
+      const trigger = this.container?.querySelector('#btnToggleYouTube span');
+      if (trigger) trigger.textContent = 'Ver el vídeo original';
     });
   }
 
-  closeSongMetronomePanel() {
-    const overlay = this.container?.querySelector('#songMetronomeOverlay');
-    if (overlay && !overlay.hidden) {
-      overlay.hidden = true; overlay.classList.remove('active');
-      this._dialogFocusCleanup?.(); this._dialogFocusCleanup = null;
-    }
-  }
-
-  closeYouTubePanel() {
-    this.isYouTubeCompanionOpen = this.isYouTubeEditorOpen = false;
-    this.render();
-    this.container.querySelector('#btnToggleYouTube')?.focus({ preventScroll: true });
-  }
-
   updateSongMetronomeDOM() {
-    const topButton = this.container?.querySelector('#btnSongTopMetronome');
     const stageButton = this.container?.querySelector('#btnStageMetronomeToggle');
     const label = this.songMetronome.isRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo';
-    if (topButton) {
-      topButton.setAttribute('aria-pressed', String(this.songMetronome.isRunning));
-      topButton.setAttribute('aria-label', label);
-      const text = topButton.querySelector('.tool-btn-label');
-      if (text) text.textContent = `${this.songMetronome.bpm} BPM`;
-      topButton.classList.toggle('active', this.songMetronome.isRunning);
-    }
     if (stageButton) {
       if (stageButton.firstChild?.nodeType === Node.TEXT_NODE) {
         stageButton.firstChild.textContent = this.songMetronome.isRunning ? 'Pausa ' : 'Metrónomo ';
@@ -1944,7 +1864,8 @@ export class LyricsChordsView extends Component {
       stageButton.setAttribute('aria-label', label);
       stageButton.setAttribute('aria-pressed', String(this.songMetronome.isRunning));
     }
-    const root = this.container?.querySelector('#songMetronomeOverlay');
+    this.songMenu?.sync();
+    const root = this.metronomeSheet?.body;
     if (!root) return;
     const m = this.songMetronome;
     const bpm = root.querySelector('#songMetroBpmDisplay');
@@ -1955,12 +1876,15 @@ export class LyricsChordsView extends Component {
     if (tempo) tempo.textContent = m.getTempoName();
     if (range) range.value = String(m.bpm);
     if (toggle) toggle.textContent = m.isRunning ? 'Pausar metrónomo' : 'Iniciar metrónomo';
-    root.querySelectorAll('[data-metro-signature]').forEach(btn => btn.classList.toggle('active', btn.dataset.metroSignature === m.timeSignature));
-    root.querySelectorAll('[data-metro-countin]').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.metroCountin) === m.countInMeasures));
+    const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); };
+    root.querySelectorAll('[data-metro-signature]').forEach(button => mark(button, button.dataset.metroSignature === m.timeSignature));
+    root.querySelectorAll('[data-metro-countin]').forEach(button => mark(button, Number(button.dataset.metroCountin) === m.countInMeasures));
   }
 
   destroy() {
-    this._dialogFocusCleanup?.(false);
+    this.songMenu.close({ restoreFocus: false });
+    [this.shortcutsSheet, this.metronomeSheet, this.videoSheet].forEach(sheet => sheet?.close({ restoreFocus: false }));
+    this.strumPractice.stop();
     this.savePracticeSession();
     this.stopSinging();
     this.autoScroller?.stop('explicit');

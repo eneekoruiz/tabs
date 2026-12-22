@@ -2,22 +2,6 @@
    Estilos de Vista Letra con Acordes Multi-Instrumento y Modos Visuales Anti-Fatiga
    ========================================================================== */
 
-.lyrics-chords-container {
-  --lyrics-font-scale: 1;
-  --lyrics-font-size: 1.12rem;
-  --chord-font-size: 0.95rem;
-  --lyrics-line-height: 1.85;
-  width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 16px 16px 140px 16px;
-  border-radius: 14px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
-  transition: background-color 0.3s ease, color 0.3s ease;
-  position: relative;
-}
-
 /* ==========================================================================
    HUD Flotante de Modo Atril de Escenario (Stage Mode)
    ========================================================================== */
@@ -142,63 +126,6 @@
    GALERÍA VISUAL DE DIAGRAMAS DE ACORDES AL INICIO DE LA CANCIÓN
    ========================================================================== */
 
-.chords-visual-cards-grid {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding: 4px 2px 8px 2px;
-  scrollbar-width: thin;
-}
-
-.song-chord-visual-card {
-  flex: 0 0 auto;
-  background: var(--bg-surface-solid);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  width: 135px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-body.theme-ivory .song-chord-visual-card,
-.lyrics-chords-container.theme-paper .song-chord-visual-card {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.12);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.song-chord-visual-card:hover {
-  background: var(--bg-surface-hover);
-  border-color: var(--accent-primary);
-  transform: translateY(-3px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-}
-
-.chord-card-diagram-box {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  transform: scale(0.82);
-  transform-origin: top center;
-  height: 145px;
-  margin-bottom: -15px;
-}
-
-.chord-card-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  border-top: 1px solid var(--border-subtle);
-  padding-top: 6px;
-}
-
 .chord-card-name {
   font-size: 0.88rem;
   font-weight: 900;
@@ -206,19 +133,8 @@ body.theme-ivory .song-chord-visual-card,
   font-family: var(--font-mono);
 }
 
-body.theme-ivory .chord-card-name,
-.lyrics-chords-container.theme-paper .chord-card-name {
+body.theme-ivory .chord-card-name  {
   color: #0b69a3;
-}
-
-.chord-card-action-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.song-chord-visual-card:hover .chord-card-action-label {
-  color: var(--accent-primary);
 }
 
 /* ==========================================================================
@@ -436,72 +352,6 @@ body.theme-ivory .singer-vocal-ribbon {
   box-shadow: 0 6px 18px rgba(239, 68, 68, 0.5);
 }
 
-.recording-playback-card {
-  background: #111118;
-  border: 1px solid rgba(0, 230, 118, 0.3);
-  border-radius: 10px;
-  padding: 12px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rec-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.rec-card-meta strong {
-  font-size: 0.85rem;
-  color: #00e676;
-}
-
-.rec-audio-element {
-  height: 32px;
-  outline: none;
-}
-
-.rec-card-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.btn-rec-download {
-  background: #00e676;
-  color: var(--text-inverse);
-  border: none;
-  font-weight: 800;
-  font-size: 0.78rem;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-rec-download:hover {
-  transform: scale(1.04);
-}
-
-.btn-rec-dismiss {
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  padding: 6px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.btn-rec-dismiss:hover {
-  color: var(--text-primary);
-  border-color: #ff5252;
-}
-
 /* ==========================================================================
    Top HUD Fijo y Cabecera Principal con Título Prominente
    ========================================================================== */
@@ -509,34 +359,8 @@ body.theme-ivory .singer-vocal-ribbon {
 /* ==========================================================================
    Cabecera Principal Reestructurada: Jerarquía Visual de 2 Filas Lógicas
    ========================================================================== */
-.lyrics-header-main {
-  padding: 16px 20px 18px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-solid);
-  border-radius: 0 0 20px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 18px;
-}
 
 /* Fila 1: Navigation & Tools */
-.lyrics-nav-tools-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  flex-wrap: wrap;
-}
-
-.lyrics-header-tools-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
 
 /* ==========================================================================
    Herramientas de Navegación Superior (Fila 1)
@@ -549,54 +373,6 @@ body.theme-ivory .singer-vocal-ribbon {
 /* ==========================================================================
    Fila 2: Hero Title y Barra Unificada de Modo e Instrumento
    ========================================================================== */
-.lyrics-hero-row {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 20px;
-  padding: 10px 0 6px 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.lyrics-song-title {
-  font-family: var(--font-display, var(--font-serif, inherit));
-  font-size: clamp(1.85rem, 3.8vw, 2.75rem);
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--text-primary, #0f172a);
-  margin: 0 0 4px 0;
-  text-align: left;
-  word-break: break-word;
-}
-
-.lyrics-song-meta-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.lyrics-song-artist {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--accent-primary, #ff5722);
-}
-
-.lyrics-song-tuning {
-  font-size: 0.88rem;
-  color: var(--text-secondary, #64748b);
-  font-weight: 600;
-}
-
-.lyrics-song-key {
-  font-size: 0.88rem;
-  color: var(--text-primary, #1f1b16);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ==========================================================================
    Cluster Derecho: Toggle Real Deslizante (Switch Físico) e Instrumentos
@@ -617,372 +393,16 @@ body.theme-ivory .singer-vocal-ribbon {
 /* Extensión de Instrumento Integrada en Modo Tocar */
 
 /* Responsivo para Móviles Estrechos (< 640px): Cabecera Compacta y Limpia */
-@media (max-width: 640px) {
-  .lyrics-header-main {
-    gap: 8px !important;
-    margin-bottom: 12px !important;
-    padding: 0 4px;
-  }
-
-  /* Fila 1: Una sola línea limpia y ultra compacta */
-  .lyrics-nav-tools-row {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    width: 100% !important;
-  }
-
-  /* Ocultar herramientas secundarias en la barra móvil para que nunca ocupe 2-4 líneas; se acceden desde '···' */
-  .lyrics-header-tools-group {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    gap: 6px !important;
-  }
-
-  /* Fila 2: Título + Barra Unificada de Modo e Instrumento */
-  .lyrics-hero-row {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-    width: 100% !important;
-  }
-
-  .lyrics-song-title {
-    font-size: 1.35rem !important;
-    line-height: 1.25 !important;
-    margin-bottom: 2px !important;
-    white-space: normal !important;
-    word-break: break-word !important;
-  }
-
-  /* Una sola línea en el móvil: si no cabe, se recortan el artista y la
-     afinación (con el texto entero en el title) y el tono queda completo.
-     Así la cabecera mide lo mismo en cualquier canción y no empuja los
-     controles del karaoke fuera de la primera pantalla. */
-  .lyrics-song-meta-line {
-    font-size: 0.78rem !important;
-    flex-wrap: nowrap !important;
-    gap: 6px !important;
-    min-width: 0;
-  }
-
-  .lyrics-song-artist,
-  .lyrics-song-tuning {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lyrics-song-key  {
-    flex: none;
-  }
-
-  /* Controles de Modo e Instrumento: bloque vertical apilado sin cortes */
-
-  .performance-mode-segmented-control {
-    width: 100% !important;
-    display: flex !important;
-    justify-content: center !important;
-  }
-
-  /* Ocultar la flecha y texto '↳ Instrumento:' en móvil para ahorrar espacio crítico */
-
-  /* Instrumento: fila que siempre ocupa el 100% del ancho disponible */
-
-  /* Contenedor de píldoras: grid de 3 columnas iguales, sin overflow */
-
-  /* Cada píldora ocupa toda su celda centrada */
-}
 
 /* ==========================================================================
    Patrón de Rasgueo & Barra de Acordes Utilizados
    ========================================================================== */
-.song-meta-rhythm-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.strumming-pattern-card {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  flex-wrap: wrap !important;
-  gap: 12px !important;
-  background: var(--bg-surface-raised, #181424);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  border-radius: 14px;
-  padding: 10px 18px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-}
-
-body.theme-ivory .strumming-pattern-card {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
-}
-
-.strum-left-group {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.strum-badge {
-  font-size: 0.70rem;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  background: linear-gradient(135deg, rgba(255, 87, 34, 0.22) 0%, rgba(255, 112, 67, 0.12) 100%);
-  color: var(--accent-primary, #ff5722);
-  border: 1px solid rgba(255, 87, 34, 0.4);
-  padding: 4px 10px;
-  border-radius: 6px;
-  text-transform: uppercase;
-}
-
-.strum-pattern-arrows {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 8px !important;
-  font-family: var(--font-mono, monospace);
-  font-size: 1.35rem;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.strum-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.strum-arrow.down {
-  color: var(--accent-primary, #ff5722);
-  text-shadow: 0 0 8px rgba(255, 87, 34, 0.4);
-  background: rgba(255, 87, 34, 0.08);
-}
-
-.strum-arrow.up {
-  color: var(--accent-secondary, #00e5ff);
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
-  background: rgba(0, 229, 255, 0.08);
-}
-
-.strum-arrow.pulse-active {
-  transform: scale(1.3) translateY(-2px);
-  background: var(--accent-primary, #ff5722);
-  color: #ffffff;
-  box-shadow: 0 0 16px rgba(255, 87, 34, 0.7);
-}
-
-.strum-gap-spacer {
-  display: inline-block;
-  width: 14px;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 1px;
-}
-
-body.theme-ivory .strum-gap-spacer {
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.strum-right-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.strum-tempo-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--text-secondary);
-}
-
-.strum-dot-sep {
-  opacity: 0.4;
-}
-
-.btn-audition-strumming {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 87, 34, 0.12);
-  border: 1px solid rgba(255, 87, 34, 0.4);
-  color: var(--accent-primary, #ff5722);
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.btn-audition-strumming:hover {
-  background: var(--accent-primary, #ff5722);
-  color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(255, 87, 34, 0.35);
-}
-
-.btn-audition-strumming.playing {
-  background: #22c55e;
-  border-color: #22c55e;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(34, 197, 94, 0.5);
-}
-
-.song-used-chords-bar {
-  background: var(--bg-surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 12px 16px;
-}
-
-body.theme-ivory .song-used-chords-bar {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.08);
-}
-
-.used-chords-label-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.used-chords-title {
-  font-size: 0.85rem;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
-.used-chords-chips-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.used-chord-pill {
-  padding: 4px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.chords-diagrams-accordion {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-subtle);
-}
-
-.btn-toggle-diagrams-summary {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--accent-primary);
-  cursor: pointer;
-  user-select: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.btn-toggle-diagrams-summary:hover {
-  text-decoration: underline;
-}
-
-.chords-diagrams-accordion[open] .summary-caret {
-  transform: rotate(180deg);
-}
 
 /* 1. Tema OLED Dark (Predeterminado - Negro Profundo) */
-.lyrics-chords-container.theme-oled {
-  background: #0e0e14;
-  color: #f0f0f5;
-}
-
-.lyrics-chords-container.theme-oled .lyrics-word {
-  color: #f0f0f5;
-}
 
 /* 2. Tema Ámbar Anti-Fatiga (Cálido para largas horas de ensayo) */
-.lyrics-chords-container.theme-amber {
-  background: #1c160e;
-  color: #ffe6b3;
-}
-
-.lyrics-chords-container.theme-amber .lyrics-header-main {
-  border-bottom-color: rgba(255, 179, 0, 0.2);
-}
-
-.lyrics-chords-container.theme-amber .lyrics-word {
-  color: #ffe6b3;
-}
-
-.lyrics-chords-container.theme-amber .chord-badge {
-  background: rgba(255, 179, 0, 0.15);
-  border-color: rgba(255, 179, 0, 0.5);
-  color: #ffb300;
-}
-
-.lyrics-chords-container.theme-amber .lyrics-song-title {
-  color: #ffcc66;
-}
 
 /* 3. Tema Atril Papel Clásico (Máximo contraste tipo cancionero) */
-.lyrics-chords-container.theme-paper {
-  background: #fdfbf7;
-  color: #1a1a1a;
-}
-
-.lyrics-chords-container.theme-paper .lyrics-header-main {
-  border-bottom-color: rgba(0, 0, 0, 0.12);
-}
-
-.lyrics-chords-container.theme-paper .lyrics-song-title {
-  color: #111111;
-}
-
-.lyrics-chords-container.theme-paper .lyrics-song-artist {
-  color: #555555;
-}
-
-.lyrics-chords-container.theme-paper .lyrics-word {
-  color: #111111;
-  font-weight: 500;
-}
-
-.lyrics-chords-container.theme-paper .chord-badge {
-  background: #f0ebe4;
-  color: #873c24;
-  border-color: rgba(135, 60, 36, 0.38);
-  font-weight: 700;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-}
-
-.lyrics-chords-container.theme-paper .chord-badge:hover {
-  background: #873c24;
-  color: #ffffff;
-  border-color: #873c24;
-}
 
 /* Barra de Guía Rápida - Cero Curva de Aprendizaje */
 
@@ -1016,40 +436,6 @@ body.theme-ivory .song-used-chords-bar {
 
 /* Patrón de Rasgueo en Galería */
 
-.strum-badge {
-  font-size: 0.68rem;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  background: linear-gradient(135deg, rgba(255, 87, 34, 0.25) 0%, rgba(255, 112, 67, 0.15) 100%);
-  color: var(--accent-primary);
-  border: 1px solid rgba(255, 87, 34, 0.4);
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-.strum-pattern-arrows {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 1.05rem;
-  font-weight: 900;
-}
-
-.strum-arrow.down {
-  color: var(--accent-primary);
-  text-shadow: 0 0 6px var(--accent-primary-glow);
-}
-
-.strum-arrow.up {
-  color: var(--accent-secondary);
-  text-shadow: 0 0 6px var(--accent-secondary-glow);
-}
-
-.strum-dot-sep {
-  opacity: 0.5;
-}
-
 /* Escalador de Tamaño de Fuente ([A-] 100% [A+]) */
 
 @keyframes zoomNumberPulse {
@@ -1060,77 +446,9 @@ body.theme-ivory .song-used-chords-bar {
 
 /* Auto-Scroll */
 
-.chord-detected-active {
-  background: #00e676 !important;
-  color: #000000 !important;
-  border-color: #00e676 !important;
-  transform: scale(1.25) translateY(-4px) !important;
-  box-shadow: 0 0 20px rgba(0, 230, 118, 0.9) !important;
-}
-
 /* ==========================================================================
    Lienzo de Letra con Acordes
    ========================================================================== */
-.lyrics-content-body {
-  line-height: var(--lyrics-line-height, 1.85);
-  font-size: var(--lyrics-font-size, 1.12rem);
-  user-select: text;
-  padding-top: 8px;
-  transition: font-size 0.15s ease, line-height 0.15s ease;
-}
-
-.lyrics-section-header {
-  font-size: calc(var(--lyrics-font-size, 1.12rem) * 0.82);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--accent-secondary);
-  margin-top: 20px;
-  margin-bottom: 10px;
-  padding-bottom: 4px;
-  border-bottom: 1px dashed var(--border-strong);
-}
-
-.lyrics-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  margin-bottom: 14px;
-  line-height: var(--lyrics-line-height, 1.85);
-}
-
-.lyrics-word {
-  font-size: var(--lyrics-font-size, 1.12rem);
-}
-
-.lyrics-chord-word-pair {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-right: 4px;
-}
-
-.chord-badge {
-  font-size: var(--chord-font-size, 0.95rem);
-  font-weight: 800;
-  color: var(--accent-primary);
-  background: rgba(255, 87, 34, 0.15);
-  border: 1px solid rgba(255, 87, 34, 0.4);
-  border-radius: 5px;
-  padding: 2px 7px;
-  margin-bottom: 3px;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.chord-badge:hover {
-  background: var(--accent-primary);
-  color: var(--text-primary);
-  box-shadow: 0 0 10px var(--accent-primary-glow);
-  transform: translateY(-2px);
-}
 
 /* ==========================================================================
    Popover / Modal de Acorde Multi-Instrumento & Diccionario de Voicings
@@ -1545,8 +863,7 @@ body.theme-ivory .voicings-fold-toggle:hover {
   box-sizing: border-box;
 }
 
-body.theme-ivory .popover-voicing-stepper,
-.lyrics-chords-container.theme-paper .popover-voicing-stepper {
+body.theme-ivory .popover-voicing-stepper  {
   background: #f1efe8;
   border-color: rgba(0, 0, 0, 0.08);
 }
@@ -1566,8 +883,7 @@ body.theme-ivory .popover-voicing-stepper,
   flex-shrink: 0;
 }
 
-body.theme-ivory .btn-voicing-step,
-.lyrics-chords-container.theme-paper .btn-voicing-step {
+body.theme-ivory .btn-voicing-step  {
   background: #ffffff;
   border-color: rgba(0, 0, 0, 0.1);
   color: #222222;
@@ -1606,8 +922,7 @@ body.theme-ivory .btn-voicing-step,
   text-overflow: ellipsis;
 }
 
-body.theme-ivory .voicing-stepper-sub,
-.lyrics-chords-container.theme-paper .voicing-stepper-sub {
+body.theme-ivory .voicing-stepper-sub  {
   color: #666666;
 }
 
@@ -1617,51 +932,43 @@ body.theme-ivory .voicing-stepper-sub,
 }
 
 /* Modo Ivory / Paper para el Modal */
-body.theme-ivory .chord-popover-card,
-.lyrics-chords-container.theme-paper .chord-popover-card {
+body.theme-ivory .chord-popover-card  {
   background: linear-gradient(180deg, #ffffff 0%, #f7f6f2 100%);
   border-color: rgba(0, 0, 0, 0.12);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
 }
 
-body.theme-ivory .btn-popover-x-close,
-.lyrics-chords-container.theme-paper .btn-popover-x-close {
+body.theme-ivory .btn-popover-x-close  {
   background: rgba(0, 0, 0, 0.05);
   border-color: rgba(0, 0, 0, 0.1);
   color: #333333;
 }
 
-body.theme-ivory .popover-inst-tabs,
-.lyrics-chords-container.theme-paper .popover-inst-tabs {
+body.theme-ivory .popover-inst-tabs  {
   background: #eae8e1;
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-body.theme-ivory .btn-popover-inst,
-.lyrics-chords-container.theme-paper .btn-popover-inst {
+body.theme-ivory .btn-popover-inst  {
   color: #666666;
 }
 
-body.theme-ivory .btn-voicing-card,
-.lyrics-chords-container.theme-paper .btn-voicing-card {
+body.theme-ivory .btn-voicing-card  {
   background: #f4f2ea;
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-body.theme-ivory .btn-voicing-card:hover,
-.lyrics-chords-container.theme-paper .btn-voicing-card:hover {
+body.theme-ivory .btn-voicing-card:hover  {
   background: #ece8dc;
   border-color: rgba(0, 0, 0, 0.15);
 }
 
-body.theme-ivory .btn-voicing-card.active,
-.lyrics-chords-container.theme-paper .btn-voicing-card.active {
+body.theme-ivory .btn-voicing-card.active  {
   background: rgba(255, 87, 34, 0.08);
   border-color: var(--accent-primary);
 }
 
-body.theme-ivory .voicing-number-badge,
-.lyrics-chords-container.theme-paper .voicing-number-badge {
+body.theme-ivory .voicing-number-badge  {
   background: rgba(0, 0, 0, 0.08);
   color: #222222;
 }
@@ -1679,8 +986,7 @@ body.theme-ivory .voicing-number-badge,
   letter-spacing: 0.01em;
 }
 
-body.theme-ivory .chord-popover-interactive-hint,
-.lyrics-chords-container.theme-paper .chord-popover-interactive-hint {
+body.theme-ivory .chord-popover-interactive-hint  {
   background: rgba(255, 87, 34, 0.06);
   border-color: rgba(255, 87, 34, 0.2);
   color: #d84315;
@@ -1755,37 +1061,6 @@ body.theme-ivory .stage-mode-view {
 :root:has(.stage-mode-view) .bottom-nav-bar  {
   display: none !important;
 }
-@media print {
-  body * {
-    visibility: hidden;
-  }
-  .lyrics-chords-container, .lyrics-chords-container * {
-    visibility: visible;
-  }
-  .lyrics-chords-container {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    background: #fff !important;
-    color: #000 !important;
-  }
-  .lyrics-word, .lyrics-song-title, .lyrics-song-artist {
-    color: #000 !important;
-  }
-  .chord-badge {
-    color: #000 !important;
-    background: #eee !important;
-    border: 1px solid #ccc !important;
-  }
-  .lyrics-essential-toolbar,
-.recording-playback-card  {
-    display: none !important;
-  }
-  .stage-floating-hud {
-    display: none !important;
-  }
-}
 @keyframes popoverFadeIn {
   from { opacity: 0; transform: translateY(-10px) scale(0.95); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1818,53 +1093,10 @@ body.theme-ivory .stage-mode-view {
 /* Premium Top Navbar Buttons */
 
 /* El contenedor nunca desborda el viewport */
-.lyrics-chords-container {
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow-x: hidden;
-}
 
 /* Dropdowns: nunca salir por la derecha del viewport */
 
 /* En móviles pequeños: el toolbar hace scroll interno */
-@media (max-width: 480px) {
-  .lyrics-essential-toolbar {
-    overflow-x: auto;
-    overflow-y: visible;
-    flex-wrap: nowrap;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-    gap: 8px;
-  }
-  .lyrics-essential-toolbar > * {
-    flex-shrink: 0;
-  }
-  .lyrics-essential-toolbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .lyrics-chords-container {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-
-  .lyrics-song-title {
-    font-size: 1.1rem !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: unset !important;
-    word-break: break-word !important;
-    display: -webkit-box !important;
-    -webkit-line-clamp: 2 !important;
-    -webkit-box-orient: vertical !important;
-    max-width: 100%;
-  }
-
-  .chords-visual-cards-grid {
-    max-width: 100%;
-  }
-}
 
 /* Mobile HUD layout: keep controls grouped and fully discoverable. */
 

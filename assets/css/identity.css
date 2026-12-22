@@ -149,7 +149,10 @@ body.theme-amber {
   --tc-ink-3: var(--text-muted);
   --tc-card: var(--bg-surface-solid);
   --tc-paper: var(--bg-app);
+  --tc-paper-2: var(--bg-surface-hover);
+  --tc-blue: var(--accent-secondary);
   --tc-line: var(--border-subtle);
+  --tc-line-strong: var(--border-strong);
   --tc-staff: rgba(255, 183, 77, .06);
 }
 
@@ -177,8 +180,7 @@ body {
 .library-header h2,
 .discovery-detail-panel h2,
 .discovery-detail-panel h3,
-.scorecard-medal-title,
-.lyrics-song-title  {
+.scorecard-medal-title   {
   font-family: var(--tc-serif) !important;
   font-optical-sizing: auto;
   letter-spacing: -0.015em !important;
@@ -466,8 +468,7 @@ button:hover:not(:disabled),
 
 /* ---------- Navegación inferior ---------- */
 
-.bottom-nav-bar,
-.bottom-player-bar {
+.bottom-nav-bar  {
   background: var(--tc-card) !important;
   border-top: 1.5px solid var(--tc-ink) !important;
   box-shadow: none !important;
@@ -542,8 +543,7 @@ button:hover:not(:disabled),
 
 /* ---------- Letra y acordes: acordes en lápiz rojo, como en un cancionero ---------- */
 
-.chord-badge,
-.chord-name  {
+.chord-name   {
   color: var(--tc-pencil) !important;
   font-family: var(--tc-mono) !important;
   font-weight: 700 !important;
@@ -857,7 +857,6 @@ button:hover:not(:disabled),
 .tc-sing-prefs #btnToggleSmartPause[aria-pressed="true"] { border-color: var(--tc-pencil); color: var(--tc-pencil); }
 
 /* Cabecera de la canción más baja en modo canto, para dar sitio a la pista. */
-.lyrics-chords-container:has(.tc-stage) .lyrics-header-main { padding-block: 6px 0 !important; }
 
 @media (max-width: 600px) {
   .sing-stage-workspace .singer-pitch-lane-wrapper.tc-lane { height: clamp(180px, 31vh, 300px) !important; }

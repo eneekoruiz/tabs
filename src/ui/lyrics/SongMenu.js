@@ -27,7 +27,7 @@ const step = ({ label, name, down, up, value, hint = '' }) => `
 const segmented = (name, label, options) => `
   <fieldset class="tc-segmented" data-segmented="${name}">
     <legend>${label}</legend>
-    ${options.map(([value, text, spoken]) => `<label><input type="radio" name="${name}" value="${value}" ${spoken ? `aria-label="${spoken}"` : ''}><span>${text}</span></label>`).join('')}
+    <div class="tc-segmented-track">${options.map(([value, text, spoken]) => `<label><input type="radio" name="${name}" value="${value}" ${spoken ? `aria-label="${spoken}"` : ''}><span>${text}</span></label>`).join('')}</div>
   </fieldset>`;
 
 const toggle = (id, title, detail) => `
@@ -165,13 +165,14 @@ export class SongMenu {
     const shift = view.transposeSemitones;
     const names = view.keyNames();
     put('key', names.sounding || `${shift > 0 ? '+' : ''}${shift}`, shift ? `${shift > 0 ? '+' : ''}${shift} ${Math.abs(shift) === 1 ? 'semitono' : 'semitonos'}` : 'original');
-    put('capo', view.capoFret ? `Traste ${view.capoFret}` : 'Sin', view.capoFret && names.shapes ? `tocas en ${names.shapes}` : 'suena igual');
+    const keys = view.currentInstrument === 'piano';
+    put('capo', view.capoFret ? `Traste ${view.capoFret}` : 'Sin', keys && !view.capoFret ? 'el piano no la usa' : view.capoFret && names.shapes ? `tocas en ${names.shapes}` : 'suena igual');
     put('font', `${view.fontSizeScale}%`, 'también pellizcando');
     put('scroll', `${view.autoScroller.speedPercent}%`, view.autoScroller.isRunning ? 'en marcha' : 'se pone abajo');
 
     const disable = (id, off) => { body.querySelector(`#${id}`).disabled = off; };
     disable('btnSongTransposeDown', shift <= -12); disable('btnSongTransposeUp', shift >= 12);
-    disable('btnSongCapoDown', view.capoFret <= 0); disable('btnSongCapoUp', view.capoFret >= 7);
+    disable('btnSongCapoDown', view.capoFret <= 0); disable('btnSongCapoUp', view.capoFret >= 7 || keys);
     disable('btnFontDecr', view.fontSizeScale <= 80); disable('btnFontIncr', view.fontSizeScale >= 180);
 
     for (const [name, value] of [['songNotation', view.notationSystem], ['songInstrument', view.currentInstrument]]) {

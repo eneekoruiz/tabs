@@ -29,9 +29,6 @@
 #toolModalHost.inline-tool-host .metronome-visual-bpm-box { padding: 0; }
 #toolModalHost.inline-tool-host .app-disclosure { margin-inline: 18px; }
 #toolModalHost.inline-tool-host .vocal-coach-container-card .app-disclosure { margin-inline: 0; }
-#lyricsToolsBottomSheetOverlay { position: static !important; padding: 0; background: none !important; backdrop-filter: none !important; animation: none !important; margin: 8px 0 14px; }
-.lyrics-header-main { padding-block: 12px; }
-.lyrics-hero-row { gap: 12px; }
 .karaoke-audio-companion-panel { padding: 12px; }
 .karaoke-drawer-summary { min-height: 44px; }
 .karaoke-card-group { min-width: 0; }
@@ -49,8 +46,7 @@
   .tools-surface .view-header p { margin: 0; }
   #toolModalHost.inline-tool-host .tool-modal-header { padding: 12px 14px; }
   #toolModalHost.inline-tool-host .vocal-coach-container-card { padding: 14px; }
-  .lyrics-hero-row { flex-direction: column; align-items: flex-start; }
-  .lyrics-header-main .lyrics-song-title { font-size: 1.45rem; }
+
   .karaoke-mic-row { flex-wrap: wrap; }
   .karaoke-drawer-sub { display: none; }
   .app-disclosure-body { padding-inline: 10px; }
@@ -59,9 +55,6 @@
 .public-reference-options p { margin: 8px 0; color: var(--text-secondary); font-size: .82rem; }
 .public-reference-options button { min-height: 44px; }
 @media(max-width:600px) {
- .lyrics-header-main .lyrics-nav-tools-row { flex-direction: row; align-items: center; flex-wrap: nowrap; }
- .lyrics-header-main .lyrics-header-tools-group { width: auto; gap: 6px; }
- .lyrics-header-main .lyrics-hero-row { padding-top: 10px; margin-top: 0; }
  .sing-stage-workspace { padding: 0 !important; gap: 10px; }
  .sing-stage-workspace .karaoke-lyrics { padding: 10px 0; }
  .sing-stage-workspace .singer-pitch-lane-wrapper { height: 180px !important; box-shadow: none !important; }
@@ -89,8 +82,6 @@
 #toolModalHost.inline-tool-host .metronome-action-cluster { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 10px; }
 #toolModalHost.inline-tool-host .btn-metronome-main, #toolModalHost.inline-tool-host .btn-tap-tempo { min-width: 0; padding: 12px 8px; font-size: 1rem; min-height: 54px; }
 
-.lyrics-section-header { color: var(--accent-primary); }
-
 .karaoke-mic-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .karaoke-mic-row #btnSingPlayPause { width: 48px; height: 48px; min-height: 48px; border-radius: 50%; flex: 0 0 48px; background: var(--accent-primary); color: var(--text-inverse); font-size: 1.4rem; border: 0; }
 #karaokeMicStatus { flex-basis: 100%; font-size: .82rem; }
@@ -99,9 +90,6 @@
 .sing-stage-workspace .singer-vocal-ribbon { box-shadow: none; padding: 10px; margin-top: 0; }
 .karaoke-drawer-content > #btnToggleSmartPause, .karaoke-drawer-content > #btnSingRestart { min-width: 44px; min-height: 44px; }
 @media (max-width:600px) { .karaoke-audio-companion-panel { padding: 10px !important; } .karaoke-secondary-drawer { margin-top: 8px; } }
-
-#btnToggleScoreView { display: inline-flex !important; min-width: 44px; min-height: 44px; }
-@media(max-width:600px) { .bottom-player-bar .nav-player-metro-controls, .bottom-player-bar .nav-player-scroll-controls { display: none !important; } .bottom-player-bar { justify-content: space-between; gap: 4px; padding-inline: 8px; } .bottom-player-bar .nav-player-autoscroll-cluster, .bottom-player-bar .nav-player-metronome-cluster { flex: 0 0 auto; min-width: 0; } }
 
 /* Shared surfaces for practice tools, including the light theme. */
 #toolModalHost.inline-tool-host [class*="backdrop"] { position: static !important; display: block !important; width: 100%; height: auto !important; padding: 0 !important; background: transparent !important; backdrop-filter: none !important; }
@@ -145,7 +133,7 @@
  .sing-stage-workspace .singer-pitch-lane-wrapper { height:140px !important; }
  .sing-stage-workspace .ribbon-note-big { font-size:1.5rem; }
  .sing-stage-workspace .karaoke-backing-status-text { font-size:.8rem; line-height:1.35; }
- .lyrics-chords-container:has(#singStageWorkspace) .lyrics-header-main { padding:12px; }
+
 }
 
 /* Legible tool fields and status badges in the paper theme. */
@@ -185,7 +173,5 @@
 /* Locked ear answers keep legible labels while their disabled state prevents input. */
 #toolModalHost .btn-ear-answer, #toolModalHost .btn-ear-answer strong, #toolModalHost .btn-ear-answer small { opacity:1 !important; color:var(--text-primary) !important; }
 #toolModalHost .btn-ear-answer.ear-locked { border-style:dashed; cursor:not-allowed; }
-
-#btnToggleScoreView[hidden] { display:none !important; }
 
 @media(max-width:600px) { .sing-stage-workspace .karaoke-online-actions { margin:6px 0; } }

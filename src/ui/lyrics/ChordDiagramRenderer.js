@@ -27,7 +27,7 @@ export class ChordDiagramRenderer {
       const name = escapeHTML(ChordProParser.formatChordDisplay(chord, notation));
       const safe = escapeHTML(chord);
       if (!this.showsDiagrams) return `<button type="button" class="used-chord-pill chord-badge" data-chord="${safe}" data-original-chord="${safe}" aria-label="${name}: ver cómo se toca y escucharlo">${name}</button>`;
-      return `<button type="button" class="song-chord-visual-card" data-chord="${safe}" data-original-chord="${safe}" aria-label="Escuchar ${name}">${chordEngine.renderChordSVG(chord, { instrument, displayName: ChordProParser.formatChordDisplay(chord, notation) })}</button>`;
+      return `<button type="button" class="song-chord-visual-card" data-chord="${safe}" data-original-chord="${safe}" aria-label="Escuchar ${name}">${chordEngine.renderChordSVG(chord, { instrument, displayName: ChordProParser.formatChordDisplay(chord, notation) })}<b>${name}</b></button>`;
     }).join('');
   }
 

@@ -744,16 +744,6 @@ body.theme-ivory .explore-recents-dropdown {
   margin: 10px auto 0 auto;
 }
 
-.explore-trending-accordion[open] .summary-caret {
-  transform: rotate(180deg);
-}
-
-.summary-caret {
-  transition: transform 0.2s ease;
-  display: inline-block;
-  font-size: 0.8rem;
-}
-
 @media (max-width: 600px) {
   .explore-search-container-row {
     flex-direction: column;

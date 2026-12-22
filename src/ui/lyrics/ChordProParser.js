@@ -8,6 +8,9 @@ import { escapeHTML } from '../../utils/sanitize.js';
 import { chordDegree } from '../../tools/chord/ChordDegrees.js';
 
 const CHORD_PATTERN = '[A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\\d|\\+|\\(|\\)|°)*)(?:/[A-G][#b]?)?';
+const SINGLE_CHORD = new RegExp(`^${CHORD_PATTERN}$`);
+/** Acorde, espacio o trozo de palabra. Un corchete que no abre un acorde es texto. */
+const TOKENS = new RegExp(`\\[(${CHORD_PATTERN})\\]|(\\s+)|([^\\s\\[]+|\\[)`, 'g');
 const NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const NOTES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -108,95 +111,75 @@ export class ChordProParser {
    * @returns {string}
    */
   static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false, key = null, mapChord = chord => chord } = {}) {
-    // Grados (I, IV, V…): la caja muestra la función; el nombre real queda en
+    // Grados (I, IV, V…): encima de la letra va la función; el nombre real queda en
     // la etiqueta accesible y en el diagrama al pulsarla.
-    const label = chord => (notation === 'degrees' && key ? chordDegree(chord, key) : this.formatChordDisplay(chord, notation));
-    const spoken = (chord, shown) => `${this.formatChordDisplay(chord, notation === 'latin' ? 'latin' : 'anglo')}${notation === 'degrees' && key ? ` (${shown})` : ''}`;
+    const degrees = notation === 'degrees' && key;
+    const label = chord => (degrees ? chordDegree(chord, key) : this.formatChordDisplay(chord, notation));
+    const button = chord => {
+      const shown = label(chord);
+      const spoken = `${this.formatChordDisplay(chord, notation === 'latin' ? 'latin' : 'anglo')}${degrees ? ` (${shown})` : ''}`;
+      return `<button type="button" class="chord-badge" data-chord="${chord}" data-original-chord="${chord}" aria-label="Ver acorde ${spoken}">${shown}</button>`;
+    };
     if (typeof rawText === 'object' && rawText !== null) {
       rawText = rawText.chordpro || rawText.lyrics || rawText.text || '';
     }
     if (!rawText || typeof rawText !== 'string') return '<div class="lyrics-empty-state" role="status"><strong>Letra no disponible todavía</strong><span>Prueba otra versión o importa tu propia tablatura.</span></div>';
 
-    const lines = rawText.split('\n');
-    let html = '<div class="lyrics-content-body" id="lyricsContentBodyInner">';
-
-    for (const rawLine of lines) {
+    const options = { button, hideChords, sound: name => mapChord(this.transposeChord(name, semitones, capoFret)) };
+    const stanzas = [];
+    let stanza = null;
+    const add = html => { if (!stanza) stanzas.push(stanza = []); stanza.push(html); };
+    for (const rawLine of rawText.split('\n')) {
       const line = rawLine.trim();
-
-      if (/^\[[^\[\]]+\]$/.test(line)) {
-        const inner = line.slice(1, -1).trim();
-        const isSingleChord = new RegExp(`^${CHORD_PATTERN}$`).test(inner);
-        if (!isSingleChord) {
-          html += `<div class="lyrics-section-header">${escapeHTML(inner)}</div>`;
-          continue;
-        }
-      }
-
-      if (line === '') {
-        html += '<div class="lyrics-spacer" style="height: 14px;"></div>';
-        continue;
-      }
-
-      html += '<div class="lyrics-line">';
-
-      const regex = new RegExp(`\\[(${CHORD_PATTERN})\\]|([^\\[]+)`, 'g');
-      let match;
-      let currentChord = null;
-
-      while ((match = regex.exec(rawLine)) !== null) {
-        if (match[1]) {
-          const transposed = mapChord(this.transposeChord(match[1], semitones, capoFret));
-          if (currentChord) {
-            const displayChord = label(currentChord);
-            html += `
-              <div class="lyrics-chord-word-pair">
-                ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : ''}
-                <span class="lyrics-word">&nbsp;&nbsp;&nbsp;&nbsp;</span>
-              </div>
-            `;
-          }
-          currentChord = transposed;
-        } else if (match[2]) {
-          const textPart = match[2];
-          const words = textPart.split(/(\s+)/);
-          for (const w of words) {
-            const trimmedWord = w.trim();
-            if (trimmedWord === '') {
-              // Mantener un espacio real en el texto accesible y en copiado,
-              // aunque visualmente el espaciador se controle con CSS.
-              html += `<span class="lyrics-space" aria-hidden="true" style="display: inline-block; width: 6px;"> </span>`;
-            } else if (/^\.+$/.test(trimmedWord)) {
-              // Filtrar puntos de ritmo o compás para que no se muestren como letras sueltas
-              html += `<span class="lyrics-space" style="display: inline-block; width: 8px;"></span>`;
-            } else {
-              const displayChord = currentChord ? label(currentChord) : '';
-              html += `
-                <div class="lyrics-chord-word-pair">
-                  ${!hideChords && currentChord ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : (!hideChords ? '<span class="chord-placeholder" style="height: 20px; display: block;"></span>' : '')}
-                  <span class="lyrics-word">${escapeHTML(w)}</span>
-                </div>
-              `;
-              currentChord = null;
-            }
-          }
-        }
-      }
-
-      if (currentChord) {
-        const displayChord = label(currentChord);
-        html += `
-          <div class="lyrics-chord-word-pair">
-            ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : ''}
-            <span class="lyrics-word">&nbsp;</span>
-          </div>
-        `;
-      }
-
-      html += '</div>';
+      // Una línea en blanco separa estrofas, salvo justo debajo del título de la sección.
+      if (!line) { if (!(stanza?.length === 1 && stanza[0].startsWith('<h2'))) stanza = null; continue; }
+      const title = line.match(/^\[([^\[\]]+)\]$/)?.[1].trim();
+      if (title && !SINGLE_CHORD.test(title)) { stanza = null; add(`<h2 class="lyrics-section-header">${escapeHTML(title)}</h2>`); continue; }
+      const html = this.lineToHtml(line, options);
+      if (html) add(html);
     }
+    return `<div class="lyrics-content-body">${stanzas.map(lines => `<div class="lyrics-stanza">${lines.join('')}</div>`).join('')}</div>`;
+  }
 
-    html += '</div>';
-    return html;
+  /**
+   * Un verso: texto corrido, y cada sílaba con acorde en una caja con el acorde encima.
+   * Las sílabas de una misma palabra van juntas, así que «Black[G]bird» ni se separa ni
+   * se parte al final del renglón.
+   */
+  static lineToHtml(line, { button, hideChords, sound }) {
+    const parts = []; // trozos de verso: { plain, html }
+    let word = []; let chord = null; let hasText = false; let hasChord = false;
+    const push = (html, plain) => { const last = parts.at(-1); if (plain && last?.plain) last.html += html; else parts.push({ plain, html }); };
+    const endWord = () => {
+      if (!word.length) return;
+      if (word.every(piece => piece.plain)) push(word.map(piece => piece.html).join(''), true);
+      else {
+        const html = word.map(piece => (piece.plain ? `<span class="lyrics-word">${piece.html}</span>` : piece.html)).join('');
+        push(word.length > 1 ? `<span class="lyrics-joined">${html}</span>` : html, false);
+      }
+      word = [];
+    };
+    const syllable = text => {
+      word.push(chord ? { html: `<span class="lyrics-chord-word-pair">${button(chord)}<span class="lyrics-word">${text}</span></span>` } : { plain: true, html: text });
+      chord = null;
+    };
+    // Un acorde que no tiene letra debajo: compases instrumentales y finales de verso.
+    const alone = () => {
+      if (!chord) return;
+      endWord();
+      push(`<span class="lyrics-chord-word-pair is-alone">${button(chord)}<span class="lyrics-word">&nbsp;</span></span>`, false);
+      chord = null;
+    };
+    for (const [, name, space, text] of line.matchAll(TOKENS)) {
+      if (name) { hasChord = true; alone(); if (!hideChords) chord = sound(name); }
+      else if (space || /^\.+$/.test(text)) { endWord(); push(' ', true); }
+      else { hasText = true; syllable(escapeHTML(text)); }
+    }
+    endWord();
+    alone();
+    if (!hasText && (hideChords || !hasChord)) return '';
+    const html = parts.map(part => (part.plain && part.html.trim() ? `<span class="lyrics-word">${part.html}</span>` : part.html)).join('');
+    return `<div class="lyrics-line${hasText ? '' : ' is-chords'}">${html}</div>`;
   }
 }
 

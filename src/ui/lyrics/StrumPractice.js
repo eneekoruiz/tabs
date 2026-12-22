@@ -34,7 +34,7 @@ export class StrumPractice {
         <summary>Practicar el rasgueo</summary>
         <div class="strumming-pattern-card">
           <fieldset class="tc-segmented strum-patterns"><legend>Patrón</legend>
-            ${this.patterns.map(p => `<label><input type="radio" name="strumPattern" value="${p.id}" ${p.id === this.patternId ? 'checked' : ''}><span>${escapeHTML(p.label)}</span></label>`).join('')}
+            <div class="tc-segmented-track">${this.patterns.map(p => `<label><input type="radio" name="strumPattern" value="${p.id}" ${p.id === this.patternId ? 'checked' : ''}><span>${escapeHTML(p.label)}</span></label>`).join('')}</div>
           </fieldset>
           <div class="strum-cells" role="img"></div>
           <p class="strum-hint"></p>
