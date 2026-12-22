@@ -46,8 +46,10 @@ export class SungLyrics {
       this.away = false;
       onJump(item.line, index);
     }, { signal });
-    this.observer = new ResizeObserver(() => { host.style.setProperty('--sing-height', `${host.clientHeight}px`); this.follow(false); });
-    this.observer.observe(host);
+    // Se mide el hueco y no la lista: su relleno sale de esta medida, y midiéndose a sí misma no encogía.
+    const room = host.parentElement;
+    this.observer = new ResizeObserver(() => { host.style.setProperty('--sing-height', `${room.clientHeight}px`); this.follow(false); });
+    this.observer.observe(room);
   }
 
   /**

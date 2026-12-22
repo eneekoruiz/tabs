@@ -240,6 +240,14 @@ test('a ready song keeps its voiceless copy when it is opened again', async ({ p
   await choose(page, 'singBase', 'voiceless');
   await button(page, 'Quitar la voz').click();
   await expect(page.locator('#btnSingPlayPause')).toBeEnabled({ timeout: 90_000 });
+  // La línea que toca queda dentro del hueco de la letra, también recién terminado el trabajo.
+  await playSinging(page);
+  await page.evaluate(() => { const { sing } = window.__ACTIVE_LYRICS_VIEW__; sing.seek(sing.engine.timeline.lyricLines[14].startTime + 50); });
+  await expect.poll(() => page.evaluate(() => {
+    const line = document.querySelector('.sing-line[aria-current]')?.getBoundingClientRect(), room = document.querySelector('.sing-view').getBoundingClientRect();
+    return Boolean(line) && line.top >= room.top && line.bottom <= room.top + room.height * .75;
+  })).toBe(true);
+  await pauseSinging(page);
   await openPack('jonathan-coulton-furry-old-lobster');
   await expect(page.locator('#singBaseStatus')).toHaveText('La grabación original, sin la voz');
   await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
