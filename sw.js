@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v6.9';
+const CACHE_NAME = 'tabs-chords-pro-v7.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -766,6 +766,7 @@ const ASSETS_TO_CACHE = [
   './src/data/catalog/RockCatalog.js',
   './src/data/catalog/SongIdentity.js',
   './src/data/catalog/SongMetadataResolver.js',
+  './src/data/catalog/HarmonyCheck.js',
   './src/data/lyrics/KnownSongLyrics.js',
   './src/data/lyrics/KnownSongLyricsEnglish.js',
   './src/data/lyrics/KnownSongLyricsSpanish.js',
@@ -791,6 +792,7 @@ const ASSETS_TO_CACHE = [
   './src/tools/chord/ChordAudioSynthesizer.js',
   './src/tools/chord/ChordDefinitions.js',
   './src/tools/chord/ChordSvgRenderer.js',
+  './src/tools/chord/ChordDegrees.js',
   './src/ui/AudioSpectrumVisualizer.js',
   './src/ui/AudioSyncModal.js',
   './src/ui/BottomNav.js',
@@ -822,6 +824,7 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/ChordDiagramRenderer.js',
   './src/ui/lyrics/ChordPopoverModal.js',
   './src/ui/lyrics/ChordProParser.js',
+  './src/ui/lyrics/SheetFormats.js',
   './src/ui/lyrics/PitchLaneCanvas.js',
   './src/ui/PlayAlongView.js',
   './src/playalong/PlayAlongModel.js',

@@ -12,6 +12,7 @@ import { toast } from './Toast.js';
 import { escapeHTML as escapeHtml } from '../utils/sanitize.js';
 import { foldControls } from './ProgressiveDisclosure.js';
 import { trapModalFocus } from './ModalFocus.js';
+import { normalizeImportedSheet } from './lyrics/SheetFormats.js';
 
 export class SongImporterModal extends Component {
   constructor(container) {
@@ -91,6 +92,11 @@ export class SongImporterModal extends Component {
               <textarea id="importLyrics" rows="8" required placeholder="[Verse 1]
 [G]Pega aquí la letra de tu canción favorita
 [D]Los acordes entre corchetes [Em]aparecerán interactivos [C]sobre cada palabra..."></textarea>
+              <div class="importer-format-row">
+                <button type="button" class="importer-file-btn" id="btnImportFile">Abrir archivo .cho / .txt</button>
+                <input type="file" id="importFile" accept=".cho,.chopro,.chordpro,.crd,.pro,.txt,text/plain" hidden>
+                <span id="importFormatStatus" class="importer-format-status" role="status" aria-live="polite">Acepta ChordPro, acordes en línea o acordes encima de la letra (copiados de Ultimate Guitar o Cifra Club).</span>
+              </div>
             </div>
 
             <div class="importer-actions">
@@ -107,7 +113,51 @@ export class SongImporterModal extends Component {
     this._focusCleanup = trapModalFocus(this.container.querySelector('.importer-backdrop'), { onClose: () => this.close() });
   }
 
+  /**
+   * Convierte lo pegado o abierto al formato de la app y rellena los campos
+   * vacíos con los metadatos del ChordPro ({title}, {artist}, {tempo}…).
+   */
+  applySheet(text) {
+    const field = this.container.querySelector('#importLyrics');
+    const status = this.container.querySelector('#importFormatStatus');
+    if (!field) return null;
+    const result = normalizeImportedSheet(text);
+    const fill = (selector, value) => {
+      const input = this.container.querySelector(selector);
+      if (input && value && !input.value.trim()) input.value = value;
+    };
+    fill('#importTitle', result.meta.title);
+    fill('#importArtist', result.meta.artist);
+    const tempo = parseInt(result.meta.tempo, 10);
+    if (tempo >= 40 && tempo <= 260) this.container.querySelector('#importTempo').value = String(tempo);
+    if (/^\d+\/\d+$/.test(result.meta.timeSignature || '')) this._importTimeSignature = result.meta.timeSignature;
+    if (result.format === 'chordpro' || result.format === 'chords-over-lyrics') {
+      field.value = result.lyricsChords;
+      if (status) status.textContent = result.format === 'chordpro'
+        ? 'ChordPro reconocido: secciones y datos convertidos.'
+        : 'Acordes encima de la letra convertidos a acordes en línea, cada uno sobre su sílaba.';
+    } else if (status && result.format === 'plain' && result.lyricsChords) {
+      status.textContent = 'No se han encontrado acordes: añádelos entre corchetes, p. ej. [G]Hola.';
+    }
+    return result;
+  }
+
   bindEvents() {
+    const lyricsField = this.container.querySelector('#importLyrics');
+    // Al pegar se convierte en el acto: lo que se ve es lo que se guarda.
+    lyricsField?.addEventListener('paste', () => setTimeout(() => this.applySheet(lyricsField.value), 0));
+    this.container.querySelector('#btnImportFile')?.addEventListener('click', () => this.container.querySelector('#importFile')?.click());
+    this.container.querySelector('#importFile')?.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (file.size > 512 * 1024) { toast.show('El archivo es demasiado grande para un cifrado', 'warning'); return; }
+      const text = await file.text();
+      if (lyricsField) lyricsField.value = text;
+      this.applySheet(text);
+      if (!this.container.querySelector('#importTitle').value.trim()) {
+        this.container.querySelector('#importTitle').value = file.name.replace(/\.[^.]+$/, '');
+      }
+    });
     this.container.querySelector('#btnCloseImporter')?.addEventListener('click', () => this.close());
     this.container.querySelector('#btnCancelImport')?.addEventListener('click', () => this.close());
 
@@ -118,7 +168,8 @@ export class SongImporterModal extends Component {
       const artist = this.container.querySelector('#importArtist').value.trim();
       const genre = this.container.querySelector('#importGenre').value;
       const tempo = parseInt(this.container.querySelector('#importTempo').value, 10) || 120;
-      const lyricsChords = this.container.querySelector('#importLyrics').value.trim();
+      const lyricsChords = (this.applySheet(this.container.querySelector('#importLyrics').value)?.lyricsChords
+        ?? this.container.querySelector('#importLyrics').value).trim();
 
       if (!title || !artist || !lyricsChords) {
         toast.show('Por favor completa el título, artista y letra con acordes', 'warning');
@@ -132,7 +183,7 @@ export class SongImporterModal extends Component {
         difficulty: 'Intermedio',
         tuning: 'Standard E',
         tempo,
-        timeSignature: '4/4',
+        timeSignature: this._importTimeSignature || '4/4',
         tracksCount: 3,
         lyricsChords,
         data: null,

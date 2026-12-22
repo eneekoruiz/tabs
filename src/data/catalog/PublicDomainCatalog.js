@@ -370,6 +370,462 @@ Coming for to carry me [D7]home
 Tell [G]all my friends I'm [C]coming there [G]too
 Coming for to [D7]carry me [G]home`,
   },
+  {
+    ...PD, title: 'Silent Night', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 88, timeSignature: '3/4',
+    credit: 'Letra: Joseph Mohr (1816); versión inglesa de John Freeman Young (1859). Música: Franz Xaver Gruber (1818).',
+    lyricsChords: `[Intro]
+[C] [G7] [C]
+
+[Verse 1]
+[C]Silent night, holy night
+[G7]All is calm, [C]all is bright
+[F]Round yon virgin [C]mother and child
+[F]Holy infant so [C]tender and mild
+[G7]Sleep in heavenly [C]peace
+[C]Sleep in [G7]heavenly [C]peace
+
+[Verse 2]
+[C]Silent night, holy night
+[G7]Shepherds quake [C]at the sight
+[F]Glories stream from [C]heaven afar
+[F]Heavenly hosts sing [C]Alleluia
+[G7]Christ the Savior is [C]born
+[C]Christ the [G7]Savior is [C]born
+
+[Verse 3]
+[C]Silent night, holy night
+[G7]Son of God, [C]love's pure light
+[F]Radiant beams from [C]Thy holy face
+[F]With the dawn of re[C]deeming grace
+[G7]Jesus, Lord, at Thy [C]birth
+[C]Jesus, [G7]Lord, at Thy [C]birth`,
+  },
+  {
+    ...PD, title: 'Jingle Bells', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'James Lord Pierpont (1857).',
+    lyricsChords: `[Intro]
+[G] [C] [D7] [G]
+
+[Verse 1]
+[G]Dashing through the snow in a one-horse open [C]sleigh
+O'er the [D7]fields we go, laughing all the [G]way
+Bells on bobtail ring, making spirits [C]bright
+What fun it [D7]is to ride and sing a sleighing song to[G]night, [D7]oh
+
+[Chorus]
+[G]Jingle bells, jingle bells, jingle all the way
+[C]Oh what fun it [G]is to ride in a [A7]one-horse open [D7]sleigh, hey
+[G]Jingle bells, jingle bells, jingle all the way
+[C]Oh what fun it [G]is to ride in a [D7]one-horse open [G]sleigh
+
+[Verse 2]
+[G]A day or two ago, I thought I'd take a [C]ride
+And soon [D7]Miss Fanny Bright was seated by my [G]side
+The horse was lean and lank, misfortune seemed his [C]lot
+He got [D7]into a drifted bank and we, we got up[G]sot, [D7]oh
+
+[Chorus]
+[G]Jingle bells, jingle bells, jingle all the way
+[C]Oh what fun it [G]is to ride in a [A7]one-horse open [D7]sleigh, hey
+[G]Jingle bells, jingle bells, jingle all the way
+[C]Oh what fun it [G]is to ride in a [D7]one-horse open [G]sleigh`,
+  },
+  {
+    ...PD, title: 'We Wish You a Merry Christmas', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Intermedio', tempo: 112, timeSignature: '3/4',
+    credit: 'Villancico tradicional inglés (West Country).',
+    lyricsChords: `[Intro]
+[G] [C] [D7] [G]
+
+[Verse 1]
+We [G]wish you a merry [C]Christmas
+We [A7]wish you a merry [D]Christmas
+We [B7]wish you a merry [Em]Christmas
+And a [C]happy [D7]New [G]Year
+
+[Chorus]
+Good [G]tidings we [D]bring
+To [A7]you and your [D]kin
+Good [G]tidings for [C]Christmas
+And a [D7]happy New [G]Year
+
+[Verse 2]
+Oh, [G]bring us a figgy [C]pudding
+Oh, [A7]bring us a figgy [D]pudding
+Oh, [B7]bring us a figgy [Em]pudding
+And a [C]cup of [D7]good [G]cheer`,
+  },
+  {
+    ...PD, title: 'Joy to the World', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 100, timeSignature: '4/4',
+    credit: 'Letra: Isaac Watts (1719). Música: arreglo de Lowell Mason (1839).',
+    lyricsChords: `[Intro]
+[D] [G] [A] [D]
+
+[Verse 1]
+[D]Joy to the world, the [G]Lord [A]is [D]come
+Let earth re[A]ceive her [D]King
+Let every heart prepare Him room
+And heaven and nature [A]sing, and heaven and nature [D]sing
+And [G]heaven, and [D]heaven and [A]nature [D]sing
+
+[Verse 2]
+[D]Joy to the earth, the [G]Sav[A]ior [D]reigns
+Let men their [A]songs em[D]ploy
+While fields and floods, rocks, hills and plains
+Repeat the sounding [A]joy, repeat the sounding [D]joy
+Re[G]peat, re[D]peat the [A]sounding [D]joy`,
+  },
+  {
+    ...PD, title: 'Deck the Halls', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Melodía tradicional galesa («Nos Galan»). Letra inglesa: Thomas Oliphant (1862).',
+    lyricsChords: `[Intro]
+[C] [G7] [C]
+
+[Verse 1]
+[C]Deck the halls with boughs of holly
+[G7]Fa la la la [C]la, la la la la
+[C]'Tis the season to be jolly
+[G7]Fa la la la [C]la, la la la la
+[G]Don we now our [C]gay apparel
+[Am]Fa la [D7]la, la la la, [G]la la la
+[C]Troll the ancient Yuletide carol
+[F]Fa la la la [C]la, [G7]la la la [C]la
+
+[Verse 2]
+[C]See the blazing Yule before us
+[G7]Fa la la la [C]la, la la la la
+[C]Strike the harp and join the chorus
+[G7]Fa la la la [C]la, la la la la
+[G]Follow me in [C]merry measure
+[Am]Fa la [D7]la, la la la, [G]la la la
+[C]While I tell of Yuletide treasure
+[F]Fa la la la [C]la, [G7]la la la [C]la`,
+  },
+  {
+    ...PD, title: 'Home on the Range', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Intermedio', tempo: 96, timeSignature: '3/4',
+    credit: 'Letra: Brewster M. Higley (1872). Música: Daniel E. Kelley.',
+    lyricsChords: `[Intro]
+[G] [C] [G] [D7] [G]
+
+[Verse 1]
+Oh, [G]give me a [G7]home where the [C]buffalo [Cm]roam
+Where the [G]deer and the [A7]antelope [D7]play
+Where [G]seldom is [G7]heard a [C]discouraging [Cm]word
+And the [G]skies are not [D7]cloudy all [G]day
+
+[Chorus]
+[D7]Home, [G]home on the [Em]range
+Where the [A7]deer and the antelope [D7]play
+Where [G]seldom is [G7]heard a [C]discouraging [Cm]word
+And the [G]skies are not [D7]cloudy all [G]day
+
+[Verse 2]
+How [G]often at [G7]night when the [C]heavens are [Cm]bright
+With the [G]light from the [A7]glittering [D7]stars
+Have I [G]stood there a[G7]mazed and [C]asked as I [Cm]gazed
+If their [G]glory ex[D7]ceeds that of [G]ours`,
+  },
+  {
+    ...PD, title: 'My Bonnie Lies over the Ocean', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 112, timeSignature: '3/4',
+    credit: 'Canción tradicional escocesa (publicada en 1881).',
+    lyricsChords: `[Intro]
+[G] [C] [D7] [G]
+
+[Verse 1]
+My [G]Bonnie lies [C]over the [G]ocean
+My Bonnie lies [A7]over the [D7]sea
+My [G]Bonnie lies [C]over the [G]ocean
+Oh, [C]bring back my [D7]Bonnie to [G]me
+
+[Chorus]
+[G]Bring back, [C]bring back
+[D7]Bring back my Bonnie to [G]me, to me
+[G]Bring back, [C]bring back
+Oh, [D7]bring back my Bonnie to [G]me
+
+[Verse 2]
+Last [G]night as I [C]lay on my [G]pillow
+Last night as I [A7]lay on my [D7]bed
+Last [G]night as I [C]lay on my [G]pillow
+I [C]dreamed that my [D7]Bonnie was [G]dead`,
+  },
+  {
+    ...PD, title: "She'll Be Coming 'Round the Mountain", artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Canción popular estadounidense (finales del s. XIX), sobre el espiritual «When the Chariot Comes».',
+    lyricsChords: `[Intro]
+[G] [D7] [G]
+
+[Verse 1]
+She'll be [G]coming 'round the mountain when she comes
+She'll be coming 'round the mountain when she [D7]comes
+She'll be [G]coming 'round the mountain, she'll be [G7]coming 'round the [C]mountain
+She'll be [D7]coming 'round the mountain when she [G]comes
+
+[Verse 2]
+She'll be [G]driving six white horses when she comes
+She'll be driving six white horses when she [D7]comes
+She'll be [G]driving six white horses, she'll be [G7]driving six white [C]horses
+She'll be [D7]driving six white horses when she [G]comes
+
+[Verse 3]
+Oh, we'll [G]all go out to meet her when she comes
+Oh, we'll all go out to meet her when she [D7]comes
+Oh, we'll [G]all go out to meet her, oh, we'll [G7]all go out to [C]meet her
+Oh, we'll [D7]all go out to meet her when she [G]comes`,
+  },
+  {
+    ...PD, title: 'Down in the Valley', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 92, timeSignature: '3/4',
+    credit: 'Canción tradicional de Kentucky.',
+    lyricsChords: `[Intro]
+[G] [D7] [G]
+
+[Verse 1]
+[G]Down in the valley, valley so [D7]low
+Hang your head over, hear the wind [G]blow
+Hear the wind blow, dear, hear the wind [D7]blow
+Hang your head over, hear the wind [G]blow
+
+[Verse 2]
+[G]Roses love sunshine, violets love [D7]dew
+Angels in heaven know I love [G]you
+Know I love you, dear, know I love [D7]you
+Angels in heaven know I love [G]you
+
+[Verse 3]
+[G]Write me a letter, send it by [D7]mail
+Send it in care of Birmingham [G]jail
+Birmingham jail, dear, Birmingham [D7]jail
+Send it in care of Birmingham [G]jail`,
+  },
+  {
+    ...PD, title: 'Twinkle, Twinkle, Little Star', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 100, timeSignature: '4/4',
+    credit: 'Letra: Jane Taylor (1806). Melodía: «Ah! vous dirai-je, maman», tradicional francesa.',
+    lyricsChords: `[Intro]
+[C] [F] [C] [G7] [C]
+
+[Verse 1]
+[C]Twinkle, twinkle, [F]little [C]star
+[F]How I [C]wonder [G7]what you [C]are
+[C]Up a[F]bove the [C]world so [G7]high
+[C]Like a [F]diamond [C]in the [G7]sky
+[C]Twinkle, twinkle, [F]little [C]star
+[F]How I [C]wonder [G7]what you [C]are
+
+[Verse 2]
+[C]When the blazing [F]sun is [C]gone
+[F]When he [C]nothing [G7]shines up[C]on
+[C]Then you [F]show your [C]little [G7]light
+[C]Twinkle, [F]twinkle, [C]all the [G7]night
+[C]Twinkle, twinkle, [F]little [C]star
+[F]How I [C]wonder [G7]what you [C]are`,
+  },
+  {
+    ...PD, title: 'Camptown Races', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Stephen Foster (1850).',
+    lyricsChords: `[Intro]
+[D] [A7] [D]
+
+[Verse 1]
+The [D]Camptown ladies sing this song, doo-dah, doo-dah
+The Camptown racetrack's five miles long, oh, [A7]doo-dah [D]day
+I come down there with my hat caved in, doo-dah, doo-dah
+I go back home with a pocket full of tin, oh, [A7]doo-dah [D]day
+
+[Chorus]
+[D]Goin' to run all night, [G]goin' to run all [D]day
+I'll bet my money on the bob-tail nag, [A7]somebody bet on the [D]bay
+
+[Verse 2]
+The [D]long-tail filly and the big black horse, doo-dah, doo-dah
+They fly the track and they both cut across, oh, [A7]doo-dah [D]day
+The blind horse sticking in a big mud hole, doo-dah, doo-dah
+Can't touch bottom with a ten-foot pole, oh, [A7]doo-dah [D]day
+
+[Chorus]
+[D]Goin' to run all night, [G]goin' to run all [D]day
+I'll bet my money on the bob-tail nag, [A7]somebody bet on the [D]bay`,
+  },
+  {
+    ...PD, title: 'Happy Birthday to You', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 100, timeSignature: '3/4',
+    credit: 'Melodía de «Good Morning to All», de Mildred J. Hill y Patty Hill (1893).',
+    lyricsChords: `[Intro]
+[G] [D7] [G]
+
+[Verse 1]
+Happy [G]birthday to [D7]you
+Happy birthday to [G]you
+Happy birthday, dear [C]friend
+[C]Happy [G]birthday [D7]to [G]you`,
+  },
+  {
+    ...PD, title: 'Ode an die Freude (Himno de la alegría)', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 100, timeSignature: '4/4',
+    credit: 'Letra: Friedrich Schiller (1785). Música: Ludwig van Beethoven, Novena Sinfonía (1824).',
+    lyricsChords: `[Intro]
+[D] [A] [D] [A] [D]
+
+[Verse 1]
+[D]Freude, schöner [A]Götterfunken
+[D]Tochter aus E[A]lysium
+[D]Wir betreten [A]feuertrunken
+[D]Himmlische, dein [A]Heilig[D]tum
+
+[Bridge]
+[A]Deine Zauber [D]binden wieder
+[A]Was die Mode [D]streng ge[A]teilt
+[D]Alle Menschen [A]werden Brüder
+[D]Wo dein sanfter [A]Flügel [D]weilt`,
+  },
+  {
+    ...PD, title: 'Bella Ciao', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Canción popular italiana (tradición de las mondine y de la Resistencia).',
+    lyricsChords: `[Intro]
+[Am] [Dm] [Am] [E] [Am]
+
+[Verse 1]
+[Am]Una mattina mi son svegliato
+O bella [Dm]ciao, bella [Am]ciao, bella ciao, ciao, [E]ciao
+Una mat[Dm]tina mi son sve[Am]gliato
+E ho tro[E]vato l'inva[Am]sor
+
+[Verse 2]
+[Am]O partigiano, portami via
+O bella [Dm]ciao, bella [Am]ciao, bella ciao, ciao, [E]ciao
+O parti[Dm]giano, portami [Am]via
+Ché mi [E]sento di mo[Am]rir
+
+[Verse 3]
+[Am]E se io muoio da partigiano
+O bella [Dm]ciao, bella [Am]ciao, bella ciao, ciao, [E]ciao
+E se io [Dm]muoio da parti[Am]giano
+Tu mi [E]devi seppel[Am]lir`,
+  },
+  {
+    ...PD, title: 'The Wellerman', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 104, timeSignature: '4/4',
+    credit: 'Saloma ballenera tradicional de Nueva Zelanda (s. XIX).',
+    lyricsChords: `[Intro]
+[Am] [Dm] [Am] [E7] [Am]
+
+[Verse 1]
+[Am]There once was a ship that put to sea
+The [Dm]name of the ship was the [Am]Billy o' Tea
+The winds blew up, her bow dipped down
+Oh, [E7]blow, my bully boys, [Am]blow
+
+[Chorus]
+[F]Soon may the [C]Wellerman come
+To [Dm]bring us sugar and [Am]tea and rum
+[F]One day, when the [C]tonguin' is done
+We'll [E7]take our leave and [Am]go
+
+[Verse 2]
+She'd [Am]not been two weeks from shore
+When [Dm]down on her a [Am]right whale bore
+The captain called all hands and swore
+He'd [E7]take that whale in [Am]tow
+
+[Chorus]
+[F]Soon may the [C]Wellerman come
+To [Dm]bring us sugar and [Am]tea and rum
+[F]One day, when the [C]tonguin' is done
+We'll [E7]take our leave and [Am]go`,
+  },
+  {
+    ...PD, title: 'House of the Rising Sun', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Intermedio', tempo: 76, timeSignature: '6/8',
+    credit: 'Balada tradicional estadounidense (versión de Georgia Turner, 1937). Acordes en la progresión con la que se popularizó en los años 60.',
+    lyricsChords: `[Intro]
+[Am] [C] [D] [F] [Am] [C] [E] [E]
+
+[Verse 1]
+There [Am]is a [C]house in [D]New Or[F]leans
+They [Am]call the [C]Rising [E]Sun
+It's [Am]been the [C]ruin of [D]many a poor [F]girl
+And [Am]me, oh [E]God, for [Am]one [E]
+
+[Verse 2]
+Go [Am]tell my [C]baby [D]sister [F]
+Never [Am]do like [C]I have [E]done
+To [Am]shun that [C]house in [D]New Or[F]leans
+They [Am]call the [E]Rising [Am]Sun`,
+  },
+  {
+    ...PD, title: 'Los peces en el río', artist: PUBLIC_DOMAIN_ARTIST, genre: 'Latin', difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Villancico popular español.',
+    lyricsChords: `[Intro]
+[Am] [G] [F] [E]
+
+[Verse 1]
+[Am]La Virgen se está pei[E]nando
+Entre cortina y cor[Am]tina
+Los cabellos son de [E]oro
+Y el peine de plata [Am]fina
+
+[Chorus]
+[Am]Pero mira cómo beben los [G]peces en el río
+[F]Pero mira cómo beben por [E]ver a Dios nacido
+[Am]Beben y beben y [G]vuelven a beber
+Los [F]peces en el río por [E]ver a Dios na[Am]cer
+
+[Verse 2]
+[Am]La Virgen lava pa[E]ñales
+Y los tiende en el ro[Am]mero
+Los pajarillos can[E]tando
+Y el romero flore[Am]ciendo
+
+[Chorus]
+[Am]Pero mira cómo beben los [G]peces en el río
+[F]Pero mira cómo beben por [E]ver a Dios nacido
+[Am]Beben y beben y [G]vuelven a beber
+Los [F]peces en el río por [E]ver a Dios na[Am]cer`,
+  },
+  {
+    ...PD, title: 'La cucaracha', artist: PUBLIC_DOMAIN_ARTIST, genre: 'Latin', difficulty: 'Principiante', tempo: 132, timeSignature: '4/4',
+    credit: 'Corrido popular mexicano (versión infantil).',
+    lyricsChords: `[Intro]
+[C] [G7] [C]
+
+[Chorus]
+La cuca[C]racha, la cucaracha
+Ya no puede cami[G7]nar
+Porque no tiene, porque le falta
+Las dos patitas de a[C]trás
+
+[Chorus]
+La cuca[C]racha, la cucaracha
+Ya no puede cami[G7]nar
+Porque no tiene, porque le falta
+Las dos patitas de a[C]trás`,
+  },
+  {
+    ...PD, title: 'Old MacDonald Had a Farm', artist: PUBLIC_DOMAIN_ARTIST, difficulty: 'Principiante', tempo: 120, timeSignature: '4/4',
+    credit: 'Canción infantil tradicional.',
+    lyricsChords: `[Intro]
+[G] [C] [G] [D7] [G]
+
+[Verse 1]
+Old [G]MacDonald had a [C]farm, [G]E-I-[D7]E-I-[G]O
+And on that farm he had a [C]cow, [G]E-I-[D7]E-I-[G]O
+With a moo-moo here and a moo-moo there
+Here a moo, there a moo, everywhere a moo-moo
+Old [G]MacDonald had a [C]farm, [G]E-I-[D7]E-I-[G]O
+
+[Verse 2]
+Old [G]MacDonald had a [C]farm, [G]E-I-[D7]E-I-[G]O
+And on that farm he had a [C]duck, [G]E-I-[D7]E-I-[G]O
+With a quack-quack here and a quack-quack there
+Here a quack, there a quack, everywhere a quack-quack
+Old [G]MacDonald had a [C]farm, [G]E-I-[D7]E-I-[G]O`,
+  },
+  {
+    ...PD, title: 'Arroz con leche', artist: PUBLIC_DOMAIN_ARTIST, genre: 'Latin', difficulty: 'Principiante', tempo: 112, timeSignature: '3/4',
+    credit: 'Canción infantil popular hispana.',
+    lyricsChords: `[Intro]
+[C] [G7] [C]
+
+[Verse 1]
+A[C]rroz con leche, me quiero ca[G7]sar
+Con una señorita de San Nico[C]lás
+Que sepa coser, que sepa bor[G7]dar
+Que sepa abrir la puerta para ir a ju[C]gar`,
+  },
 ];
 
 export default PUBLIC_DOMAIN_CATALOG;

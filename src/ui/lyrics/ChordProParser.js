@@ -5,6 +5,7 @@
  */
 
 import { escapeHTML } from '../../utils/sanitize.js';
+import { chordDegree } from '../../tools/chord/ChordDegrees.js';
 
 const CHORD_PATTERN = '[A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\\d|\\+|\\(|\\)|°)*)(?:/[A-G][#b]?)?';
 const NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -88,7 +89,7 @@ export class ChordProParser {
   /**
    * Formatea un acorde según el sistema de notación (anglo o latino).
    * @param {string} chord 
-   * @param {'anglo'|'latin'} notation 
+   * @param {'anglo'|'latin'|'degrees'} notation 
    * @returns {string}
    */
   static formatChordDisplay(chord, notation = 'anglo', accidentalPreference = this.getAccidentalPreference()) {
@@ -106,7 +107,11 @@ export class ChordProParser {
    * @param {Object} options 
    * @returns {string}
    */
-  static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false } = {}) {
+  static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false, key = null } = {}) {
+    // Grados (I, IV, V…): la caja muestra la función; el nombre real queda en
+    // la etiqueta accesible y en el diagrama al pulsarla.
+    const label = chord => (notation === 'degrees' && key ? chordDegree(chord, key) : this.formatChordDisplay(chord, notation));
+    const spoken = (chord, shown) => `${this.formatChordDisplay(chord, notation === 'latin' ? 'latin' : 'anglo')}${notation === 'degrees' && key ? ` (${shown})` : ''}`;
     if (typeof rawText === 'object' && rawText !== null) {
       rawText = rawText.chordpro || rawText.lyrics || rawText.text || '';
     }
@@ -142,10 +147,10 @@ export class ChordProParser {
         if (match[1]) {
           const transposed = this.transposeChord(match[1], semitones, capoFret);
           if (currentChord) {
-            const displayChord = this.formatChordDisplay(currentChord, notation);
+            const displayChord = label(currentChord);
             html += `
               <div class="lyrics-chord-word-pair">
-                ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${displayChord}">${displayChord}</button>` : ''}
+                ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : ''}
                 <span class="lyrics-word">&nbsp;&nbsp;&nbsp;&nbsp;</span>
               </div>
             `;
@@ -164,10 +169,10 @@ export class ChordProParser {
               // Filtrar puntos de ritmo o compás para que no se muestren como letras sueltas
               html += `<span class="lyrics-space" style="display: inline-block; width: 8px;"></span>`;
             } else {
-              const displayChord = currentChord ? this.formatChordDisplay(currentChord, notation) : '';
+              const displayChord = currentChord ? label(currentChord) : '';
               html += `
                 <div class="lyrics-chord-word-pair">
-                  ${!hideChords && currentChord ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${displayChord}">${displayChord}</button>` : (!hideChords ? '<span class="chord-placeholder" style="height: 20px; display: block;"></span>' : '')}
+                  ${!hideChords && currentChord ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : (!hideChords ? '<span class="chord-placeholder" style="height: 20px; display: block;"></span>' : '')}
                   <span class="lyrics-word">${escapeHTML(w)}</span>
                 </div>
               `;
@@ -178,10 +183,10 @@ export class ChordProParser {
       }
 
       if (currentChord) {
-        const displayChord = this.formatChordDisplay(currentChord, notation);
+        const displayChord = label(currentChord);
         html += `
           <div class="lyrics-chord-word-pair">
-            ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${displayChord}">${displayChord}</button>` : ''}
+            ${!hideChords ? `<button class="chord-badge btn-chord-popover" data-chord="${currentChord}" data-original-chord="${currentChord}" aria-label="Ver acorde ${spoken(currentChord, displayChord)}">${displayChord}</button>` : ''}
             <span class="lyrics-word">&nbsp;</span>
           </div>
         `;

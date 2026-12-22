@@ -37,7 +37,7 @@ export const STRUM_PATTERNS = Object.freeze({
 });
 
 // Colores por acorde (tinta de cuaderno): legibles con texto blanco y distinguibles entre sí.
-export const CHORD_COLORS = ['#b3361b', '#234a73', '#3d6b35', '#7a4a8c', '#a86414', '#1f6f6b', '#8c2f55', '#55606e'];
+export const CHORD_COLORS = ['#b3361b', '#234a73', '#3d6b35', '#7a4a8c', '#965a12', '#1f6f6b', '#8c2f55', '#55606e'];
 
 export function parseMeter(timeSignature) {
   const match = String(timeSignature || '4/4').match(/^(\d{1,2})\/(2|4|8)$/);

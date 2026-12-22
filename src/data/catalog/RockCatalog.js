@@ -41,17 +41,18 @@ A [F5]mulatto, an al[Bb5]bino, a mos[Ab5]quito, my li[Db5]bido, yeah`,
     timeSignature: '4/4',
     tracksCount: 3,
     lyricsChords: `[Intro]
-[F#m] [A] [F#m] [A]
+[Em] [D] [Em] [D]
 
 [Verse 1]
-[F#m]Come as you [A]are, as you [F#m]were
-As I [A]want you to [F#m]be
-As a [A]friend, as a [F#m]friend
-As an [A]old ene[F#m]my
+[Em]Come as you [D]are, as you [Em]were
+As I [D]want you to [Em]be
+As a [D]friend, as a [Em]friend
+As an [D]old ene[Em]my
 
-[Chorus]
-[B]Memoria, [D]memoria
-[B]Memoria, [D]memoria`,
+[Pre-Chorus]
+[Esus4]Memoria, [G]memoria
+[Esus4]Memoria, [G]memoria [Em]`,
+    harmonySource: 'Hooktheory TheoryTab (acordes con la forma de la afinación un tono abajo)',
     data: `\\title "Come As You Are" \\artist "Nirvana" \\tempo 120 . :8 0.6 0.6 1.6 2.6 0.5 2.6 0.5 2.6 | :8 2.6 2.6 1.6 0.6 2.5 0.6 0.6 0.6 |`,
   },
   {
