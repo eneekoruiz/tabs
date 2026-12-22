@@ -64,6 +64,14 @@ required.add('./assets/practice/index.json');
 required.add('./assets/data/online-karaoke.json');
 for(const pack of readyIndex.packs)for(const name of new Set([pack.chart,pack.instrumentalChart,...(pack.id==='shearer-stay-with-me'?[pack.files.original,pack.files.instrumental]:[]),'license.txt'].filter(Boolean))) required.add('./assets/practice/'+pack.id+'/'+name);
 
+// Un trozo pegado en UTF-16 deja bytes nulos y el navegador ignora esas reglas sin avisar.
+const damaged = [];
+for (const file of [...sourceFiles, ...cssFiles]) if ((await readFile(file)).includes(0)) damaged.push(toWebPath(file));
+if (damaged.length) {
+  console.error(`Archivos dañados (contienen bytes nulos):\n- ${damaged.join('\n- ')}`);
+  process.exitCode = 1;
+}
+
 const missing = [...required].filter((asset) => !cached.has(asset)).sort();
 const stale = [...cached].filter((asset) => {
   if (asset === './' || asset === './index.html') return false;

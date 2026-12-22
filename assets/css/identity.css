@@ -970,8 +970,8 @@ details.workspace-disclosure,
 .tc-free-note, .tc-cents { display: none; }
 .uses-online-karaoke .tc-voice-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 56px;
-  grid-template-areas: "note label meter" "note cents cents" "mic mic mic";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "note label mic" "note cents mic" "note meter mic";
   align-items: center;
   gap: 8px 14px;
   padding: 14px;
@@ -981,16 +981,18 @@ details.workspace-disclosure,
 .uses-online-karaoke .ribbon-live-dot { display: none; }
 .uses-online-karaoke .tc-free-note { display: block; grid-area: note; min-width: 3.2ch; color: #f2ebdf; font: 600 2.1rem/1 var(--tc-serif); text-align: center; font-variant-numeric: tabular-nums; }
 .uses-online-karaoke .tc-voice-row .ribbon-status-label { grid-area: label; overflow: visible; color: #f2ebdf !important; font-size: .9rem !important; line-height: 1.35; white-space: normal; }
-.uses-online-karaoke .tc-mic-meter { grid-area: meter; width: 100%; }
+.uses-online-karaoke .tc-voice-row .tc-mic-meter { grid-area: meter; width: 100%; }
 .uses-online-karaoke .tc-cents { display: block; position: relative; grid-area: cents; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgba(242, 235, 223, .16) 0 35%, rgba(233, 185, 73, .5) 35% 65%, rgba(242, 235, 223, .16) 65%); }
 .tc-cents i { position: absolute; top: -4px; left: 50%; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #f2ebdf; opacity: .35; transition: left 90ms linear, opacity 160ms; }
 .tc-cents.is-active i { opacity: 1; }
 .tc-cents.is-tuned i { background: #e9b949; }
-/* Sin micrófono no hay nota que enseñar: el aviso ocupa todo el ancho. */
-.uses-online-karaoke .tc-voice-row:not(.is-listening) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "mic"; gap: 12px; }
+/* Sin micrófono no hay nota que enseñar: primero el botón y debajo para qué sirve. */
+.uses-online-karaoke .tc-voice-row:not(.is-listening) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mic" "label"; gap: 10px; }
+.uses-online-karaoke .tc-voice-row.has-problem:not(.is-listening) { grid-template-areas: "label" "mic"; }
 .uses-online-karaoke .tc-voice-row:not(.is-listening) :is(.tc-free-note, .tc-cents, .tc-mic-meter) { display: none; }
 @media (min-width: 700px) {
   .uses-online-karaoke .tc-voice-row:not(.is-listening) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label mic"; }
+  .uses-online-karaoke .tc-voice-row.has-problem:not(.is-listening) { grid-template-areas: "label mic"; }
   .uses-online-karaoke .tc-voice-row.is-listening { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 260px) 72px auto; grid-template-areas: "note label cents meter mic"; }
 }
 @media (prefers-reduced-motion: reduce) { .tc-cents i { transition: none; } }

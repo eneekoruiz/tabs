@@ -671,7 +671,9 @@ export class LyricsChordsView extends Component {
       ribbonMic.disabled = Boolean(vocalCoachEngine.starting);
       ribbonMic.classList.toggle('is-on', vocalCoachEngine.isRunning);
       ribbonMic.parentElement.classList.toggle('is-listening', vocalCoachEngine.isRunning);
-      ribbonMic.textContent = vocalCoachEngine.starting ? 'Esperando permiso…' : vocalCoachEngine.isRunning ? 'Parar micrófono' : 'Activar micrófono';
+      ribbonMic.parentElement.classList.toggle('has-problem', Boolean(this.micProblem));
+      ribbonMic.textContent = vocalCoachEngine.starting ? 'Esperando permiso…' : vocalCoachEngine.isRunning ? 'Parar' : 'Activar micrófono';
+      ribbonMic.setAttribute('aria-label', vocalCoachEngine.isRunning ? 'Parar micrófono' : ribbonMic.textContent);
     }
     const mic = panel.querySelector('#btnKaraokeMic');
     if (mic) {

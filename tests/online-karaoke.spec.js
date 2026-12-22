@@ -131,7 +131,8 @@ test('the microphone button under the video asks for permission even when iOS ne
   expect(await page.evaluate(() => window.__requests)).toEqual([true]);
   await expect(label).toContainText('Afinación libre', { timeout: 5000 });
   await expect(page.locator('#singFreeNote')).toHaveText('A4');
-  await expect(button).toHaveText('Parar micrófono');
+  await expect(button).toHaveAccessibleName('Parar micrófono');
+  await expect(button).toBeInViewport({ ratio: 1 });
   await button.click();
   await expect(button).toHaveText('Activar micrófono');
   await expect(page.locator('#singFreeNote')).toHaveText('—');
