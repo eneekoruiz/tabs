@@ -34,7 +34,7 @@ test('unassigned legacy timings require explicit association and remain recovera
   const legacy = { lyricCues: [{ startTime: 3000, duration: 1000, text: 'Old take' }], tempoBpm: 80 };
   let current;
   const engine = new KaraokeBackingEngine({ store: { get: async () => current,
-    getLegacy: async () => legacy, put: async (_, value) => { current = value; }, close() {} } });
+    getLegacy: async () => legacy, updateSettings: async (_, value) => { current = { ...current, ...value }; }, close() {} } });
   await engine.loadSong({ title: 'Fixture', artist: 'Test', versionId: 'live', lyricsChords: '[C]One two three four' });
   assert.equal(engine.song.lyricCues, undefined);
   assert.equal(engine.legacyRecord, legacy);
