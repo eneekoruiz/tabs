@@ -11,7 +11,6 @@
 
 import { events } from '../../core/EventBus.js';
 import { vocalCoachEngine } from '../../audio/VocalCoachEngine.js';
-import { buildKaraokeTimeline } from '../../audio/KaraokeTimeline.js';
 import { VocalFeedback } from '../../audio/VocalFeedback.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -24,27 +23,22 @@ const FRESH_PITCH_MS = 150;
 const HIT_CREDIT = 0.7; // cantar afinado el 70 % de una nota ya cuenta como nota completa
 const HIT_NOTE = 0.5;   // a partir de la mitad, la nota se considera acertada
 
-const INK = {
-  bg: '#1b1814',
-  line: 'rgba(242, 235, 223, ',
-  cream: '#f2ebdf',
-  gold: '#e9b949',
-  pencil: '#ff8a63',
-  breath: '#8fc3ea',
-};
+// La pista va sobre el papel de la app: los colores salen del tema (`sing-stage.css`).
+const INK = { ink: '242, 235, 223', good: '#e9b949', near: '#f2ebdf', off: '#ff8a63', breath: '#8fc3ea' };
 
 export class PitchLaneCanvas {
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {{ showNoteLabels?: boolean, trailWidth?: number, clock?: () => number, rate?: () => number,
-   *   lyricHost?: HTMLElement|null, onScore?: (summary: object) => void }} options
+   *   onScore?: (summary: object) => void, onTip?: (tip: object|null) => void, onFrame?: (timeMs: number) => void }} options
    */
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.options = { showNoteLabels: true, trailWidth: 3, ...options };
     this.feedback = new VocalFeedback();
-    this._coachText = null;
+    this._tipText = '';
+    this.ink = INK;
 
     this.midiMin = MIDI_MIN;
     this.midiMax = MIDI_MAX;
@@ -58,41 +52,38 @@ export class PitchLaneCanvas {
     this.trail = [];
     /** @type {Array<{startTime:number, duration:number, midi:number, text:string, hitSpans?:number[][], expectedMs?:number, hitMs?:number}>} */
     this.targetBlocks = [];
-    this.lyricLines = [];
     this.transposeSemitones = 0;
 
     this._pitchUnsub = null;
     this._silenceUnsub = null;
     this._resizeObs = null;
     this._lastScoreEmit = 0;
-    this._lyricLineIndex = -2;
 
     this._setupCanvas();
     this._bindResize();
   }
 
-  setTargetLyrics(chordProText, tempo = 72, songMeta = {}) {
-    this.targetBlocks = [];
-    const timeline = buildKaraokeTimeline({ ...songMeta, tempo, lyricsChords: chordProText });
-    this.lyricLines = timeline.lyricLines;
-    this.timingIsEstimated = timeline.timingIsEstimated;
-    // Solo las notas vocales aportadas se convierten en objetivo de afinación.
-    if (Array.isArray(songMeta.vocalMelody)) {
-      this.targetBlocks = songMeta.vocalMelody.filter(c =>
-        c && Number.isFinite(c.startTime) && c.startTime >= 0 && Number.isFinite(c.duration) && c.duration > 0 &&
-        Number.isFinite(c.midi) && c.midi >= 24 && c.midi <= 108
-      ).map(c => ({ ...c, originalMidi: c.midi, text: c.text || '' }))
-        .sort((a, b) => a.startTime - b.startTime);
-    }
+  /**
+   * Notas que hay que cantar. Solo las aportadas se convierten en objetivo: sin melodía de
+   * referencia la pista se queda vacía y no se puntúa nada.
+   * @param {Array<{startTime:number, duration:number, midi:number, text?:string, isInterlude?:boolean}>} notes
+   */
+  setNotes(notes = []) {
+    this.targetBlocks = (Array.isArray(notes) ? notes : []).filter(c =>
+      c && Number.isFinite(c.startTime) && c.startTime >= 0 && Number.isFinite(c.duration) && c.duration > 0 &&
+      Number.isFinite(c.midi) && c.midi >= 24 && c.midi <= 108
+    ).map(c => ({ ...c, originalMidi: c.midi, text: c.text || '' }))
+      .sort((a, b) => a.startTime - b.startTime);
     this._singable = this.targetBlocks.filter(block => !block.isInterlude);
     this.feedback.setBlocks(this._singable);
     this.resetScore();
     this._hasCompleted = false;
-    this._lyricLineIndex = -2;
     this.setTranspose(this.transposeSemitones || 0, true);
     vocalCoachEngine.referenceMode = this._singable.length > 0;
     vocalCoachEngine.setTargetNote(null);
   }
+
+  get hasMelody() { return Boolean(this._singable?.length); }
 
   setTranspose(semitones, force = false) {
     if (!force && semitones === this.transposeSemitones) return;
@@ -145,7 +136,6 @@ export class PitchLaneCanvas {
     }
     this.currentTime = time;
     this.trail = [];
-    this._lyricLineIndex = -2;
     vocalCoachEngine.setTargetNote(null);
     this._hasCompleted = false;
     this._emitScore(true);
@@ -293,54 +283,15 @@ export class PitchLaneCanvas {
     try { this.options.onScore(this.getScoreSummary()); } catch (_) {}
   }
 
-  // ── Letra sílaba a sílaba ─────────────────────────────────────────────────
-
-  _updateLyricHost() {
-    const host = this.options.lyricHost;
-    if (!host || !host.isConnected || !this._singable?.length) return;
-    const now = this.currentTime;
-    const lines = this.lyricLines || [];
-    let index = lines.findIndex(line => now >= line.startTime && now < line.startTime + line.duration);
-    if (index < 0) {
-      const next = lines.findIndex(line => line.startTime > now);
-      // Entre frases se prepara la siguiente si llega en menos de 1,2 s.
-      index = next >= 0 && lines[next].startTime - now < 1200 ? next : -1;
-    }
-    this.displayedLineIndex = index;
-    if (index !== this._lyricLineIndex) {
-      this._lyricLineIndex = index;
-      const nextHost = this.options.nextLyricHost;
-      if (nextHost?.isConnected) {
-        nextHost.textContent = (index >= 0 ? lines[index + 1] : lines.find(line => line.startTime > now))?.text || '';
-      }
-      if (index < 0) {
-        const first = lines[0];
-        host.textContent = first && now < first.startTime ? 'Introducción instrumental' : '';
-        this._lyricSpans = [];
-        return;
-      }
-      const line = lines[index];
-      const end = line.startTime + line.duration;
-      const blocks = this._singable.filter(b => b.startTime >= line.startTime - 40 && b.startTime < end);
-      if (!blocks.length) { host.textContent = line.text; this._lyricSpans = []; return; }
-      host.replaceChildren(...blocks.map(block => {
-        const span = document.createElement('span');
-        span.className = 'tc-syl';
-        span.textContent = block.text;
-        return span;
-      }));
-      this._lyricSpans = blocks.map((block, i) => ({ block, el: host.children[i], state: '' }));
-    }
-    const time = this._evalTime();
-    for (const item of this._lyricSpans || []) {
-      const { block } = item;
-      const done = block.startTime + block.duration <= time;
-      const active = !done && block.startTime <= time;
-      const ratio = block.expectedMs ? (block.hitMs || 0) / block.expectedMs : 0;
-      const state = done ? (ratio >= HIT_NOTE ? 'tc-syl is-hit' : block.expectedMs ? 'tc-syl is-miss' : 'tc-syl is-sung')
-        : active ? (ratio >= HIT_NOTE ? 'tc-syl is-now is-hit' : 'tc-syl is-now') : 'tc-syl';
-      if (state !== item.state) { item.state = state; item.el.className = state; }
-    }
+  /**
+   * Cómo va una nota: por cantar, sonando, acertada, fallada o pasada sin micrófono.
+   * @returns {''|'now'|'now-hit'|'hit'|'miss'|'sung'}
+   */
+  noteState(block, time = this._evalTime()) {
+    const ratio = block.expectedMs ? (block.hitMs || 0) / block.expectedMs : 0;
+    if (block.startTime + block.duration <= time) return ratio >= HIT_NOTE ? 'hit' : block.expectedMs ? 'miss' : 'sung';
+    if (block.startTime <= time) return ratio >= HIT_NOTE ? 'now-hit' : 'now';
+    return '';
   }
 
   _loop(timestamp) {
@@ -366,23 +317,19 @@ export class PitchLaneCanvas {
       this._emitScore();
     }
 
-    this._updateLyricHost();
-    this._updateCoach();
-    this._draw();
+    this.options.onFrame?.(this.options.clock ? this.options.clock() : this.currentTime);
+    this._updateTip();
+    if (this.hasMelody) this._draw();
     this.animFrameId = requestAnimationFrame((ts) => this._loop(ts));
   }
 
-  /** Consejo en vivo bajo la letra: solo cuando el micro escucha y la canción suena. */
-  _updateCoach() {
-    const host = this.options.coachHost;
-    if (!host || !host.isConnected) return;
-    const tip = this.isPlaying && vocalCoachEngine.isRunning && this._singable?.length ? this.feedback.liveTip(this._evalTime()) : null;
-    const text = tip?.text || '';
-    if (text === this._coachText) return;
-    this._coachText = text;
-    host.textContent = text;
-    host.dataset.kind = tip?.kind || '';
-    host.hidden = !text;
+  /** Consejo en vivo: solo cuando el micro escucha y la canción suena. */
+  _updateTip() {
+    if (!this.options.onTip) return;
+    const tip = this.isPlaying && vocalCoachEngine.isRunning && this.hasMelody ? this.feedback.liveTip(this._evalTime()) : null;
+    if ((tip?.text || '') === this._tipText) return;
+    this._tipText = tip?.text || '';
+    this.options.onTip(tip);
   }
 
   /** Resumen de lo que se ha oído en la toma (para el resumen final). */
@@ -408,11 +355,12 @@ export class PitchLaneCanvas {
     const midiToY = midi => pad + (1 - (midi - this.midiMin) / (this.midiMax - this.midiMin)) * (H - pad * 2);
     const timeToX = t => cursorX + ((t - now) / (PAST_MS + FUTURE_MS)) * DRAW_W;
     const rowH = (H - pad * 2) / (this.midiMax - this.midiMin);
+    const { ink } = this;
+    const shade = alpha => `rgba(${ink.ink}, ${alpha})`;
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.fillStyle = INK.bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W, H);
 
     // Rejilla: una línea por semitono, más marcada en cada Do.
     ctx.textAlign = 'right';
@@ -422,22 +370,22 @@ export class PitchLaneCanvas {
       const name = NOTE_NAMES[((m % 12) + 12) % 12];
       const isC = name === 'C';
       const y = midiToY(m);
-      ctx.strokeStyle = INK.line + (isC ? '.18)' : name.includes('#') ? '.025)' : '.06)');
+      ctx.strokeStyle = shade(isC ? .2 : name.includes('#') ? .03 : .08);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(LABEL, Math.round(y) + .5);
       ctx.lineTo(W, Math.round(y) + .5);
       ctx.stroke();
       if (isC && LABEL) {
-        ctx.fillStyle = INK.line + '.5)';
+        ctx.fillStyle = shade(.6);
         ctx.fillText(`C${Math.floor(m / 12) - 1}`, LABEL - 5, y);
       }
     }
 
     // Cursor del presente.
-    ctx.fillStyle = INK.line + '.06)';
+    ctx.fillStyle = shade(.05);
     ctx.fillRect(LABEL, 0, cursorX - LABEL, H);
-    ctx.strokeStyle = INK.line + '.45)';
+    ctx.strokeStyle = shade(.5);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(cursorX, 0);
@@ -451,7 +399,7 @@ export class PitchLaneCanvas {
     for (const t of this.feedback.breathMarks()) {
       const x = timeToX(t + 120);
       if (x < LABEL || x > W) continue;
-      ctx.fillStyle = INK.breath;
+      ctx.fillStyle = ink.breath;
       ctx.fillText('’', x, 4);
     }
 
@@ -472,13 +420,13 @@ export class PitchLaneCanvas {
       const active = !done && block.startTime <= evalTime;
       const ratio = block.expectedMs ? (block.hitMs || 0) / block.expectedMs : 0;
 
-      ctx.fillStyle = INK.line + (active ? '.3)' : done ? '.08)' : '.16)');
+      ctx.fillStyle = shade(active ? .32 : done ? .09 : .17);
       this._roundRect(x0, y, w, barH, Math.min(4, barH / 2));
       ctx.fill();
 
       // Tramos cantados afinados: se quedan pintados.
       if (block.hitSpans?.length) {
-        ctx.fillStyle = INK.gold;
+        ctx.fillStyle = ink.good;
         for (const [a, b] of block.hitSpans) {
           const sx = Math.max(x0, timeToX(a));
           const ex = Math.min(x0 + w, timeToX(b) + 2);
@@ -487,8 +435,8 @@ export class PitchLaneCanvas {
       }
 
       ctx.lineWidth = active ? 1.5 : 1;
-      ctx.strokeStyle = done && block.expectedMs && ratio < 0.2 ? 'rgba(255, 138, 99, .75)'
-        : active ? INK.cream : INK.line + (done ? '.18)' : '.4)');
+      ctx.strokeStyle = done && block.expectedMs && ratio < 0.2 ? ink.off
+        : active ? shade(1) : shade(done ? .2 : .45);
       this._roundRect(x0 + .5, y + .5, w - 1, barH - 1, Math.min(4, barH / 2));
       ctx.stroke();
 
@@ -497,7 +445,7 @@ export class PitchLaneCanvas {
       if (text && x0 > LABEL) {
         const width = ctx.measureText(text).width;
         if (width <= w + 2) {
-          ctx.fillStyle = INK.line + (active ? '.95)' : done ? '.35)' : '.6)');
+          ctx.fillStyle = shade(active ? 1 : done ? .45 : .7);
           ctx.fillText(text, x0, y + barH + 3);
         }
       }
@@ -505,7 +453,7 @@ export class PitchLaneCanvas {
 
     // Voz del cantante.
     const active = this._blockAt(evalTime);
-    const color = status => status === 'in-tune' ? INK.gold : status === 'near-tune' ? INK.cream : INK.pencil;
+    const color = status => status === 'in-tune' ? ink.good : status === 'near-tune' ? ink.near : ink.off;
     let path = [];
     let pathColor = null;
     const flush = () => {
@@ -547,7 +495,7 @@ export class PitchLaneCanvas {
       ctx.beginPath();
       ctx.arc(head.x, head.y, 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = INK.cream;
+      ctx.fillStyle = shade(1);
       ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${head.pt.note}${head.pt.octave}`, head.x + 9, head.y);
@@ -592,6 +540,7 @@ export class PitchLaneCanvas {
   _setupCanvas() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
+    this._readInk(parent);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this._dpr = dpr;
     const rect = parent.getBoundingClientRect();
@@ -600,6 +549,11 @@ export class PitchLaneCanvas {
     this.canvas.height = Math.round(rect.height * dpr);
     this.canvas.style.width = `${rect.width}px`;
     this.canvas.style.height = `${rect.height}px`;
+  }
+
+  _readInk(node) {
+    const style = getComputedStyle(node);
+    this.ink = Object.fromEntries(Object.entries(INK).map(([name, fallback]) => [name, style.getPropertyValue(`--lane-${name}`).trim() || fallback]));
   }
 
   _bindResize() {

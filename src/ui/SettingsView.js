@@ -9,6 +9,7 @@ import { backupSyncEngine } from '../data/BackupSyncEngine.js';
 import { formatMinutes, practiceTrackerService } from '../data/PracticeTrackerService.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { segmented, toggleRow } from './Controls.js';
+import { openCredits } from './CreditsSheet.js';
 import { THEMES, saveTheme, storedTheme } from './Theme.js';
 
 const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -59,6 +60,12 @@ export class SettingsView extends Component {
             <span><strong>Tu práctica</strong><small>${totalMinutes ? `${formatMinutes(totalMinutes)} tocando${streak > 1 ? ` · ${streak} días seguidos` : ''}` : 'Los minutos de cada día y las canciones que más repites'}</small></span><i aria-hidden="true"></i>
           </button>
         </section>
+        <section class="settings-group" aria-labelledby="settingsAbout">
+          <h2 id="settingsAbout">Acerca de</h2>
+          <button type="button" class="settings-link" id="btnOpenCredits" aria-haspopup="dialog">
+            <span><strong>Créditos</strong><small>Los músicos y proyectos libres que hay detrás de la banda, las letras y las partituras</small></span><i aria-hidden="true"></i>
+          </button>
+        </section>
       </div>`;
   }
 
@@ -79,6 +86,7 @@ export class SettingsView extends Component {
     if (button.id === 'btnSettingsSounds') write('app_ui_sound_muted', String(!flip()));
     if (button.id === 'btnExportBackup') void backupSyncEngine.exportFullBackup();
     if (button.id === 'btnImportBackup') this.container.querySelector('#fileBackupInput').click();
+    if (button.id === 'btnOpenCredits') openCredits({ returnFocus: button });
     if (button.id === 'btnOpenAnalyticsFromSettings') events.emit('ui:openTool', 'analytics');
   }
 }

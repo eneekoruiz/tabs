@@ -1,46 +1,15 @@
 // Vista Play Along: sigue la canción compás a compás. Arriba los acordes (con su diagrama),
 // en el centro las celdas de rasgueo coloreadas por acorde con la letra debajo, abajo las
 // secciones y el transporte. El motor (PlayAlongEngine) toca de verdad lo que se ve.
-import { buildPlayAlong, chordAtCell, patternsForMeter, suggestPattern } from '../playalong/PlayAlongModel.js';
+import { chordAtCell, patternsForMeter, suggestPattern } from '../playalong/PlayAlongModel.js';
 import { PlayAlongEngine } from '../playalong/PlayAlongEngine.js';
-import { timingFor } from '../data/catalog/PlayAlongTiming.js';
+import { fetchTiming, measuredModel, saveSongPrefs, songPrefs, storedTiming } from '../playalong/SongTiming.js';
 import { feelFor } from '../data/catalog/PlayAlongFeel.js';
-import { measureTiming, toTiming } from '../playalong/RecordingTiming.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { trapModalFocus } from './ModalFocus.js';
 
 const PREFS_KEY = 'playalong_prefs_v1';
-// Lo que el usuario ajusta en una canción (tempo marcado, patrón) es de esa canción:
-// no debe cambiar cómo arrancan las demás.
-const SONG_PREFS_KEY = 'playalong_song_prefs_v1';
-const songKey = song => `${song?.title || ''}|${song?.artist || ''}`.trim().toLowerCase();
-function loadSongPrefs(song) {
-  try { return JSON.parse(localStorage.getItem(SONG_PREFS_KEY) || '{}')[songKey(song)] || {}; } catch { return {}; }
-}
-// Ritmo medido con la grabación para canciones que no son del catálogo: se mide una vez
-// con conexión y queda guardado para tocar sin ella.
-const TIMING_CACHE_KEY = 'playalong_recording_timing_v1';
-function loadRecordingTiming(song) {
-  try { return JSON.parse(localStorage.getItem(TIMING_CACHE_KEY) || '{}')[songKey(song)] || null; } catch { return null; }
-}
-function saveRecordingTiming(song, timing) {
-  try {
-    const all = JSON.parse(localStorage.getItem(TIMING_CACHE_KEY) || '{}');
-    all[songKey(song)] = timing;
-    const keys = Object.keys(all);
-    for (const old of keys.slice(0, Math.max(0, keys.length - 200))) delete all[old];
-    localStorage.setItem(TIMING_CACHE_KEY, JSON.stringify(all));
-  } catch { /* modo privado o sin espacio */ }
-}
-
-function saveSongPrefs(song, partial) {
-  try {
-    const all = JSON.parse(localStorage.getItem(SONG_PREFS_KEY) || '{}');
-    all[songKey(song)] = { ...(all[songKey(song)] || {}), ...partial };
-    localStorage.setItem(SONG_PREFS_KEY, JSON.stringify(all));
-  } catch { /* modo privado */ }
-}
 const SPEEDS = [0.5, 0.6, 0.75, 0.9, 1, 1.1, 1.25];
 
 const ARROW_DOWN = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M8 3v15m-5-5 5 6 5-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -76,8 +45,8 @@ export class PlayAlongView {
       instrument: ['guitar', 'ukulele', 'piano'].includes(instrument) ? instrument : 'guitar',
     };
     this.transpose = Number.isInteger(transpose) ? transpose : 0;
-    this.songPrefs = loadSongPrefs(song);
-    this.recordingTiming = timingFor(song) || loadRecordingTiming(song);
+    this.songPrefs = songPrefs(song);
+    this.recordingTiming = storedTiming(song);
     this.tempoOverride = Number.isFinite(this.songPrefs.tempo) ? this.songPrefs.tempo : null;
     this.loopOn = false;
     this.loopSection = null;
@@ -102,9 +71,7 @@ export class PlayAlongView {
   }
 
   _build() {
-    const song = this.tempoOverride ? { ...this.song, tempo: this.tempoOverride } : this.song;
-    // Las canciones del catálogo traen cuánto dura cada línea en la grabación.
-    this.model = buildPlayAlong(song, { transpose: this.transpose, barsPerChord: this.prefs.barsPerChord, timing: this._usableTiming() });
+    this.model = measuredModel(this.song, { transpose: this.transpose, barsPerChord: this.prefs.barsPerChord, timing: this.recordingTiming, tempo: this.tempoOverride });
     this.patterns = patternsForMeter(this.model.meter);
     const saved = this.songPrefs.pattern;
     this.pattern = this.patterns.find(p => p.id === saved) || suggestPattern(this.model.meter, this.model.tempo, { ...this.song, feel: feelFor(this.song) });
@@ -141,35 +108,14 @@ export class PlayAlongView {
     return this;
   }
 
-  // Una medida solo vale para la hoja con la que se hizo.
-  _usableTiming() {
-    const timing = this.recordingTiming;
-    if (!timing) return null;
-    const lines = buildPlayAlong(this.song).lyricLines.length;
-    return timing.lineCount === lines ? timing : null;
-  }
-
   async _measureRecording() {
-    const { title, artist } = this.song || {};
-    if (!title || !artist || !navigator.onLine || typeof fetch !== 'function') return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
-    try {
-      const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) return;
-      const data = await response.json();
-      if (!data?.syncedLyrics || !this.root) return;
-      const timing = toTiming(measureTiming(this.song, { synced: data.syncedLyrics, duration: data.duration }));
-      if (!timing) return;
-      saveRecordingTiming(this.song, timing);
-      this.recordingTiming = timing;
-      if (this.engine.isPlaying) { this._timingPending = true; return; }
-      this._rebuild(false);
-      const status = this.root.querySelector('#paStatus');
-      if (status) status.textContent = 'Ritmo ajustado a la grabación original.';
-    } catch { /* sin conexión o sin letra sincronizada: se queda la estimación */ }
-    finally { clearTimeout(timer); }
+    const timing = await fetchTiming(this.song);
+    if (!timing || !this.root) return;
+    this.recordingTiming = timing;
+    if (this.engine.isPlaying) { this._timingPending = true; return; }
+    this._rebuild(false);
+    const status = this.root.querySelector('#paStatus');
+    if (status) status.textContent = 'Ritmo ajustado a la grabación original.';
   }
 
   close() {

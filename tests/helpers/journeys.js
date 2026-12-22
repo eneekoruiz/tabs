@@ -45,20 +45,54 @@ export async function openToolCatalogAdvanced(page) {
   if (!(await advanced.evaluate(element => element.open))) await advanced.locator('summary').click();
 }
 
-export async function openKaraokeOptions(page) {
-  const drawer=page.locator('#karaokeSecondaryDrawer');
-  if (!(await drawer.evaluate(el=>el.open))) await drawer.locator('summary').click();
+/**
+ * Pasa a la pantalla de cantar. La app mide la canción con LRCLIB si hay conexión: sin cortarla, los
+ * tiempos dependerían de que la máquina que prueba tenga internet.
+ */
+export async function openSinging(page) {
+  await page.route('https://lrclib.net/**', route => route.abort());
+  await page.locator('#btnPlaySingToggle').click();
+  await expect(page.locator('#singStageWorkspace')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__?.backing.loading)).toBe(false);
 }
+
+/** Pone la banda. Los instrumentos se cargan solos por detrás; el play espera a que estén. */
+export async function useBand(page) {
+  await choose(page, 'singBase', 'band');
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled();
+}
+
+/** Da al play y espera a que suene de verdad: la primera vez hay que descomprimir los instrumentos. */
+export async function playSinging(page) {
+  await page.locator('#btnSingPlayPause').click();
+  await expect(page.locator('#btnSingPlayPause')).toHaveAttribute('data-state', 'playing', { timeout: 45_000 });
+}
+
+export async function pauseSinging(page) {
+  await page.locator('#btnSingPlayPause').click();
+  await expect(page.locator('#btnSingPlayPause')).toHaveAttribute('data-state', 'paused');
+}
+
+export async function openSingSettings(page) {
+  await page.locator('#btnSingSettings').click();
+  await expect(page.getByRole('dialog', { name: 'Ajustes de canto' })).toBeVisible();
+}
+
+/** Lo que suena: la banda o la grabación, según la base elegida. */
+export async function openSingMusic(page) {
+  await page.locator('#btnSingMusic').click();
+  await expect(page.locator('#singMusic')).toBeVisible();
+}
+
 export async function seekKaraoke(page, seconds) {
-  const range=page.locator('#karaokeSeek');
+  const range = page.locator('#karaokeSeek');
   await expect(range).toBeEnabled();
   await range.evaluate((element, value) => {
     element.value = String(value);
     element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
   }, seconds);
-  // Verify native keyboard seeking as well as the slider input event.
+  // También con el teclado.
   await range.focus(); await range.press('ArrowRight'); await range.press('ArrowLeft');
   await expect(range).toHaveValue(String(seconds));
 }
-
-export async function useGeneratedGuide(page){await openKaraokeOptions(page);await page.locator('input[name="karaokeSource"][value="synth"]').check();}

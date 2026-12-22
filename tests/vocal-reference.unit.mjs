@@ -31,7 +31,7 @@ test('reference import persists independently of audio and preserves previous no
  assert.equal(await engine.importReference(new Blob(['[null]'])),false); assert.deepEqual(record,prior);
  await engine.removeFile(); assert.deepEqual(record.vocalMelody,prior.vocalMelody);
  const restored=new KaraokeBackingEngine({store}); await restored.loadSong({title:'Test',artist:'Fixture',lyricsChords:'[C]One'});
- assert.deepEqual(restored.song.vocalMelody,prior.vocalMelody); assert.equal(restored.timeline.timingIsEstimated,false);
+ assert.deepEqual(restored.song.vocalMelody,prior.vocalMelody); assert.equal(restored.recordingLine.timingIsEstimated,false); assert.equal(restored.base,"band");
  engine.destroy(); restored.destroy();
 });
 

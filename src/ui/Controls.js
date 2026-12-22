@@ -1,5 +1,26 @@
 /** Controles que se repiten en hojas y ajustes. El aspecto está en `sheet.css`. */
 import { escapeHTML } from '../utils/sanitize.js';
+import { glyph } from './Glyphs.js';
+
+/**
+ * Subir y bajar un valor de uno en uno.
+ * @param {{label:string, name:string, down:[string,string], up:[string,string], value:string, hint?:string}} options
+ *   `down` y `up`: id del botón y cómo se lee; `value`: id del valor.
+ */
+export const stepper = ({ label, name, down, up, value, hint = '' }) => `
+  <div class="song-step" role="group" aria-label="${escapeHTML(label)}">
+    <span class="song-step-label">${escapeHTML(label)}</span>
+    <div class="song-step-row">
+      <button type="button" id="${down[0]}" aria-label="${escapeHTML(down[1])}">${glyph('minus', 22)}</button>
+      <output id="${value}" data-field="${name}" aria-live="polite"></output>
+      <button type="button" id="${up[0]}" aria-label="${escapeHTML(up[1])}">${glyph('plus', 22)}</button>
+    </div>
+    <span class="song-step-hint" data-hint="${name}">${escapeHTML(hint)}</span>
+  </div>`;
+
+/** Lo que va de un extremo a otro: volumen, mezcla… */
+export const slider = ({ id, label, min = 0, max = 1, step = .01, value = 0, data = '' }) => `
+  <label class="tc-slider"><span>${escapeHTML(label)}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" ${data}></label>`;
 
 /**
  * Elegir una opción entre varias, todas a la vista.

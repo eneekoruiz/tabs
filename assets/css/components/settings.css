@@ -49,6 +49,17 @@
 .settings-link strong { font-weight: 600; }
 .settings-link i { width: 9px; height: 9px; margin-right: 6px; border: solid var(--tc-ink-3); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 
+.credits-group { padding: 16px 0 6px; }
+.credits-group + .credits-group { border-top: 1px solid var(--tc-line); }
+.credits-group h3 { font: 600 1.12rem/1.3 var(--tc-serif); }
+.credits-group > p { margin-top: 3px; color: var(--tc-ink-2); font-size: .92rem; line-height: 1.45; }
+.credits-group dl { margin: 8px 0 0; }
+.credits-group dl > div { padding: 7px 0; }
+.credits-group dt { color: var(--tc-ink-3); font-size: .85rem; }
+.credits-group dd { margin: 1px 0 0; line-height: 1.4; }
+.credits-group dd a { color: var(--tc-ink); text-decoration-color: var(--tc-line-strong); text-underline-offset: 3px; }
+.credits-group dd span { margin-left: 4px; color: var(--tc-ink-3); font-size: .85rem; white-space: nowrap; }
+
 @media (hover: hover) {
   .settings-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 }

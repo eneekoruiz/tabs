@@ -29,11 +29,6 @@
 #toolModalHost.inline-tool-host .metronome-visual-bpm-box { padding: 0; }
 #toolModalHost.inline-tool-host .app-disclosure { margin-inline: 18px; }
 #toolModalHost.inline-tool-host .vocal-coach-container-card .app-disclosure { margin-inline: 0; }
-.karaoke-audio-companion-panel { padding: 12px; }
-.karaoke-drawer-summary { min-height: 44px; }
-.karaoke-card-group { min-width: 0; }
-.karaoke-mixer { flex-wrap: wrap; }
-.karaoke-mixer label { min-width: 0; }
 @media (min-width: 1100px) { .tools-surface .essential-tools { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media (max-width: 600px) {
   .tools-surface .tools-premium-list { grid-template-columns: 1fr; }
@@ -46,21 +41,9 @@
   .tools-surface .view-header p { margin: 0; }
   #toolModalHost.inline-tool-host .tool-modal-header { padding: 12px 14px; }
   #toolModalHost.inline-tool-host .vocal-coach-container-card { padding: 14px; }
-
-  .karaoke-mic-row { flex-wrap: wrap; }
-  .karaoke-drawer-sub { display: none; }
   .app-disclosure-body { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-.public-reference-options p { margin: 8px 0; color: var(--text-secondary); font-size: .82rem; }
-.public-reference-options button { min-height: 44px; }
-@media(max-width:600px) {
- .sing-stage-workspace { padding: 0 !important; gap: 10px; }
- .sing-stage-workspace .karaoke-lyrics { padding: 10px 0; }
- .sing-stage-workspace .singer-pitch-lane-wrapper { height: 180px !important; box-shadow: none !important; }
- .sing-stage-workspace .singer-vocal-ribbon { padding: 12px; min-height: 0; }
-
-}
 
 .dict-essential-selects { display: flex; flex-wrap: wrap; gap: 12px; }
 .dict-essential-selects label { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
@@ -81,15 +64,7 @@
 #toolModalHost.inline-tool-host .bpm-slider-full { min-width: 0; width: 100%; }
 #toolModalHost.inline-tool-host .metronome-action-cluster { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 10px; }
 #toolModalHost.inline-tool-host .btn-metronome-main, #toolModalHost.inline-tool-host .btn-tap-tempo { min-width: 0; padding: 12px 8px; font-size: 1rem; min-height: 54px; }
-
-.karaoke-mic-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.karaoke-mic-row #btnSingPlayPause { width: 48px; height: 48px; min-height: 48px; border-radius: 50%; flex: 0 0 48px; background: var(--accent-primary); color: var(--text-inverse); font-size: 1.4rem; border: 0; }
 #karaokeMicStatus { flex-basis: 100%; font-size: .82rem; }
-.karaoke-backing-status-text { overflow-wrap: anywhere; margin-block: 4px; }
-.sing-stage-workspace .karaoke-lyrics { margin: 0; padding: 8px 0; }
-.sing-stage-workspace .singer-vocal-ribbon { box-shadow: none; padding: 10px; margin-top: 0; }
-.karaoke-drawer-content > #btnToggleSmartPause, .karaoke-drawer-content > #btnSingRestart { min-width: 44px; min-height: 44px; }
-@media (max-width:600px) { .karaoke-audio-companion-panel { padding: 10px !important; } .karaoke-secondary-drawer { margin-top: 8px; } }
 
 /* Shared surfaces for practice tools, including the light theme. */
 #toolModalHost.inline-tool-host [class*="backdrop"] { position: static !important; display: block !important; width: 100%; height: auto !important; padding: 0 !important; background: transparent !important; backdrop-filter: none !important; }
@@ -133,18 +108,6 @@
 .ready-karaoke-choice select { min-height:44px; padding:8px; border:1px solid var(--border-strong); border-radius:6px; background:var(--bg-surface); color:var(--text-primary); width:100%; }
 
 /* Keep the complete singing transport in the first mobile view. */
-.sing-stage-workspace { gap:10px !important; }
-.sing-stage-workspace .karaoke-audio-companion-panel { margin:0; }
-.sing-stage-workspace .singer-pitch-lane-wrapper { margin-top:0 !important; }
-.sing-stage-workspace .singer-vocal-ribbon { min-height:44px; gap:8px; padding:8px 10px; }
-.sing-stage-workspace .ribbon-status-label { font-size:.85rem; }
-.sing-stage-workspace .ribbon-freq-badge { white-space:nowrap; }
-@media(max-width:600px) {
- .sing-stage-workspace .singer-pitch-lane-wrapper { height:140px !important; }
- .sing-stage-workspace .ribbon-note-big { font-size:1.5rem; }
- .sing-stage-workspace .karaoke-backing-status-text { font-size:.8rem; line-height:1.35; }
-
-}
 
 /* Legible tool fields and status badges in the paper theme. */
 .ear-audio-status > span { color:var(--text-primary) !important; }
@@ -158,30 +121,6 @@
 /* Speed controls expand in document flow; sibling score canvases cannot cover them. */
 .smart-tone-text strong { color: var(--text-primary) !important; }
 
-.online-karaoke-player { width:100%; padding:12px; border:1px solid var(--border-subtle); border-radius:16px; background:var(--bg-surface); color:var(--text-primary); }
-.online-karaoke-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-.online-karaoke-heading button { width:40px; height:40px; }
-.online-karaoke-player iframe { width:100%; min-height:200px; border:0; border-radius:8px; display:block; }
-.online-karaoke-player p, .online-karaoke-credit { font-size:.85rem; margin:8px 0; }
-.online-karaoke-credit { display:block; color:var(--text-secondary); }
-.karaoke-online-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:10px 0; }
-.uses-online-karaoke .karaoke-lyrics,
-.uses-online-karaoke .singer-pitch-lane-wrapper,
-.uses-online-karaoke .karaoke-timeline,
-.uses-online-karaoke #btnSingPlayPause,
-.uses-online-karaoke #btnFinishVocalSession,
-.uses-online-karaoke .karaoke-online-actions,
-.uses-online-karaoke #karaokeTimingNote,
-.uses-online-karaoke #publicReferenceOptions  { display:none !important; }
-.uses-online-karaoke { display:grid !important; }
-.uses-online-karaoke .karaoke-audio-companion-panel { display:contents; }
-.uses-online-karaoke .online-karaoke-player { grid-row:2; }
-.uses-online-karaoke .singer-vocal-ribbon { grid-row:3; }
-.uses-online-karaoke .karaoke-actions-inline { grid-row:4; }
-.uses-online-karaoke .karaoke-secondary-drawer { grid-row:5; }
-
 /* Locked ear answers keep legible labels while their disabled state prevents input. */
 #toolModalHost .btn-ear-answer, #toolModalHost .btn-ear-answer strong, #toolModalHost .btn-ear-answer small { opacity:1 !important; color:var(--text-primary) !important; }
 #toolModalHost .btn-ear-answer.ear-locked { border-style:dashed; cursor:not-allowed; }
-
-@media(max-width:600px) { .sing-stage-workspace .karaoke-online-actions { margin:6px 0; } }

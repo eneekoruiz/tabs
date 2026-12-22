@@ -56,6 +56,9 @@ for (const file of vendorFiles) {
   if (['.js', '.mjs', '.woff2', '.sf2'].includes(extname(file))) required.add(toWebPath(file));
 }
 
+// La banda: sin sus grabaciones no hay con qué tocar sin conexión.
+for (const folder of ['band', 'voice']) for (const file of await walk(join(root, 'assets', folder))) required.add(toWebPath(file));
+
 const vocalIndex = JSON.parse(await readFile(join(root,'assets/data/vocal-references/index.json'),'utf8'));
 required.add('./assets/data/vocal-references/index.json');
 for(const reference of vocalIndex.references) required.add('./'+reference.path);

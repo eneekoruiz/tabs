@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { PlayAlongEngine } from '../src/playalong/PlayAlongEngine.js';
 import { buildPlayAlong } from '../src/playalong/PlayAlongModel.js';
 import { KaraokeBackingEngine } from '../src/audio/KaraokeBackingEngine.js';
+import { memoryStore } from './helpers/fake-audio.mjs';
 
 /** A Web Audio stand-in that records when every source starts. */
 class FakeAudioContext {
@@ -152,36 +153,14 @@ test('play along: the tempo trainer speeds up each loop pass without a jump or a
   } finally { engine.stop(); restore(); }
 });
 
-const memoryStore = () => {
-  let record;
-  return { get: async () => record, put: async (_, value) => { record = structuredClone(value); },
-    updateSettings: async (_, value) => { record = { ...record, ...structuredClone(value) }; }, close() {} };
-};
 const song = () => ({ title: 'Sync fixture', artist: 'Test', tempo: 120, lyricsChords: Array(12).fill('[C]One two three four').join('\n') });
-
-test('karaoke synth: lyrics follow what is heard, and pause resumes from it', async () => {
-  const engine = new KaraokeBackingEngine({ store: memoryStore() });
-  await engine.loadSong(song());
-  engine.setMode('synth');
-  engine.context = new FakeAudioContext();
-  engine.master = engine.context.createGain();
-  await engine.play();
-  engine.context.currentTime = 2;
-  engine.context.outputLatency = 0.15;
-  assert.equal(engine.currentTimeMs, 2000);
-  assert.equal(engine.lyricTimeMs, 1850);
-  engine.pause();
-  assert.equal(engine.currentTimeMs, 1850, 'resume from the heard position, not the scheduled one');
-  assert.equal(engine.lyricTimeMs, 1850, 'no jump on pause');
-  engine.destroy();
-});
 
 test('karaoke recording: a coarse audio clock is smoothed, bounded and never steps back', async () => {
   const engine = new KaraokeBackingEngine({ store: memoryStore() });
   await engine.loadSong(song());
   const audio = { currentTime: 4, duration: 60, volume: 1, paused: false, seeking: false, readyState: 4, playbackRate: 1,
     pause() { this.paused = true; this.onpause?.(); }, play: async () => {}, removeAttribute() {}, load() {} };
-  engine.media = { audio, url: 'blob:test' }; engine.mode = 'local'; engine.attachMedia();
+  await engine.setBase('karaoke'); engine.media = { audio, url: 'blob:test' }; engine.attachMedia();
   engine.playing = true;
   let now = 1000;
   const realPerformance = globalThis.performance;
@@ -204,18 +183,4 @@ test('karaoke recording: a coarse audio clock is smoothed, bounded and never ste
     Object.defineProperty(globalThis, 'performance', { value: realPerformance, configurable: true });
     engine.destroy();
   }
-});
-
-test('karaoke synth: an iOS interruption pauses the transport', async () => {
-  const engine = new KaraokeBackingEngine({ store: memoryStore() });
-  await engine.loadSong(song());
-  engine.setMode('synth');
-  // Let play() build its own context so the interruption listener is attached.
-  engine.context = null;
-  await engine.play();
-  engine.context.currentTime = 1.5;
-  engine.context.setState('interrupted');
-  assert.equal(engine.playing, false);
-  assert.equal(engine.currentTimeMs, 1500);
-  engine.destroy();
 });

@@ -39,7 +39,9 @@ export async function loadReadyKaraoke({instrumental=true,packId='shearer-stay-w
  if(blob.size<10000 || blob.size>100*1024*1024) throw Error('La grabación está vacía o supera 100 MB.');
  const store=new KaraokeBackingStore();
  try {
-  await store.put(song,{blob,name:pack.artist+' · '+pack.title+' · '+(useInstrumental?'instrumental':'original con voz'),vocalMelody:song.vocalMelody,lyricCues:song.lyricCues,referenceInfo:song.referenceInfo,volume:.65,offsetMs:0});
+  // Se añade a lo que ya hubiera de esta canción: sus ajustes y la copia sin voz que se haya hecho.
+  const saved=await store.get(song).catch(()=>null);
+  await store.updateSettings(song,{blob,name:pack.artist+' · '+pack.title+' · '+(useInstrumental?'instrumental':'original con voz'),vocalMelody:song.vocalMelody,lyricCues:song.lyricCues,referenceInfo:song.referenceInfo,...(saved?.blob?{}:{volume:.65,offsetMs:0})});
  } finally { store.close(); }
  return song;
 }

@@ -109,36 +109,36 @@ export class VocalFeedback {
   _candidate(time) {
     // 1. Respiración preparada: avisa justo antes de una pausa tras una frase larga.
     const breath = this.breaths.find(b => b.time - time > 0 && b.time - time < 1100 && b.phraseMs >= LONG_PHRASE_MS);
-    if (breath) return { id: `breath-${breath.time}`, kind: 'breath', priority: 3, text: 'Respira en la pausa que viene: por la nariz, hinchando la tripa, sin subir los hombros.' };
+    if (breath) return { id: `breath-${breath.time}`, kind: 'breath', priority: 3, text: 'Coge aire en la pausa' };
 
     const done = this._done(time).slice(-4);
     // 2. Sin voz en las últimas notas.
     if (done.length >= 3 && done.every(b => this.stats.get(b).voicedMs < 60)) {
-      return { id: 'silent', kind: 'level', priority: 2, text: 'No te oigo en estas notas: acércate al micro o canta con más cuerpo.' };
+      return { id: 'silent', kind: 'level', priority: 2, text: 'No te oigo: acércate' };
     }
     // 3. Tendencia de afinación.
     const t = this.tendency();
-    if (t !== null && t > 28) return { id: 'sharp', kind: 'pitch', priority: 2, text: 'Vas un pelín alto: suelta la garganta y deja caer la nota, sin apretar.' };
-    if (t !== null && t < -28) return { id: 'flat', kind: 'pitch', priority: 2, text: 'Te quedas un poco bajo: apoya más aire y piensa la nota «por encima».' };
+    if (t !== null && t > 28) return { id: 'sharp', kind: 'pitch', priority: 2, text: 'Vas alto: afloja' };
+    if (t !== null && t < -28) return { id: 'flat', kind: 'pitch', priority: 2, text: 'Vas bajo: más aire' };
     // 4. Entradas tarde.
     const onsets = done.map(b => this.stats.get(b).onset).filter(v => v !== null);
     if (onsets.length >= 3 && onsets.reduce((a, v) => a + v, 0) / onsets.length > LATE_MS) {
-      return { id: 'late', kind: 'timing', priority: 1, text: 'Entras algo tarde: coge aire antes y ataca la sílaba justo en la nota.' };
+      return { id: 'late', kind: 'timing', priority: 1, text: 'Entras tarde: adelántate' };
     }
     // 5. Aire al final de las notas largas.
     const lastLong = done.filter(b => b.duration >= LONG_NOTE_MS).slice(-1)[0];
     if (lastLong) {
       const s = this.stats.get(lastLong);
       if (s.lastVoiced !== null && s.voicedMs > 200 && s.lastVoiced < lastLong.startTime + lastLong.duration * 0.72) {
-        return { id: `fade-${lastLong.startTime}`, kind: 'breath', priority: 1, text: 'Se te acaba el aire al final de la nota larga: respira antes y gasta el aire poco a poco.' };
+        return { id: `fade-${lastLong.startTime}`, kind: 'breath', priority: 1, text: 'Guarda aire para el final' };
       }
       if (s.n >= 25) {
         const sd = Math.sqrt(Math.max(0, s.sumSq / s.n - (s.sum / s.n) ** 2));
-        if (sd > 32) return { id: `wobble-${lastLong.startTime}`, kind: 'stability', priority: 1, text: 'La nota larga tiembla: sostén el aire con el abdomen y no empujes con la garganta.' };
+        if (sd > 32) return { id: `wobble-${lastLong.startTime}`, kind: 'stability', priority: 1, text: 'Tiembla: aire constante' };
       }
     }
     // 6. Refuerzo positivo cuando todo va bien.
-    if (t !== null && Math.abs(t) < 12 && this.recent.length > 40) return { id: 'good', kind: 'good', priority: 0, text: 'Muy centrado: mantén esa colocación.' };
+    if (t !== null && Math.abs(t) < 12 && this.recent.length > 40) return { id: 'good', kind: 'good', priority: 0, text: 'Muy bien, sigue así' };
     return null;
   }
 

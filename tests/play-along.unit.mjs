@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHORD_COLORS, buildPlayAlong, chordAtCell, hasPlayableChords, parseMeter, patternsForMeter, splitLine } from '../src/playalong/PlayAlongModel.js';
+import { buildKaraokeTimeline } from '../src/audio/KaraokeTimeline.js';
 
 const sheet = `[Intro]
 [G] [Am7] [G/B] [G]
@@ -93,4 +94,14 @@ test('every chord colour reads at 4.5:1 on the card and on the paper', () => {
       assert.ok(contrast(colour, surface) >= 4.5, `${colour} on ${surface}: ${contrast(colour, surface).toFixed(2)}`);
     }
   }
+});
+
+test('a line with only «♪» is music without words, not a lyric that lasts nothing', () => {
+  const song = { title: 'x', tempo: 120, lyricsChords: '[Verse]\n[C]I would do it [G]all again\n[Am]♪\n[F]…\n♪\n[C]The things you [G]did to me' };
+  const model = buildPlayAlong(song);
+  assert.deepEqual(model.lyricLines.map(line => line.text), ['I would do it all again', 'The things you did to me']);
+  assert.ok(model.bars.every(bar => bar.slots.length && bar.slots.every(slot => slot.endCell > slot.startCell)), 'todos los compases tienen acorde');
+  assert.ok(model.lyricLines[1].startBar - model.lyricLines[0].endBar >= 2, 'los acordes sin letra ocupan su sitio');
+  const timeline = buildKaraokeTimeline(song);
+  assert.deepEqual(timeline.lyricLines.map(line => line.text), ['I would do it all again', 'The things you did to me']);
 });

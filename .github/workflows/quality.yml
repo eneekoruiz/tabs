@@ -45,6 +45,8 @@ jobs:
           npm run test:sync
           npm run test:harmony
           npm run test:song
+          npm run test:band
+          npm run test:voice
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium

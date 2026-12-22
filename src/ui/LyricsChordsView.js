@@ -10,11 +10,9 @@ import { state } from '../core/State.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { pitchDetector } from '../audio/PitchDetector.js';
 import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
-import { describeMicrophoneProblem, resumeAudio } from '../audio/AudioSession.js';
-import { KaraokeBackingEngine } from '../audio/KaraokeBackingEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
-import { PitchLaneCanvas } from './lyrics/PitchLaneCanvas.js';
+import { SingStage } from './lyrics/SingStage.js';
 import { onlineSongProvider } from '../data/OnlineSongProvider.js';
 import { assessSong } from '../data/catalog/CatalogQuality.js';
 import { toast } from './Toast.js';
@@ -36,10 +34,8 @@ import { PinchZoom } from './lyrics/PinchZoom.js';
 import { StrumPractice } from './lyrics/StrumPractice.js';
 import { transposeChordName } from '../tools/chord/ChordTheory.js';
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
-import { findPublicVocalReferences, loadPublicVocalReference } from '../data/PublicVocalReferences.js';
 import { loadReadyKaraoke } from '../data/ReadyKaraokePractice.js';
-import { findOnlineKaraoke, buildKaraokeProviderSearch } from '../data/OnlineKaraokeCatalog.js';
-import { OnlineKaraokePlayer } from './lyrics/OnlineKaraokePlayer.js';
+import { findOnlineKaraoke } from '../data/OnlineKaraokeCatalog.js';
 import { buildPlayAlong, hasPlayableChords } from '../playalong/PlayAlongModel.js';
 
 const CHORD_MARKER_RE = /\[[A-G][#b]?(?:m|min|maj|dim|aug|sus|add|[#b]?\d|\+)*(?:\/[A-G][#b]?)?\]/i;
@@ -69,13 +65,7 @@ export class LyricsChordsView extends Component {
     this.isLiveListening = false;
     this.isGeneratedChordGuide = false;
     this.wakeLock = null;
-    this.pitchLane = null;
-    this.backing = new KaraokeBackingEngine({
-      onChange: () => this.updateKaraokeState(),
-      onEnded: () => { this.pauseSinging(); this.showVocalScorecard({ reason: 'completed' }); }
-    });
-    this.karaokeTrackMode = 'original';
-    this.micStatus = 'Micrófono desactivado';
+    this.sing = new SingStage(this);
     this._sessionSaveTimer = null;
     this.sessionRecovery = new SessionRecovery();
     this.songMetronome = new SongMetronomeCompanion({
@@ -103,7 +93,7 @@ export class LyricsChordsView extends Component {
         this.syncContextualState();
         this.songMenu?.sync();
         // Mientras graba solo corre el reloj: la letra se queda como está.
-        if (isRecording !== this._drawnRecording || url !== this._drawnTake) this.render();
+        if (isRecording !== this._drawnRecording || url !== this._drawnTake) this.refresh();
       }
     });
 
@@ -123,6 +113,10 @@ export class LyricsChordsView extends Component {
     this.initEvents();
     this.initFullscreenListeners();
   }
+
+  /** La música con la que se canta y la pista de voz son de la pantalla de cantar. */
+  get backing() { return this.sing.engine; }
+  get pitchLane() { return this.sing.lane; }
 
   /** La pantalla no se apaga con una canción abierta. El sistema suelta el bloqueo al salir de la app: hay que volver a pedirlo. */
   async keepAwake() {
@@ -149,7 +143,7 @@ export class LyricsChordsView extends Component {
     this.registerUnsub(() => document.removeEventListener('fullscreenchange', onFullscreen));
     const onHidden = () => {
       this.savePracticeSession();
-      if (document.hidden) { this.stopSinging(); this.songMetronome.stop(); this.autoScroller.stop(); }
+      if (document.hidden) { this.sing.rest(); this.songMetronome.stop(); this.autoScroller.stop(); }
       else void this.keepAwake();
     };
     document.addEventListener('visibilitychange', onHidden);
@@ -184,8 +178,6 @@ export class LyricsChordsView extends Component {
       clearTimeout(this._sessionSaveTimer);
       this.stopSinging();
       this.currentSong = song;
-      this.publicVocalReferences = [];
-      void findPublicVocalReferences(song).then(refs => { if (this.currentSong === song) { this.publicVocalReferences = refs; this.updatePublicReferenceOptions(); } }).catch(() => {});
       this.transposeSemitones = 0;
       this.capoFret = 0;
       this.visualTheme = localStorage.getItem('app_visual_theme') || 'paper';
@@ -193,8 +185,7 @@ export class LyricsChordsView extends Component {
       localStorage.setItem('app_performance_mode', 'play');
       this.restorePracticeSession(song);
       this.audioRecorder.dismiss();
-      this._scorecardShown = false;
-      try { vocalCoachEngine.resetSessionStats(); } catch (_) {}
+      vocalCoachEngine.resetSessionStats();
 
       try {
         // Fill missing catalog lyrics without replacing imported/user-authored content.
@@ -250,21 +241,16 @@ export class LyricsChordsView extends Component {
         delete song._practiceRecovery;
       }
       this.songMetronome.setSong(song);
-      void this.backing.loadSong(song).then(() => {
-        if (this.currentSong === song) {
-          if (recovered?.karaokeMode === 'synth') this.backing.setMode('synth');
-          if (Number.isFinite(recovered?.karaokePositionMs)) this.backing.seek(recovered.karaokePositionMs);
-        }
-        if (this.currentSong === song && this.pitchLane) {
-          this.pitchLane.setTargetLyrics(song.lyricsChords, song.tempo, song);
-          this.updateKaraokeState();
-        }
+      const wantsVideo = Boolean(song._openOnlineKaraoke && song.karaokeVideoId);
+      delete song._openOnlineKaraoke;
+      void this.backing.loadSong(song).then(async () => {
+        if (this.currentSong !== song) return;
+        if (wantsVideo) await this.sing.setBase('karaoke');
+        // El sitio en el que se estaba solo vale para la misma base: cada una tiene sus tiempos.
+        if (recovered?.karaokePositionMs > 0 && recovered.karaokeBase === this.backing.base) this.sing.seek(recovered.karaokePositionMs);
       });
       this.backing.setTranspose(this.transposeSemitones);
-      this.onlineKaraokeOpen = Boolean(song._openOnlineKaraoke && song.karaokeVideoId);
-      delete song._openOnlineKaraoke;
       this.setViewMode('lyrics');
-      this.render();
       this.autoScroller.writeScrollTop(this.autoScroller.readScrollMetrics(), Number.isFinite(recovered?.scrollTop) ? recovered.scrollTop : 0);
       this.syncContextualState();
     };
@@ -277,8 +263,10 @@ export class LyricsChordsView extends Component {
 
     this.registerUnsub(events.on('ui:loadLyricsSong', handleSongLoad));
     this.registerUnsub(events.on('ui:switchTab', tab => {
-      if (tab === 'player') queueMicrotask(() => this.keepAwake());
-      else {
+      if (tab === 'player') {
+        queueMicrotask(() => this.keepAwake());
+        if (this.performanceMode === 'sing' && this.currentSong && !this.sing.mounted) this.render();
+      } else {
         this.letSleep();
         this.chordPopover.close({ restoreFocus: false });
         this.savePracticeSession();
@@ -287,16 +275,9 @@ export class LyricsChordsView extends Component {
         this.autoScroller.stop();
       }
     }));
-    this.registerUnsub(events.on('vocalCoach:error', error => {
-      if (this.performanceMode !== 'sing') return;
-      this.micProblem = describeMicrophoneProblem(error);
-      this.micStatus = this.micProblem;
-      this.updateKaraokeState();
-      if (this.onlineKaraokeOpen) this.syncOnlineKaraokeStage();
-    }));
     this.registerUnsub(events.on('song:loaded', handleSongLoad));
     this.registerUnsub(events.on('settings:accidentalsChanged', () => {
-      this.render();
+      this.refresh();
       this.syncContextualState();
     }));
 
@@ -306,7 +287,7 @@ export class LyricsChordsView extends Component {
 
     // Órdenes de voz y de la sala de ensayo.
     this.registerUnsub(events.on('song:play', () => {
-      if (this.performanceMode === 'sing') void this.playSinging();
+      if (this.performanceMode === 'sing') void this.sing.play();
       else if (!this.autoScroller.isRunning) this.toggleAutoScroll();
     }));
     this.registerUnsub(events.on('song:pause', () => {
@@ -315,7 +296,7 @@ export class LyricsChordsView extends Component {
       if (this.songMetronome.isRunning) this.songMetronome.stop();
     }));
     this.registerUnsub(events.on('song:toStart', () => {
-      if (this.performanceMode === 'sing') { this.backing?.seek(0); this.pitchLane?.seek(0); this.updateKaraokeState(); }
+      if (this.performanceMode === 'sing') this.sing.restart();
       else this.autoScroller.toStart();
     }));
     this.registerUnsub(events.on('handsFree:permissionDenied', () => {
@@ -363,425 +344,17 @@ export class LyricsChordsView extends Component {
     document.addEventListener('mousemove', wake, { passive: true });
     this.registerUnsub(() => document.removeEventListener('mousemove', wake));
 
-    // Pausa si dejo de cantar: solo si está activada y tras un silencio largo.
-    this._smartPauseTimer = null;
-    this.registerUnsub(events.on('vocalCoach:silence', () => {
-      if (this.smartPauseEnabled && this.isSingingPlaying()) {
-        if (!this._smartPauseTimer) {
-          this._smartPauseTimer = setTimeout(() => {
-            this._smartPauseTimer = null;
-            if (this.smartPauseEnabled && this.isSingingPlaying()) {
-              this.pauseSinging();
-              this._setSingerRibbonPausedState();
-              const btn = this.container?.querySelector('#btnSingPlayPause');
-              if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-              toast.show('En pausa: hace un rato que no se oye tu voz');
-            }
-          }, 4500); // 4.5 segundos continuos para respetar pausas musicales naturales
-        }
-      }
-    }));
-
-    this.registerUnsub(events.on('vocalCoach:pitch', (pitchData) => {
-      if (this._smartPauseTimer) {
-        clearTimeout(this._smartPauseTimer);
-        this._smartPauseTimer = null;
-      }
-      // Actualizar medidor de volumen (RMS) en la UI solo si la canción está reproduciendo
-      const bar = this.container?.querySelector('#singMicMeterBar');
-      if (bar) {
-        if (!this.isSingingPlaying() && !this.onlineKaraokeOpen) {
-          bar.style.width = '0%';
-        } else {
-          const rms = pitchData.rms || 0;
-          const percent = Math.min(100, (rms / 0.1) * 100);
-          bar.style.width = `${percent}%`;
-          bar.classList.toggle('is-loud', percent > 80);
-        }
-      }
-    }));
-
-    // Vocal Coach Engine: actualizar colores y afinación SOLO cuando la canción está reproduciendo
-    this.registerUnsub(events.on('vocalCoach:pitch', (pitch) => {
-      if (this.performanceMode !== 'sing' || !pitch) return;
-      if (this.onlineKaraokeOpen) { this._updateFreePitch(pitch); return; }
-      if (!this.isSingingPlaying()) {
-        this._setSingerRibbonPausedState();
-        return;
-      }
-      this._updateSingerRibbonColor(pitch);
-    }));
-
-    this.registerUnsub(events.on('vocalCoach:silence', () => {
-      if (this.onlineKaraokeOpen) { this._updateFreePitch(null); return; }
-      if (!this.isSingingPlaying()) {
-        this._setSingerRibbonPausedState();
-        return;
-      }
-      const ribbon = this.container?.querySelector('#singerVocalRibbon');
-      if (ribbon) {
-        ribbon.classList.remove('in-tune', 'near-tune', 'out-tune');
-      }
-    }));
   }
 
-  renderOnlineKaraoke() {
-    const id=extractYouTubeVideoId(this.currentSong?.karaokeVideoId || '');
-    if (!this.onlineKaraokeOpen || !id) return '';
-    const source = this.currentSong?.onlineKaraokeSource;
-    const provider = source ? escapeHTML(source.channel || source.brand || 'KaraokeNerds') : '';
-    const video = `https://www.youtube-nocookie.com/embed/${id}?autoplay=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
-    return `<section class="online-karaoke-player" aria-label="Karaoke online">
-      <div class="online-karaoke-heading">
-        <div>
-          <strong>Karaoke online</strong>
-          ${provider ? `<span class="online-karaoke-credit">Vídeo de ${provider}</span>` : ''}
-        </div>
-        <button type="button" id="btnCloseOnlineKaraoke" aria-label="Cerrar karaoke online">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-      <iframe id="onlineKaraokeIframe" title="Karaoke del proveedor" width="100%" height="200" src="${video}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-      <div class="online-karaoke-foot">
-        <p id="onlineKaraokeStatus" role="status">Conectando con YouTube…</p>
-        <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer" aria-label="Abrir en YouTube si el vídeo no se reproduce">Abrir en YouTube</a>
-      </div>
-    </section>`;
-  }
-
-  syncOnlineKaraokeStage() {
-    const stage=this.container?.querySelector('#singStageWorkspace');
-    stage?.classList.toggle('uses-online-karaoke',Boolean(this.onlineKaraokeOpen));
-    if (this.onlineKaraokeOpen) {
-      this.pitchLane?.stop();
-      vocalCoachEngine.targetProvider=null;
-      vocalCoachEngine.referenceMode=false;
-      vocalCoachEngine.setTargetNote(null);
-      vocalCoachEngine.setPlaybackActive(false);
-      const label=this.container?.querySelector('#singerPitchNoteLabel');
-      if(label)label.textContent=vocalCoachEngine.isRunning?'Afinación libre · canta una nota':this.micProblem||'Activa el micrófono para ver tu afinación';
-    }
-  }
-
-  setOnlineKaraoke(open) {
-    this.pauseSinging();
-    vocalCoachEngine.resetSessionStats();
-    this.onlineKaraokeOpen=Boolean(open);
-    this.render();
-    if (open) this.container?.querySelector('#btnCloseOnlineKaraoke')?.focus({preventScroll:true});
-    else this.container?.querySelector('#btnOpenOnlineKaraoke')?.focus({preventScroll:true});
-  }
-
-  renderKaraokePanel() {
-    const originalVideoId = this.currentSong?.youtubeVideoId || '';
-    const instrumentalVideoId = this.currentSong?.karaokeVideoId || this.currentSong?.backingTrackVideoId || '';
-    const videoCandidate = this.getSingModeVideoId() || originalVideoId;
-    const activeVideoId = /^[A-Za-z0-9_-]{11}$/.test(videoCandidate) ? videoCandidate : '';
-    const isVocalComfort = Boolean(this.backing?.vocalComfortMode);
-
-    return `
-      <section class="karaoke-audio-companion-panel tc-transport" id="karaokeAudioCompanion" aria-label="Base de canto">
-        <div class="tc-transport-row karaoke-mic-row" role="group" aria-label="Controles de canto">
-          <button type="button" id="btnSingRestart" class="tc-round" aria-label="Volver al inicio" title="Volver al inicio">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
-          </button>
-          <button type="button" id="btnSingPlayPause" class="tc-play" aria-label="Reproducir base">▶</button>
-          <button type="button" id="btnKaraokeMic" class="tc-mic" aria-pressed="false" aria-label="Activar micrófono">Micrófono</button>
-          <button type="button" id="btnFinishVocalSession" class="tc-finish" aria-label="Terminar y ver resumen" title="Terminar y ver resumen">Terminar</button>
-        </div>
-              <div class="karaoke-online-actions">
-                ${instrumentalVideoId ? '<button type="button" id="btnOpenOnlineKaraoke">Karaoke online</button>' : ''}
-                <a href="${escapeHTML(this.currentSong?.onlineKaraokeSource?.sourceUrl || buildKaraokeProviderSearch(this.currentSong))}" target="_blank" rel="noopener noreferrer">${this.currentSong?.onlineKaraokeSource ? 'Más pistas del proveedor' : 'Buscar karaoke real'}</a>
-              </div>
-              <div class="karaoke-actions-inline">
-                <button type="button" id="btnImportKaraokeBacking" ${this.backing?.loading ? 'disabled' : ''}>Importar audio</button>
-                <input type="file" id="karaokeBackingFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
-              </div>
-              <p class="karaoke-error" id="karaokeBackingError" role="alert" hidden></p>
-        <div class="karaoke-timeline tc-timeline">
-          <output id="karaokeTime">0:00 / 0:00</output>
-          <input type="range" id="karaokeSeek" aria-label="Posición de la base" min="0" max="1" step="0.1" value="0">
-        </div>
-        <div class="tc-transport-status">
-          <p id="karaokeBackingStatus" class="karaoke-backing-status-text" role="status">Preparando acompañamiento…</p>
-          <span id="karaokeMicStatus" role="status">Micrófono desactivado</span>
-        </div>
-        <div id="publicReferenceOptions" class="public-reference-options"></div>
-        <!-- Opciones secundarias en la misma vista -->
-        <details class="karaoke-secondary-drawer" id="karaokeSecondaryDrawer" ${this._karaokeAdvancedOpen ? 'open' : ''}>
-          <summary class="karaoke-drawer-summary">
-            <span class="karaoke-drawer-title">Más opciones de canto</span>
-            <span class="karaoke-drawer-sub">Melodía, mezcla, sincronización y vídeo</span>
-          </summary>
-
-          <div class="karaoke-drawer-content">
-            <div class="karaoke-card-group tc-sing-prefs">
-              <span class="karaoke-group-label">Cómo cantas</span>
-              <div class="karaoke-actions-inline">
-                <button type="button" id="btnToggleSmartPause" aria-pressed="${Boolean(this.smartPauseEnabled)}" title="Pausa la base si dejas de cantar">Pausa si dejo de cantar</button>
-                <button type="button" id="btnToggleVocalComfort" class="karaoke-comfort-pill ${isVocalComfort ? 'active' : ''}" aria-pressed="${isVocalComfort}" title="Reduce algunas frecuencias de la base generada">Base suave: ${isVocalComfort ? 'ON' : 'OFF'}</button>
-                <button type="button" class="btn-ribbon-range-finder" id="btnOpenRangeFinder" title="Encuentra tu rango vocal">Mi rango vocal</button>
-              </div>
-              <p class="karaoke-source-note" id="karaokeTimingNote">Letra con avance estimado. Sin melodía vocal de referencia.</p>
-            </div>
-            ${this.currentSong?.practicePackId ? '<div class="karaoke-actions-inline"><button type="button" data-practice-audio="original">Escuchar voz original</button>' + (this.currentSong.practiceHasInstrumental !== false ? '<button type="button" data-practice-audio="instrumental">Usar instrumental</button>' : '<span>Esta grabación incluye la voz del artista.</span>') + '<a href="' + escapeHTML(/^https:\/\/github\.com\/UltraStar-Deluxe\/songs\//.test(this.currentSong.referenceInfo?.sourceUrl || '') ? this.currentSong.referenceInfo.sourceUrl : 'https://github.com/UltraStar-Deluxe/songs') + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(this.currentSong.artist) + ' · ' + escapeHTML(this.currentSong.referenceInfo?.license || 'Licencia del paquete') + '</a></div>' : ''}
-            <!-- Bloque 1: Fuente y Archivo de Audio -->
-            <div class="karaoke-card-group">
-              <span class="karaoke-group-label">Pista y Archivo de Audio</span>
-              <div class="karaoke-source-switch" role="group" aria-label="Fuente de acompañamiento">
-                <label><input type="radio" name="karaokeSource" value="local" checked> Pista real</label>
-                <label><input type="radio" name="karaokeSource" value="synth"> Guía de práctica</label>
-              </div>
-              <p class="karaoke-source-note" id="karaokeSourceNote">Audio guardado en este dispositivo.</p>
-                <button type="button" id="btnRemoveKaraokeBacking" ${this.backing?.loading || !this.backing?.record ? 'disabled' : ''}>Borrar base</button>
-              <button type="button" id="btnAssociateLegacyBacking" hidden>Asociar base anterior a esta versión</button>
-
-            </div>
-
-            <!-- Bloque 2: Mezcla y Sincronización -->
-            <div class="karaoke-card-group">
-              <span class="karaoke-group-label">Mezcla y Sincronización</span>
-              <div class="karaoke-mixer">
-                <label>Volumen de base <input type="range" id="karaokeVolume" min="0" max="1" step="0.01" value="0.65"></label>
-                <label>Tempo de práctica <input type="number" id="karaokeTempo" min="40" max="220" step="1" value="${Number(this.backing?.tempoBpm || this.currentSong?.tempo) || 72}" ${this.backing?.loading ? 'disabled' : ''}></label>
-                <label>Inicio de letra (s) <input type="number" id="karaokeOffset" min="-600" max="600" step="0.1" value="0" ${this.backing?.mode !== 'local' || !this.backing?.record ? 'disabled' : ''}></label>
-              </div>
-              <div class="karaoke-mixer">
-                <label>Margen de afinación <select id="karaokeTolerance"><option value="100" ${vocalCoachEngine.centsTolerance === 100 ? 'selected' : ''}>Fácil · ±1 semitono</option><option value="50" ${vocalCoachEngine.centsTolerance === 50 ? 'selected' : ''}>Normal · ±50 cents</option><option value="25" ${vocalCoachEngine.centsTolerance === 25 ? 'selected' : ''}>Exigente · ±25 cents</option></select></label>
-                <label>Retraso del micrófono (ms) <input id="karaokeMicLatency" type="number" min="0" max="500" step="10" value="${vocalCoachEngine.inputLatencyMs}"></label>
-              </div>
-              <p class="karaoke-source-note">Usa auriculares: el detector también puede seguir instrumentos y altavoces. Si las entradas llegan tarde, ajusta el retraso del micrófono. Importa una referencia de la misma versión del audio.</p>
-
-            </div>
-
-            <!-- Bloque 3: Letra LRC y Vídeo de Referencia -->
-            <div class="karaoke-card-group">
-              <span class="karaoke-group-label">Letra Sincronizada y Vídeo</span>
-              <div class="karaoke-lyrics-import">
-                <button type="button" id="btnImportKaraokeLyrics" ${this.backing?.loading ? 'disabled' : ''}>Importar letra con tiempos · LRC</button>
-                <input type="file" id="karaokeLyricsFile" accept=".lrc,text/plain" hidden>
-                <button type="button" id="btnImportVocalReference">Importar melodía · UltraStar / JSON</button>
-                <input type="file" id="vocalReferenceFile" accept=".txt,.json,text/plain,application/json" hidden>
-              </div>
-              ${activeVideoId && !this.onlineKaraokeOpen ? `
-                <div class="karaoke-video-block" aria-label="Referencia de vídeo">
-                  <div class="karaoke-track-switch" role="group" aria-label="Fuente de vídeo de la pista">
-                    <button type="button" id="btnKaraokeTrackOriginal" class="${this.karaokeTrackMode === 'original' ? 'active' : ''}" data-karaoke-track="original" ${originalVideoId ? '' : 'disabled'}>Original</button>
-                    <button type="button" id="btnKaraokeTrackInstrumental" class="${this.karaokeTrackMode === 'instrumental' ? 'active' : ''}" data-karaoke-track="instrumental" ${instrumentalVideoId ? '' : 'disabled'}>Instrumental</button>
-                  </div>
-                  <iframe id="karaokeYouTubeIframe" loading="lazy" title="Vídeo de referencia de la canción" width="100%" height="240" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${activeVideoId}?autoplay=0&rel=0&modestbranding=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                </div>
-              ` : ''}
-              ${/^[A-Za-z0-9_-]{11}$/.test(this.currentSong?.youtubeVideoId || '') ? `<a class="karaoke-video-link" href="https://www.youtube.com/watch?v=${this.currentSong.youtubeVideoId}" target="_blank" rel="noopener noreferrer">Vídeo opcional en YouTube</a>` : ''}
-            </div>
-          </div>
-        </details>
-      </section>
-    `;
-  }
-
-  updatePublicReferenceOptions() {
-    const host = this.container?.querySelector('#publicReferenceOptions');
-    if (!host) return;
-    if (this.currentSong?.vocalMelody?.length) { host.innerHTML = ''; return; }
-    const refs = this.publicVocalReferences || [];
-    host.innerHTML = refs.length ? '<p>Melodía comunitaria disponible. Necesita el audio de la misma versión.</p>' + refs.map((ref,index) => '<button type="button" data-public-reference="' + index + '">Usar melodía disponible' + (refs.length > 1 ? ' · ' + (index+1) : '') + '</button>').join('') : '';
-    host.querySelectorAll('[data-public-reference]').forEach(button => button.addEventListener('click',async () => {
-      const song = this.currentSong; button.disabled = true;
-      try {
-        const file = await loadPublicVocalReference(refs[Number(button.dataset.publicReference)]);
-        if (this.currentSong !== song) return;
-        if (await this.backing.importReference(file)) {
-          vocalCoachEngine.resetSessionStats(); this.pauseSinging(); this.updateKaraokeState(); this.updatePublicReferenceOptions();
-          toast.show('Referencia comunitaria guardada. Comprueba que corresponde a tu grabación.', 'success', 2500);
-        }
-      } catch(error) { toast.show(error.message, 'error', 2500); }
-      finally { if (button.isConnected) button.disabled = false; }
-    }));
-  }
-
-  updateKaraokeState() {
-    this.pitchLane?.setTranspose(this.backing?.effectiveTranspose || 0);
-    const panel = this.container?.querySelector('#karaokeAudioCompanion');
-    if (!panel || !this.backing) return;
-    const engine = this.backing;
-    const local = engine.mode === 'local';
-    const status = engine.loading ? 'Preparando base…' : local
-      ? engine.record ? `${engine.record.name} · guardada en este dispositivo` : 'Esta canción aún no tiene una base importada.'
-      : 'Acompañamiento generado · no es una grabación original';
-    const backingStatusEl = panel.querySelector('#karaokeBackingStatus');
-    if (backingStatusEl) backingStatusEl.textContent = status;
-    const sourceNoteEl = panel.querySelector('#karaokeSourceNote');
-    if (sourceNoteEl) sourceNoteEl.textContent = local
-      ? `Velocidad ${engine.playbackRate.toFixed(2)}× · el navegador conserva el tono. Los tiempos siguen al audio.${this.transposeSemitones ? ' El audio y la referencia vocal no se transponen; el cambio de tono solo afecta al cifrado. Usa la guía generada para ensayar en otro tono.' : ''}`
-      : `${engine.chords.length ? 'Arreglo estimado del cifrado' : 'Pulso de práctica, sin acordes disponibles'} a ${Math.round(engine.tempoBpm)} BPM · tono ${engine.transposeSemitones > 0 ? '+' : ''}${engine.transposeSemitones} st. No reproduce el arreglo original.`;
-    panel.querySelectorAll('[name="karaokeSource"]').forEach(input => {
-      input.checked = input.value === engine.mode;
-      input.disabled = engine.loading;
-    });
-    const error = panel.querySelector('#karaokeBackingError');
-    if (error) {
-      error.textContent = engine.error;
-      error.hidden = !engine.error;
-    }
-    const importBtn = panel.querySelector('#btnImportKaraokeBacking');
-    const importRow = importBtn?.closest('.karaoke-actions-inline');
-    const extras = panel.querySelector('.karaoke-drawer-content');
-    if(importRow && extras) {
-      if(engine.record && importRow.parentElement !== extras) extras.prepend(importRow);
-      else if(!engine.record && importRow.parentElement === extras) panel.insertBefore(importRow,panel.querySelector('#karaokeBackingError'));
-    }
-    const associate = panel.querySelector('#btnAssociateLegacyBacking');
-    if (associate) { associate.hidden = !engine.legacyRecord; associate.disabled = engine.loading; }
-    if (importBtn) importBtn.disabled = engine.loading;
-    const lyricsImportBtn = panel.querySelector('#btnImportKaraokeLyrics');
-    if (lyricsImportBtn) lyricsImportBtn.disabled = engine.loading;
-    const referenceBtn = panel.querySelector('#btnImportVocalReference');
-    if (referenceBtn) referenceBtn.disabled = engine.loading;
-    const removeBtn = panel.querySelector('#btnRemoveKaraokeBacking');
-    if (removeBtn) removeBtn.disabled = engine.loading || !engine.record;
-    const volume = panel.querySelector('#karaokeVolume');
-    if (volume && document.activeElement !== volume) volume.value = engine.volume;
-    const offset = panel.querySelector('#karaokeOffset');
-    if (offset) {
-      offset.disabled = !local || !engine.record;
-      if (document.activeElement !== offset) offset.value = engine.offsetMs / 1000;
-    }
-    const tempo = panel.querySelector('#karaokeTempo');
-    if (tempo) {
-      tempo.disabled = engine.loading;
-      if (document.activeElement !== tempo) tempo.value = Math.round(engine.tempoBpm || this.currentSong?.tempo || 72);
-    }
-    const seek = panel.querySelector('#karaokeSeek');
-    if (seek) {
-      seek.disabled = !engine.ready;
-      seek.max = Math.max(1, engine.durationMs / 1000);
-      if (document.activeElement !== seek) seek.value = engine.currentTimeMs / 1000;
-    }
-    const format = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-    const timeEl = panel.querySelector('#karaokeTime');
-    if (timeEl) timeEl.textContent = `${format(engine.currentTimeMs)} / ${format(engine.durationMs)}`;
-    const micStatusEl = panel.querySelector('#karaokeMicStatus');
-    if (micStatusEl) micStatusEl.textContent = this.micStatus;
-    const play = this.container.querySelector('#btnSingPlayPause');
-    if (play) {
-      play.disabled = !engine.ready || this.onlineKaraokeOpen;
-      play.setAttribute('aria-label', engine.playing ? 'Pausar canto' : 'Reproducir base');
-      play.title = engine.playing ? 'Pausar canto' : 'Reproducir base';
-      play.textContent = engine.playing ? 'Ⅱ' : '▶';
-    }
-    const ribbonMic = this.container.querySelector('#btnRibbonMic');
-    if (ribbonMic) {
-      // Junto a «Activa el micrófono…», debajo del vídeo: ahí es donde se mira al cantar.
-      ribbonMic.hidden = !this.onlineKaraokeOpen;
-      ribbonMic.disabled = Boolean(vocalCoachEngine.starting);
-      ribbonMic.classList.toggle('is-on', vocalCoachEngine.isRunning);
-      ribbonMic.parentElement.classList.toggle('is-listening', vocalCoachEngine.isRunning);
-      ribbonMic.parentElement.classList.toggle('has-problem', Boolean(this.micProblem));
-      ribbonMic.textContent = vocalCoachEngine.starting ? 'Esperando permiso…' : vocalCoachEngine.isRunning ? 'Parar' : 'Activar micrófono';
-      ribbonMic.setAttribute('aria-label', vocalCoachEngine.isRunning ? 'Parar micrófono' : ribbonMic.textContent);
-    }
-    const mic = panel.querySelector('#btnKaraokeMic');
-    if (mic) {
-      mic.disabled = Boolean(vocalCoachEngine.starting);
-      mic.textContent = vocalCoachEngine.isRunning ? 'Micrófono activo' : 'Micrófono';
-      mic.setAttribute('aria-label', vocalCoachEngine.isRunning ? 'Desactivar micrófono' : 'Activar micrófono');
-      mic.setAttribute('aria-pressed', String(vocalCoachEngine.isRunning));
-    }
-    const comfortBtn = panel.querySelector('#btnToggleVocalComfort');
-    if (comfortBtn) {
-      const active = Boolean(engine.vocalComfortMode);
-      comfortBtn.classList.toggle('active', active);
-      comfortBtn.setAttribute('aria-pressed', String(active));
-      comfortBtn.textContent = `Base suave: ${active ? 'ON' : 'OFF'}`;
-    }
-    const heroLabel = this.container.querySelector('.sing-mic-label');
-    if (heroLabel) heroLabel.textContent = vocalCoachEngine.isRunning ? 'Micrófono activo' : 'Micrófono apagado';
-    if(this.onlineKaraokeOpen) {this.syncOnlineKaraokeStage();return;}
-    const lane = this.pitchLane;
-    if (!lane) return;
-    if (lane._sourceCues !== this.currentSong?.lyricCues || lane._sourceMelody !== this.currentSong?.vocalMelody) {
-      lane.setTargetLyrics(this.currentSong?.lyricsChords, this.currentSong?.tempo, this.currentSong || {});
-      lane._sourceCues = this.currentSong?.lyricCues;
-      lane._sourceMelody = this.currentSong?.vocalMelody;
-    }
-    const lines = lane.lyricLines || [];
-    const time = this.getKaraokeClockMs();
-    const index = lines.findIndex(line => time >= line.startTime && time < line.startTime + line.duration);
-    const curLine = this.container?.querySelector('#karaokeCurrentLine');
-    // Con melodía aportada, la pista escribe la línea sílaba a sílaba.
-    if (curLine && !(lane.targetBlocks.length && lane.options.lyricHost === curLine)) {
-      curLine.textContent = index >= 0 ? lines[index].text
-        : time < (lines[0]?.startTime || 0) ? 'Introducción instrumental' : lines.length ? '' : 'Sin letra disponible para esta canción.';
-    }
-    const nextLine = this.container?.querySelector('#karaokeNextLine');
-    if (nextLine && !(lane.targetBlocks.length && lane.options.nextLyricHost === nextLine)) {
-      nextLine.textContent = (index >= 0 ? lines[index + 1] : lines.find(line => line.startTime > time))?.text || '';
-    }
-    const timingNote = panel?.querySelector('#karaokeTimingNote');
-    if (timingNote) {
-      timingNote.textContent = [
-        lane.timingIsEstimated ? 'Letra con avance estimado.' : 'Letra con tiempos aportados.',
-        lane.targetBlocks.length ? (this.currentSong?.referenceInfo?.sourceType === 'community_transcription' ? 'Referencia comunitaria; comprueba la versión del audio.' : 'Melodía vocal aportada.') : 'Afinación cromática; sin evaluación de la melodía original.'
-      ].join(' ');
-    }
-  }
-
-  async startSingingMicrophone() {
-    const song = this.currentSong;
-    this.micStatus = 'Esperando permiso del micrófono…';
-    this.micProblem = '';
-    const pending = vocalCoachEngine.start();
-    this.updateKaraokeState();
-    const ok = await pending;
-    if (this.performanceMode !== 'sing' || song !== this.currentSong) return false;
-    if (ok) this.micStatus = 'Micrófono activo';
-    this.updateKaraokeState();
-    return ok;
-  }
-
-  async playSinging() {
-    if (this.onlineKaraokeOpen) return;
-    if (!this.pitchLane || this.performanceMode !== 'sing') return;
-    const lane = this.pitchLane;
-    if (await this.backing.play()) {
-      if (this.pitchLane !== lane || this.performanceMode !== 'sing') { this.backing.pause(); return; }
-      lane.seek(this.backing.lyricTimeMs);
-      lane.play();
-      this._scorecardShown = false;
-      this.container.querySelector('#singerPitchNoteLabel').textContent = vocalCoachEngine.isRunning
-        ? (lane.targetBlocks.length ? 'Escuchando la señal · melodía aportada' : 'Escuchando la señal · afinación cromática') : 'Base en reproducción · micrófono desactivado';
-    }
-    this.updateKaraokeState();
-  }
-
-  pauseSinging() {
-    this.backing?.pause();
-    this.pitchLane?.pause();
-    vocalCoachEngine.setPlaybackActive(false);
-    clearTimeout(this._smartPauseTimer);
-    this._smartPauseTimer = null;
-    this._setSingerRibbonPausedState();
-    this.updateKaraokeState();
-  }
+  pauseSinging() { this.sing.pause(); }
 
   stopSinging() {
-    this.onlineKaraokeOpen=false;
-    this.onlinePlayer?.destroy();
-    this.onlinePlayer=null;
-    this.container?.querySelector('#onlineKaraokeIframe')?.remove();
-    this.pauseSinging();
-    vocalCoachEngine.stop();
-    vocalCoachEngine.setTargetNote(null);
-    this.micStatus = 'Micrófono desactivado';
-    this.pitchLane?.stop();
-    this.pitchLane = null;
-    this._songCompletedUnsub?.();
-    this._songCompletedUnsub = null;
+    this.sing.stop();
     const nav = document.getElementById('bottom-nav-container');
     if (nav) nav.style.display = '';
-    this.updateKaraokeState();
   }
+
+  isSingingPlaying() { return this.performanceMode === 'sing' && this.backing.playing; }
 
   async setPerformanceMode(mode) {
     if (!['play', 'sing'].includes(mode)) return;
@@ -790,134 +363,26 @@ export class LyricsChordsView extends Component {
     this.isLiveListening = false;
     this.performanceMode = mode;
     localStorage.setItem('app_performance_mode', mode);
-    this.render();
     if (mode === 'sing') {
       vocalCoachEngine.resetSessionStats();
-      await this.backing.loadSong(this.currentSong);
-      this.updateKaraokeState();
+      this.autoScroller.stop();
+      void this.backing.loadSong(this.currentSong);
     }
+    this.render();
   }
 
-  isSingingPlaying() {
-    return Boolean(this.performanceMode === 'sing' && (this.pitchLane?.isPlaying || this.backing?.playing));
-  }
-
-  getKaraokeClockMs() {
-    return Number(this.backing?.lyricTimeMs) || 0;
-  }
-
-  /** Marcador sobre la pista: porcentaje de melodía cantada y notas acertadas. */
-  renderLiveScore(summary) {
-    const value = this.container?.querySelector('#singLiveScore');
-    const label = this.container?.querySelector('#singLiveScoreLabel');
-    const box = this.container?.querySelector('#singScoreBox');
-    if (!value || !label) return;
-    this._lastScoreSummary = summary;
-    if (!summary.hasMelody) {
-      value.textContent = '♪';
-      label.textContent = 'Afinación libre · sin melodía';
-    } else if (!summary.listening) {
-      value.textContent = '—';
-      label.textContent = 'Activa el micrófono para puntuar';
-    } else if (summary.percent == null) {
-      value.textContent = '0%';
-      label.textContent = summary.totalNotes + ' notas por cantar';
-    } else {
-      value.textContent = summary.percent + '%';
-      label.textContent = summary.hitNotes + ' de ' + summary.passedNotes + ' notas';
-    }
-    box?.classList.toggle('is-good', (summary.percent ?? 0) >= 70);
-  }
-
-  /**
-   * Karaoke online: qué nota suena y cuánto se desvía de la más cercana. No hay melodía
-   * con la que comparar, así que no se dice si es «la» nota de la canción.
-   */
-  _updateFreePitch(pitch) {
-    const note = this.container?.querySelector('#singFreeNote');
-    const needle = this.container?.querySelector('#singCentsNeedle');
-    const label = this.container?.querySelector('#singerPitchNoteLabel');
-    if (!note || !needle || !label || !vocalCoachEngine.isRunning) return;
-    const cents = Math.max(-50, Math.min(50, Number(pitch?.cents) || 0));
-    const tuned = pitch && Math.abs(cents) <= 15;
-    note.textContent = pitch ? `${pitch.note}${pitch.octave ?? ''}` : '—';
-    needle.style.left = `${50 + cents}%`;
-    needle.parentElement.classList.toggle('is-active', Boolean(pitch));
-    needle.parentElement.classList.toggle('is-tuned', Boolean(tuned));
-    const text = !pitch ? 'Afinación libre · canta una nota'
-      : tuned ? 'Afinación libre · en la nota'
-        : Math.abs(cents) <= 30 ? `Afinación libre · un pelín ${cents < 0 ? 'baja' : 'alta'}` : 'Afinación libre · entre dos notas';
-    // Es un role="status": solo se toca cuando cambia, para no saturar al lector de pantalla.
-    if (label.textContent !== text) label.textContent = text;
-  }
-
-  _setSingerRibbonPausedState() {
-    const ribbon = this.container?.querySelector('#singerVocalRibbon');
-    const noteEl = this.container?.querySelector('#singerNoteBig');
-    const labelEl = this.container?.querySelector('#singerPitchNoteLabel');
-    const freqEl = this.container?.querySelector('#singerFreqBadge');
-    const scaleCursor = this.container?.querySelector('#singerScaleCursor');
-
-    if (ribbon) {
-      ribbon.classList.remove('in-tune', 'near-tune', 'out-tune');
-    }
-    if (noteEl) {
-      noteEl.textContent = '—';
-      noteEl.className = 'ribbon-note-big';
-    }
-    if (labelEl) {
-      labelEl.textContent = 'En pausa';
-    }
-    if (freqEl) {
-      freqEl.textContent = '0 Hz';
-    }
-    if (scaleCursor) {
-      scaleCursor.style.top = '50%';
-      scaleCursor.className = 'singer-scale-cursor';
-    }
-  }
-
-  /**
-   * Actualiza el color de la cinta de cantante según la afinación detectada.
-   * Verde = perfecto (≤15 cents), Naranja = casi (16-35), Rojo = desafinado (>35)
-   */
-  _updateSingerRibbonColor(pitch) {
-    const ribbon = this.container?.querySelector('#singerVocalRibbon');
-    const noteEl = this.container?.querySelector('#singerNoteBig');
-    const labelEl = this.container?.querySelector('#singerPitchNoteLabel');
-    const freqEl = this.container?.querySelector('#singerFreqBadge');
-    const scaleCursor = this.container?.querySelector('#singerScaleCursor');
-
-    const absCents = Math.abs(pitch.centsOffset ?? pitch.cents ?? 0);
-    const tolerance = vocalCoachEngine.centsTolerance || 50;
-    let tuneClass = 'out-tune';
-    let statusText = pitch.centsOffset < 0 ? 'baja un poco más de la cuenta' : 'sube un poco más de la cuenta';
-    if (absCents <= tolerance) { tuneClass = 'in-tune'; statusText = 'en la nota'; }
-    else if (absCents <= tolerance + 30) { tuneClass = 'near-tune'; statusText = pitch.centsOffset < 0 ? 'un pelín baja' : 'un pelín alta'; }
-
-    if (ribbon) {
-      ribbon.classList.remove('in-tune', 'near-tune', 'out-tune');
-      ribbon.classList.add(tuneClass);
-    }
-    if (noteEl) {
-      noteEl.textContent = pitch.note || '—';
-      noteEl.className = `ribbon-note-big ${tuneClass}`;
-    }
-    if (labelEl) {
-      labelEl.textContent = `${pitch.note}${pitch.octave ?? ''} · ${statusText}`;
-    }
-    if (freqEl) {
-      freqEl.textContent = `${Math.round(pitch.frequency)} Hz`;
-    }
-    // Mover cursor en la escala vertical de notas
-    if (scaleCursor && pitch.midi) {
-      // Escala: C2(36) a D6(86) → mapear a 0-100% (top=agudo, bottom=grave)
-      const minMidi = 36, maxMidi = 86;
-      const clampedMidi = Math.max(minMidi, Math.min(maxMidi, pitch.midi));
-      const pct = 100 - ((clampedMidi - minMidi) / (maxMidi - minMidi)) * 100;
-      scaleCursor.style.top = `${pct}%`;
-      scaleCursor.className = `singer-scale-cursor ${tuneClass}`;
-    }
+  /** De la pista sola a la grabación con voz, y al revés, en una canción preparada. */
+  async openPracticePack(instrumental) {
+    const previous = this.currentSong;
+    const position = this.backing.currentTimeMs;
+    this.pauseSinging();
+    try {
+      const song = await loadReadyKaraoke({ instrumental, packId: previous.practicePackId });
+      if (this.currentSong !== previous) return;
+      Object.assign(song._practiceRecovery, { karaokePositionMs: position, karaokeBase: 'karaoke' });
+      state.set('activeSong', song);
+      events.emit('ui:loadLyricsSong', song);
+    } catch (error) { toast.show(error.message, 'error'); }
   }
 
   syncContextualState() {
@@ -937,7 +402,7 @@ export class LyricsChordsView extends Component {
     const focusedId = this.container?.contains(document.activeElement) ? document.activeElement.id : null;
     this.backing.setTranspose(this.transposeSemitones);
     this.queuePracticeAutosave();
-    this.render();
+    this.refresh();
     if (focusedId) this.container.querySelector(`#${CSS.escape(focusedId)}`)?.focus({ preventScroll: true });
     this.syncContextualState();
   }
@@ -945,7 +410,7 @@ export class LyricsChordsView extends Component {
   setCapo(fret) {
     this.capoFret = Math.max(0, Math.min(7, fret));
     this.queuePracticeAutosave();
-    this.render();
+    this.refresh();
   }
 
   setInstrument(inst) {
@@ -953,7 +418,7 @@ export class LyricsChordsView extends Component {
     localStorage.setItem('app_instrument', inst);
     this.queuePracticeAutosave();
     chordEngine.setInstrument(inst);
-    this.render();
+    this.refresh();
   }
 
   /** Acordes sin séptimas, novenas ni bajos: las formas que se aprenden primero. */
@@ -961,13 +426,13 @@ export class LyricsChordsView extends Component {
     this.isSimplified = Boolean(on);
     localStorage.setItem('app_simplified_chords', String(this.isSimplified));
     this.queuePracticeAutosave();
-    this.render();
+    this.refresh();
   }
 
   setHideChords(on) {
     this.hideChordsMode = Boolean(on);
     this.queuePracticeAutosave();
-    this.render();
+    this.refresh();
   }
 
   /**
@@ -1043,7 +508,7 @@ export class LyricsChordsView extends Component {
     this.notationSystem = notation;
     localStorage.setItem('app_notation', notation);
     this.queuePracticeAutosave();
-    this.render();
+    this.refresh();
   }
 
   toggleAutoScroll() {
@@ -1107,7 +572,6 @@ export class LyricsChordsView extends Component {
     const alphatabEl = document.getElementById('alphatab');
     const lyricsContent = this.container.querySelector('#lyricsBodyContent');
     if (this.viewMode === 'score') {
-      if(this.onlineKaraokeOpen) this.stopSinging();
       if (alphatabEl) alphatabEl.style.display = 'block';
       if (lyricsContent) lyricsContent.style.display = 'none';
       // Forzar a AlphaTab a recalcular su tamaño al volverse visible
@@ -1191,7 +655,7 @@ export class LyricsChordsView extends Component {
         notationSystem: this.notationSystem, visualTheme: this.visualTheme,
         hideChordsMode: this.hideChordsMode, isSimplified: this.isSimplified, viewMode: this.viewMode,
         scrollTop: this.autoScroller.readScrollMetrics().scrollTop,
-        performanceMode: this.performanceMode, karaokeMode:this.backing?.mode, karaokePositionMs: this.backing?.currentTimeMs || 0,
+        performanceMode: this.performanceMode, karaokeBase: this.backing.base, karaokePositionMs: this.backing.currentTimeMs || 0,
         autoScroll: { rate: this.autoScroller.rate } });
       if (!saved) throw new Error('Session storage unavailable');
       this._saveWarningShown = false;
@@ -1203,19 +667,35 @@ export class LyricsChordsView extends Component {
     }
   }
 
+  /** Tono, cejilla y afinación, debajo del título. */
+  metaLine() {
+    const { sounding } = this.keyNames();
+    const tuning = this.currentSong?.tuning || 'Standard E';
+    return `
+      <span class="lyrics-song-artist">${escapeHTML(this.currentSong?.artist || 'Tabs & Chords PRO')}</span>
+      ${sounding ? `<span class="lyrics-song-key" title="Tonalidad deducida de los acordes${this.transposeSemitones ? ', ya transpuesta' : ''}">Tono: ${escapeHTML(sounding)}</span>` : ''}
+      ${this.capoFret > 0 ? `<span>Cejilla ${this.capoFret}</span>` : ''}
+      ${/standard|est[aá]ndar/i.test(tuning) ? '' : `<span class="lyrics-song-tuning">Afinación: ${escapeHTML(tuning)}</span>`}`;
+  }
+
+  /** Repinta la letra. Cantando no: la música, la línea y la nota siguen donde estaban. */
+  refresh() {
+    if (!this.sing.mounted) { this.render(); return; }
+    this.container.querySelector('.song-head .lyrics-song-meta-line')?.replaceChildren(...new DOMParser().parseFromString(this.metaLine(), 'text/html').body.childNodes);
+    this.sing.sync();
+  }
+
   render() {
-    this.onlinePlayer?.destroy();
-    this.onlinePlayer=null;
     if (!this.container) return;
+    this.sing.unmount();
+    const singing = this.performanceMode === 'sing';
     this._drawnRecording = this.audioRecorder.isRecording;
     this._drawnTake = this.audioRecorder.recordedUrl;
 
     const title = this.currentSong?.title || 'Selecciona una canción';
     const artist = this.currentSong?.artist || 'Tabs & Chords PRO';
-    const tuning = this.currentSong?.tuning || 'Standard E';
     const safeTitle = escapeHTML(title);
     const safeArtist = escapeHTML(artist);
-    const safeTuning = escapeHTML(tuning);
     const rawLyrics = this.currentSong?.lyricsChords || '';
     const quality = assessSong(this.currentSong || {});
     this.visualTheme = localStorage.getItem('app_visual_theme') || 'paper';
@@ -1225,7 +705,7 @@ export class LyricsChordsView extends Component {
     const songKey = this.songKey(rawLyrics);
     const shapeKey = songKey ? { ...songKey, tonic: (((songKey.tonic + this.transposeSemitones - this.capoFret) % 12) + 12) % 12 } : null;
     const keyLabel = songKey ? describeKey(songKey, { notation: this.notationSystem === 'latin' ? 'latin' : 'anglo', semitones: this.transposeSemitones }) : '';
-    const parsedHtml = ChordProParser.parseToHtml(rawLyrics, {
+    const parsedHtml = singing ? '' : ChordProParser.parseToHtml(rawLyrics, {
       semitones: this.transposeSemitones,
       capoFret: this.capoFret,
       notation: this.notationSystem,
@@ -1235,7 +715,7 @@ export class LyricsChordsView extends Component {
     });
 
     this.container.innerHTML = `
-      <div class="lyrics-chords-container theme-${this.visualTheme} ${this.isStageMode ? 'stage-mode-view' : ''}" role="region" aria-label="Letra y acordes de ${safeTitle}">
+      <div class="lyrics-chords-container theme-${this.visualTheme} ${this.isStageMode ? 'stage-mode-view' : ''} ${singing ? 'is-singing' : ''}" role="region" aria-label="Letra y acordes de ${safeTitle}">
         
 ${this.isStageMode ? `
           <header class="stage-head">
@@ -1254,12 +734,7 @@ ${this.isStageMode ? `
               <button class="song-head-btn" id="btnBackToExplore" type="button" aria-label="Volver a explorar">${glyph('back', 22)}</button>
               <div class="song-head-titles">
                 <h1 class="lyrics-song-title">${safeTitle}</h1>
-                <p class="lyrics-song-meta-line">
-                  <span class="lyrics-song-artist">${safeArtist}</span>
-                  ${keyLabel ? `<span class="lyrics-song-key" title="Tonalidad deducida de los acordes${this.transposeSemitones ? ', ya transpuesta' : ''}">Tono: ${escapeHTML(keyLabel)}</span>` : ''}
-                  ${this.capoFret > 0 ? `<span>Cejilla ${this.capoFret}</span>` : ''}
-                  ${/standard|est[aá]ndar/i.test(tuning) ? '' : `<span class="lyrics-song-tuning">Afinación: ${safeTuning}</span>`}
-                </p>
+                <p class="lyrics-song-meta-line">${this.metaLine()}</p>
               </div>
               <div class="song-head-tools">
                 <button id="btnToggleScoreView" class="song-head-btn song-head-score ${this.viewMode === 'score' ? 'active' : ''}" type="button" ${this.currentSong?.data ? '' : 'hidden disabled'} aria-pressed="${this.viewMode === 'score'}" aria-label="${this.viewMode === 'score' ? 'Volver a letra y acordes' : 'Ver la partitura'}">${glyph('score', 22)}</button>
@@ -1272,7 +747,7 @@ ${this.isStageMode ? `
                 <span class="btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
                 <span class="btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
               </button>
-              ${hasPlayableChords(this.currentSong) ? `
+              ${!singing && hasPlayableChords(this.currentSong) ? `
               <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
                 <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
                 Play Along
@@ -1280,54 +755,9 @@ ${this.isStageMode ? `
             </div>
           </header>`}
 
-          <!-- Singer Live Pitch Stage (Modo Cantar) - Experiencia Single-Page centrada en afinación -->
-          ${this.performanceMode === 'sing' ? `
-            <div class="sing-stage-workspace tc-stage ${this.currentSong?.vocalMelody?.length ? '' : 'no-melody'}" id="singStageWorkspace">
-              ${this.renderOnlineKaraoke()}
-              <div class="tc-stage-main">
-                <div class="singer-pitch-lane-wrapper tc-lane">
-                  <canvas id="pitchLaneCanvas"></canvas>
-                  <div class="tc-lane-hud">
-                    <div class="tc-lane-score" id="singScoreBox" aria-live="off">
-                      <strong id="singLiveScore">—</strong>
-                      <span id="singLiveScoreLabel">Activa el micrófono</span>
-                    </div>
-                    <div class="tc-lane-note singer-vocal-ribbon" id="singerVocalRibbon">
-                      <span class="ribbon-note-big" id="singerNoteBig">—</span>
-                      <span class="ribbon-freq-badge" id="singerFreqBadge">0 Hz</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="karaoke-lyrics tc-lyrics" aria-label="Letra de canto">
-                  <p id="karaokeCurrentLine"></p><p id="karaokeNextLine"></p>
-                </div>
-                <p class="tc-coach-tip" id="singCoachTip" role="status" aria-live="polite" hidden></p>
-                <div class="tc-voice-row">
-                  <span class="ribbon-live-dot" aria-hidden="true"></span>
-                  <strong class="tc-free-note" id="singFreeNote" aria-hidden="true">—</strong>
-                  <span class="ribbon-status-label" id="singerPitchNoteLabel" role="status">En pausa</span>
-                  <span class="tc-cents" aria-hidden="true"><i id="singCentsNeedle"></i></span>
-                  <span class="tc-mic-meter" aria-hidden="true"><span id="singMicMeterBar"></span></span>
-                  <button type="button" id="btnRibbonMic" class="tc-ribbon-mic" hidden>Activar micrófono</button>
-                </div>
-                ${this.onlineKaraokeOpen ? '<p class="online-karaoke-note">La música y la letra las lleva el vídeo; aquí ves la nota que cantas. La puntuación nota a nota está en las canciones con melodía de referencia.</p>' : ''}
-              </div>
+          ${singing ? this.sing.render() : ''}
 
-              ${this.renderKaraokePanel()}
-
-              <div class="mic-permission-warning-banner" id="micPermissionWarning" style="display: none;">
-                <div class="mic-warning-content">
-                  <div class="mic-warning-info">
-                    <strong>Hace falta el micrófono</strong>
-                    <span>Sin micrófono la base suena igual, pero no se puede ver ni puntuar tu voz.</span>
-                  </div>
-                </div>
-                <button type="button" class="btn-request-mic-permission" id="btnRetryMicPermission">Permitir el micrófono</button>
-              </div>
-            </div>
-          ` : ''}
-
-          ${this.audioRecorder.recordedUrl && !this.audioRecorder.isRecording ? `
+          ${!singing && this.audioRecorder.recordedUrl && !this.audioRecorder.isRecording ? `
             <section class="song-take" aria-label="Última toma grabada">
               <strong>Última toma</strong>
               ${this.audioRecorder.recordWithCamera
@@ -1340,10 +770,9 @@ ${this.isStageMode ? `
             </section>
           ` : ''}
 
-          ${this.performanceMode !== 'sing' && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
+          ${!singing && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
 
-        <!-- CUERPO DE LETRA (Oculto en modo cantar) -->
-        <div id="lyricsBodyContent" style="display: ${this.viewMode === 'score' || this.performanceMode === 'sing' ? 'none' : 'block'};">
+        <div id="lyricsBodyContent" style="display: ${this.viewMode === 'score' || singing ? 'none' : 'block'};">${singing ? '' : `
           ${this.isGeneratedChordGuide ? `
             <aside class="generated-guide-notice" role="note" aria-label="Guía armónica aproximada">
               <strong>Guía armónica aproximada</strong>
@@ -1358,7 +787,7 @@ ${this.isStageMode ? `
             <strong>${escapeHTML(quality.label)}</strong>
             <span>${quality.hasTempo ? 'Tempo declarado, sin contrastar con la grabación.' : 'Tempo de la canción sin documentar.'} ${quality.hasChords ? 'Autenticidad y letra completa pendientes de revisión.' : 'No se añadirán acordes inventados.'}</span>
           </aside>
-          </footer>
+          </footer>`}
         </div>
       </div>
     `;
@@ -1368,109 +797,23 @@ ${this.isStageMode ? `
     this.songMenu.sync();
     this.bindChordStrip(uniqueChords);
 
-    // Sincronizar estado visual (PitchLane) SIEMPRE después del render
-    const globalBottomNav = document.getElementById('bottom-nav-container');
-    const isPlayerActive = document.getElementById('score-viewport')?.classList.contains('active-view');
-
-    if (this.performanceMode === 'sing') {
-      if (globalBottomNav && isPlayerActive) globalBottomNav.style.display = 'none';
-
-      const canvasEl = this.container.querySelector('#pitchLaneCanvas');
-      if (canvasEl) {
-        if (this.pitchLane) {
-          this.pitchLane.stop();
-        }
-        {
-          this.pitchLane = new PitchLaneCanvas(canvasEl, {
-            clock: () => this.getKaraokeClockMs(),
-            rate: () => this.backing.playbackRate,
-            lyricHost: this.container.querySelector('#karaokeCurrentLine'),
-            nextLyricHost: this.container.querySelector('#karaokeNextLine'),
-            coachHost: this.container.querySelector('#singCoachTip'),
-            onScore: summary => this.renderLiveScore(summary)
-          });
-          if (this.currentSong?.lyricsChords || this.currentSong?.title) {
-            const songTempo = Number(this.currentSong?.tempo) || 72;
-            this.pitchLane.setTargetLyrics(this.currentSong?.lyricsChords, songTempo, this.currentSong);
-          }
-          this.pitchLane.start();
-          this.pitchLane.seek(this.getKaraokeClockMs());
-          if (this.backing.playing) this.pitchLane.play();
-          if (typeof window !== 'undefined') {
-            window.__PITCH_LANE_INSTANCE__ = this.pitchLane;
-            window.__ACTIVE_LYRICS_VIEW__ = this;
-          }
-          this._setSingerRibbonPausedState();
-          this.autoScroller.stop();
-
-          this._songCompletedUnsub?.();
-          this._songCompletedUnsub = events.on('pitchLane:songCompleted', () => {
-            if (this.performanceMode === 'sing' && !this._scorecardShown) {
-              this._scorecardShown = true;
-              this.showVocalScorecard({ reason: 'completed' });
-            }
-          });
-        }
-      }
-    } else {
-      if (globalBottomNav) globalBottomNav.style.display = '';
-
-      if (this.pitchLane) {
-        this.pitchLane.stop();
-        this.pitchLane = null;
-      }
-    }
-    this.updateKaraokeState();
-    this.updatePublicReferenceOptions();
-    this.syncOnlineKaraokeStage();
-    const onlineFrame=this.container.querySelector('#onlineKaraokeIframe');
-    if(onlineFrame) this.onlinePlayer=new OnlineKaraokePlayer(onlineFrame,this.container.querySelector('#onlineKaraokeStatus'));
+    const nav = document.getElementById('bottom-nav-container');
+    if (nav) nav.style.display = singing && document.getElementById('score-viewport')?.classList.contains('active-view') ? 'none' : '';
+    this.container.classList.toggle('is-singing', singing);
+    if (singing) { this.autoScroller.stop(); this.sing.mount(this.container); }
   }
 
   bindEvents() {
-    this.container.querySelectorAll('[data-practice-audio]').forEach(button => button.addEventListener('click',async () => {
-      const previousSong=this.currentSong, position=this.backing.currentTimeMs; this.pauseSinging(); button.disabled=true;
-      try { const song=await loadReadyKaraoke({instrumental:button.dataset.practiceAudio==='instrumental',packId:previousSong.practicePackId}); if(this.currentSong!==previousSong)return; song._practiceRecovery.karaokePositionMs=position;state.set('activeSong',song);events.emit('ui:loadLyricsSong',song); }
-      catch(error){toast.show(error.message,'error',2500);}finally{if(button.isConnected)button.disabled=false;}
-    }));
-    this.container.querySelector('#karaokeSecondaryDrawer')?.addEventListener('toggle', event => { this._karaokeAdvancedOpen = event.target.open; });
-    this.container.querySelector('#btnAssociateLegacyBacking')?.addEventListener('click', async () => {
-      if (await this.backing.useLegacyRecording()) {
-        this.pitchLane?.setTargetLyrics(this.currentSong.lyricsChords, this.currentSong.tempo, this.currentSong);
-        this.updateKaraokeState();
-        toast.show('Base asociada. Comprueba que sus tiempos correspondan a esta versión.', 'info', 3000);
-      }
-    });
-    
     this.container.querySelector('#btnBackToExplore')?.addEventListener('click', () => {
       // Detener cualquier loop antes de cambiar de vista evita que el
       // auto-scroll siga moviendo el viewport mientras se navega atrás.
       this.autoScroller.stop();
       this.songMetronome?.stop('navigation');
-      this.stopSinging();
-      if (this.performanceMode === 'sing') {
-        const frames = vocalCoachEngine.sessionStats.totalSingingFrames || 0;
-        if (frames >= 25 && !this._scorecardShown) {
-          this._scorecardShown = true;
-          this.showVocalScorecard({
-            onClose: () => {
-              const globalBottomNav = document.getElementById('bottom-nav-container');
-              if (globalBottomNav) globalBottomNav.style.display = '';
-              events.emit('ui:switchTab', 'explore');
-            }
-          });
-          return;
-        }
-      }
-      const globalBottomNav = document.getElementById('bottom-nav-container');
-      if (globalBottomNav) globalBottomNav.style.display = '';
-      events.emit('ui:switchTab', 'explore');
-    });
-
-    this.container.querySelector('#btnOpenRangeFinder')?.addEventListener('click', () => {
-      import('./lyrics/VocalRangeFinder.js').then(({ VocalRangeFinder }) => {
-        VocalRangeFinder.open({ vocalCoachEngine });
-      }).catch(() => toast.show('No se ha podido abrir la prueba de rango vocal', 'warning'));
+      const leave = () => { this.stopSinging(); events.emit('ui:switchTab', 'explore'); };
+      if (this.sing.heardEnough && this.sing.mounted && !this.sing.summaryShown) {
+        this.sing.rest();
+        void this.sing.showSummary({ onClose: leave });
+      } else leave();
     });
 
     // --- Toggle Real Deslizante Tocar / Cantar ---
@@ -1522,163 +865,6 @@ ${this.isStageMode ? `
       this.render();
     });
 
-    this.container.querySelector('#btnOpenOnlineKaraoke')?.addEventListener('click',()=>this.setOnlineKaraoke(true));
-    this.container.querySelector('#btnCloseOnlineKaraoke')?.addEventListener('click',()=>this.setOnlineKaraoke(false));
-    this.container.querySelector('#btnImportKaraokeBacking')?.addEventListener('click', () => {
-      this.container.querySelector('#karaokeBackingFile')?.click();
-    });
-
-    this.container.querySelector('#karaokeBackingFile')?.addEventListener('change', async (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const ok = await this.backing.importFile(file);
-      if(ok && this.onlineKaraokeOpen) this.setOnlineKaraoke(false);
-      event.target.value = '';
-      this.updateKaraokeState();
-      toast.show(ok ? 'Base guardada para esta canción' : (this.backing.error || 'No se pudo importar la base'), ok ? 'success' : 'warning', 1800);
-    });
-
-    this.container.querySelectorAll('[name="karaokeSource"]').forEach((input) => {
-      input.addEventListener('change', (event) => {
-        this.backing.setMode(event.currentTarget.value);
-        this.updateKaraokeState();
-      });
-    });
-
-    this.container.querySelectorAll('[data-karaoke-track]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const nextMode = button.dataset.karaokeTrack;
-        if (!['original', 'instrumental'].includes(nextMode) || nextMode === this.karaokeTrackMode) return;
-        this.karaokeTrackMode = nextMode;
-        this.render();
-      });
-    });
-
-    this.container.querySelector('#karaokeVolume')?.addEventListener('input', (event) => {
-      this.backing.setVolume(Number(event.currentTarget.value));
-    });
-    this.container.querySelector('#karaokeVolume')?.addEventListener('change', () => void this.backing.saveSettings());
-
-    this.container.querySelector('#karaokeOffset')?.addEventListener('input', (event) => {
-      this.backing.setOffsetMs(Number(event.currentTarget.value) * 1000);
-      if (this.pitchLane) this.pitchLane.seek(this.backing.lyricTimeMs);
-      this.updateKaraokeState();
-    });
-    this.container.querySelector('#karaokeOffset')?.addEventListener('change', () => void this.backing.saveSettings());
-
-    this.container.querySelector('#karaokeTempo')?.addEventListener('change', (event) => {
-      if (!event.currentTarget.value || !event.currentTarget.validity.valid) {
-        toast.show('Elige un tempo entre 40 y 220 BPM.', 'warning', 2000);
-        event.currentTarget.value = this.backing.tempoBpm;
-        return;
-      }
-      this.backing.setTempoBpm(Number(event.currentTarget.value));
-      void this.backing.saveSettings();
-    });
-
-    this.container.querySelector('#btnImportVocalReference')?.addEventListener('click', () => this.container.querySelector('#vocalReferenceFile')?.click());
-    this.container.querySelector('#vocalReferenceFile')?.addEventListener('change', async event => {
-      const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
-      if (file && await this.backing.importReference(file)) {
-        vocalCoachEngine.resetSessionStats();
-        this.pitchLane?.setTargetLyrics(this.currentSong.lyricsChords, this.currentSong.tempo, this.currentSong);
-        this.pauseSinging(); this.updateKaraokeState(); this.updatePublicReferenceOptions();
-        toast.show('Melodía de referencia guardada para esta versión.', 'success', 2200);
-      }
-    });
-    this.container.querySelector('#karaokeTolerance')?.addEventListener('change', event => {
-      const value = Number(event.currentTarget.value);
-      if (vocalCoachEngine.setTolerance(value)) { vocalCoachEngine.resetSessionStats(); this.pitchLane?.resetScore(); }
-    });
-    this.container.querySelector('#karaokeMicLatency')?.addEventListener('change', event => {
-      vocalCoachEngine.inputLatencyMs = Math.max(0, Math.min(500, Number(event.currentTarget.value) || 0));
-      event.currentTarget.value = vocalCoachEngine.inputLatencyMs; vocalCoachEngine.resetSessionStats();
-    });
-    this.container.querySelector('#btnImportKaraokeLyrics')?.addEventListener('click', () => this.container.querySelector('#karaokeLyricsFile')?.click());
-    this.container.querySelector('#karaokeLyricsFile')?.addEventListener('change', async event => {
-      const file = event.currentTarget.files?.[0];
-      event.currentTarget.value = '';
-      if (!file) return;
-      if (await this.backing.importLyrics(file)) {
-        this.pitchLane?.setTargetLyrics(this.currentSong.lyricsChords, this.currentSong.tempo, this.currentSong);
-        this.pauseSinging();
-        toast.show('Letra con tiempos guardada. Lista para ensayar.', 'success', 2200);
-      }
-    });
-
-    this.container.querySelector('#karaokeSeek')?.addEventListener('input', (event) => {
-      this.backing.seek(Number(event.currentTarget.value) * 1000);
-      if (this.pitchLane) this.pitchLane.seek(this.backing.lyricTimeMs);
-      this.updateKaraokeState();
-    });
-
-    this.container.querySelector('#btnRemoveKaraokeBacking')?.addEventListener('click', async () => {
-      const removed = await this.backing.removeFile();
-      this.updateKaraokeState();
-      if (removed) toast.show('Base eliminada. Tus letras con tiempos se conservan.', 'info', 1800);
-    });
-
-    this.container.querySelector('#btnRibbonMic')?.addEventListener('click', async () => {
-      if (vocalCoachEngine.isRunning) {
-        this._updateFreePitch(null);
-        vocalCoachEngine.stop();
-        this.micStatus = 'Micrófono desactivado';
-        this.updateKaraokeState();
-      } else {
-        await this.startSingingMicrophone();
-      }
-      this.syncOnlineKaraokeStage();
-    });
-
-    this.container.querySelector('#btnKaraokeMic')?.addEventListener('click', async () => {
-      if (vocalCoachEngine.isRunning) {
-        vocalCoachEngine.stop();
-        this.micStatus = 'Micrófono desactivado';
-        this.updateKaraokeState();
-      } else {
-        await this.startSingingMicrophone();
-      }
-      if (this.onlineKaraokeOpen) this.syncOnlineKaraokeStage();
-    });
-
-    this.container.querySelector('#btnToggleVocalComfort')?.addEventListener('click', () => {
-      this.backing.setVocalComfortMode();
-      this.updateKaraokeState();
-    });
-
-    // --- Canto: Controles Flotantes y Sincronización de Audio ---
-    this.container.querySelector('#btnSingPlayPause')?.addEventListener('click', async () => {
-      if (this.backing?.playing || this.pitchLane?.isPlaying) {
-        this.pauseSinging();
-        this.autoScroller.stop();
-      } else {
-        await this.playSinging();
-      }
-      this.updateKaraokeState();
-    });
-
-    this.container.querySelector('#btnSingRestart')?.addEventListener('click', () => {
-      this.pauseSinging();
-      this.backing?.seek(0);
-      this.pitchLane?.seek(0);
-      this._scorecardShown = false;
-      try { vocalCoachEngine.resetSessionStats(); } catch (_) {}
-      this.autoScroller.stop();
-      this._setSingerRibbonPausedState();
-      this.updateKaraokeState();
-    });
-
-    this.container.querySelector('#btnToggleSmartPause')?.addEventListener('click', (e) => {
-      this.smartPauseEnabled = !this.smartPauseEnabled;
-      const btn = e.currentTarget;
-      btn.setAttribute('aria-pressed', String(this.smartPauseEnabled));
-    });
-
-    this.container.querySelector('#btnFinishVocalSession')?.addEventListener('click', () => {
-      this.pauseSinging();
-      this.showVocalScorecard({ reason: 'user_finish' });
-    });
-
     this.strumPractice.mount(this.container);
 
     this.container.querySelector('#btnStageFontDecr')?.addEventListener('click', () => this.setFontSizeScale(-10));
@@ -1702,7 +888,7 @@ ${this.isStageMode ? `
 
   /** Un toque en la letra para el scroll; en el atril también lo arranca: es el botón más grande que hay. */
   handlePageTap(event) {
-    if (event.target.closest('button, a, input, label, summary, audio, video, .sing-stage-workspace') || String(getSelection() || '')) return;
+    if (event.target.closest('button, a, input, label, summary, audio, video, .sing-stage') || String(getSelection() || '')) return;
     // El toque que cierra la ficha de un acorde solo cierra la ficha.
     if (performance.now() - (this._chordClosedAt || -1000) < 500) return;
     if (this.autoScroller.isRunning) this.autoScroller.stop('toque');
@@ -1763,44 +949,6 @@ ${this.isStageMode ? `
       onClose: () => { this.shortcutsSheet = null; },
     });
     this.shortcutsSheet.body.innerHTML = `<dl class="song-shortcuts">${keys.map(([key, what]) => `<div><dt><kbd>${key}</kbd></dt><dd>${what}</dd></div>`).join('')}</dl>`;
-  }
-
-  getSingModeVideoId() {
-    if (!this.currentSong) return null;
-    if (this.karaokeTrackMode === 'instrumental') {
-      return this.currentSong.karaokeVideoId || this.currentSong.backingTrackVideoId || null;
-    }
-    return this.currentSong.youtubeVideoId || null;
-  }
-
-  showVocalScorecard(options = {}) {
-    import('./lyrics/VocalScorecardModal.js').then(({ VocalScorecardModal }) => {
-      import('../audio/VocalCoachEngine.js').then(({ vocalCoachEngine }) => {
-        VocalScorecardModal.show({
-          songTitle: this.currentSong?.title || 'Canción Actual',
-          artist: this.currentSong?.artist || '',
-          sessionStats: vocalCoachEngine.sessionStats,
-          hasMelodyReference: !this.onlineKaraokeOpen && Boolean(this.pitchLane?.targetBlocks.some(block => !block.isInterlude)),
-          centsTolerance: vocalCoachEngine.centsTolerance,
-          noteSummary: this.pitchLane?.getScoreSummary?.() || null,
-          feedback: this.pitchLane?.getFeedbackSummary?.() || null,
-          onClose: () => {
-            this._scorecardShown = true;
-            if (options.onClose) options.onClose();
-          },
-          onRetry: () => {
-            try { vocalCoachEngine.resetSessionStats(); } catch (_) {}
-            this._scorecardShown = false;
-            this.pauseSinging();
-            this.backing.seek(0);
-            this.pitchLane?.seek(0);
-            this.pitchLane?.resetScore();
-            void this.playSinging();
-            if (options.onRetry) options.onRetry();
-          }
-        });
-      });
-    });
   }
 
   openSongMetronomePanel() {
@@ -1908,11 +1056,10 @@ ${this.isStageMode ? `
     [this.shortcutsSheet, this.metronomeSheet, this.videoSheet].forEach(sheet => sheet?.close({ restoreFocus: false }));
     this.strumPractice.stop();
     this.savePracticeSession();
-    this.stopSinging();
     this.autoScroller.stop();
     this.pinchZoom?.destroy();
     this.songMetronome?.destroy();
-    this.backing?.destroy();
+    this.sing.destroy();
     super.destroy();
   }
 }

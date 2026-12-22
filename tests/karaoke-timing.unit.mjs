@@ -1,24 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildKaraokeTimeline, parseLrc } from '../src/audio/KaraokeTimeline.js';
-import { KaraokeBackingEngine, buildChordBacking } from '../src/audio/KaraokeBackingEngine.js';
+import { KaraokeBackingEngine } from '../src/audio/KaraokeBackingEngine.js';
+import { ChordSvgRenderer } from '../src/tools/chord/ChordSvgRenderer.js';
 import { SongMetronomeCompanion } from '../src/ui/lyrics/SongMetronomeCompanion.js';
 import { ChordProParser } from '../src/ui/lyrics/ChordProParser.js';
 import { SessionRecovery } from '../src/data/SessionRecovery.js';
+import { memoryStore } from './helpers/fake-audio.mjs';
 
 const song = () => ({ title: 'Timing fixture', artist: 'Test', tempo: 120, lyricsChords: '[Verse]\n[C]One two three four\n[G]Five six seven eight' });
-const memoryStore = () => {
-  let record;
-  return { get: async () => record, put: async (_, value) => { record = structuredClone(value); },
-    updateSettings: async (_, value) => { record = { ...record, ...structuredClone(value) }; }, close() {} };
-};
-const stubContext = () => {
-  const starts = [];
-  const param = { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
-  return { currentTime: 0, state: 'running', starts, resume: async () => {}, close: async () => {},
-    createOscillator: () => ({ frequency: { value: 0, setTargetAtTime(value) { this.value = value; } }, connect() {}, disconnect() {}, stop() {}, start(time) { starts.push(time); } }),
-    createGain: () => ({ gain: { ...param }, connect() {}, disconnect() {} }) };
-};
 
 test('section labels add no time; chord-only intros and 3/4 bars do', () => {
   const timeline = buildKaraokeTimeline(song());
@@ -35,7 +25,6 @@ test('untimed lyrics never invent harmony or claim supplied timings', () => {
   assert.equal(timeline.chords.length, 0);
   assert.equal(timeline.durationMs, 2000);
   assert.equal(timeline.timingIsEstimated, true);
-  assert.equal(buildChordBacking({ lyrics: 'No chord annotations' }).length, 0);
 });
 
 test('slash bass, extensions, capo and Latin spelling remain musically consistent', () => {
@@ -46,10 +35,9 @@ test('slash bass, extensions, capo and Latin spelling remain musically consisten
   assert.equal(ChordProParser.formatChordDisplay('Abmaj7/D#', 'latin', 'flats'), 'Labmaj7/Mib');
   assert.equal(ChordProParser.transposeChord('C/E', NaN), 'C/E');
   assert.deepEqual(ChordProParser.extractUniqueChords('[Cadd9]Uno [Daug/F#]dos'), ['Cadd9', 'Daug/F#']);
-  const chord = buildChordBacking({ ...song(), lyricsChords: '[C/E]One' })[0];
-  assert.equal(chord.chord, 'C/E');
-  assert.ok(chord.frequencies[0] < Math.min(...chord.frequencies.slice(1)));
-  assert.equal(chord.frequencies[0], 329.63); // Exact piano inversion: E4 below G4 and C5.
+  // Inversión exacta en el piano: el mi (E4) por debajo del sol y del do.
+  const keys = ChordSvgRenderer.getPianoChord('C/E').map(note => note.key + note.oct);
+  assert.equal(keys[0], 'E4');
 });
 
 test('imported lyric text and section headers are escaped, not interpreted as HTML', () => {
@@ -58,30 +46,6 @@ test('imported lyric text and section headers are escaped, not interpreted as HT
   assert.ok(!html.includes('<svg'));
   assert.ok(html.includes('&lt;svg/onload=alert(1)&gt;'));
   assert.ok(html.includes('data-chord="Cadd9"'));
-});
-
-test('transpose retunes synth voices without moving the clock, but never shifts imported audio', async () => {
-  const engine = new KaraokeBackingEngine({ store: memoryStore() });
-  await engine.loadSong(song());
-  engine.setMode('synth');
-  engine.context = stubContext(); engine.master = engine.context.createGain();
-  await engine.play();
-  const voice = [...engine.voices][0];
-  const baseFrequency = voice.frequency.value;
-  engine.context.currentTime = 0.75;
-  engine.setTranspose(12);
-  assert.equal(engine.currentTimeMs, 750);
-  assert.equal(engine.playing, true);
-  assert.equal(voice.frequency.value, baseFrequency * 2);
-  engine.context.currentTime = 0.9; engine.schedule();
-  assert.ok([...engine.voices].every(v => v.frequency.value === v.baseFrequency * 2));
-  engine.pause(); engine.mode = 'local';
-  engine.setTranspose(-12);
-  assert.equal(engine.effectiveTranspose, 0);
-  assert.equal(engine.playbackRate, 1);
-  engine.setTranspose(99);
-  assert.equal(engine.transposeSemitones, 12);
-  engine.destroy();
 });
 
 test('session recovery preserves exact arrangement, supplied cues, melody and binary score', () => {
@@ -113,56 +77,11 @@ test('LRC preserves decimal precision, repeated timestamps, gaps and literal tex
   assert.deepEqual(timeline.lyricLines, cues);
 });
 
-test('synth transport keeps musical position across tempo changes, pause and seek', async () => {
-  const engine = new KaraokeBackingEngine({ store: memoryStore() });
-  await engine.loadSong(song());
-  engine.setMode('synth');
-  engine.context = stubContext(); engine.master = engine.context.createGain();
-  await engine.play();
-  engine.context.currentTime = 0.75;
-  assert.equal(engine.currentTimeMs, 750);
-  engine.setTempoBpm(60);
-  await Promise.resolve();
-  assert.equal(engine.currentTimeMs, 750);
-  engine.context.currentTime = 1.75;
-  assert.equal(engine.lyricTimeMs, 1250);
-  engine.pause();
-  engine.context.currentTime = 10;
-  assert.equal(engine.currentTimeMs, 1250);
-  engine.seek(2500);
-  await engine.play();
-  engine.context.currentTime = 11;
-  assert.equal(engine.currentTimeMs, 3000);
-  engine.seek(engine.durationMs);
-  engine.pause();
-  await engine.play();
-  assert.equal(engine.currentTimeMs, 0);
-  engine.destroy();
-});
-
-test('backing beat scheduling follows tempo, without a burst of missed beats', async () => {
-  const engine = new KaraokeBackingEngine({ store: memoryStore() });
-  await engine.loadSong({ ...song(), lyricsChords: Array(20).fill('[C]One two three four').join('\n') });
-  engine.setMode('synth');
-  engine.context = stubContext(); engine.master = engine.context.createGain();
-  engine.setTempoBpm(60);
-  await engine.play();
-  engine.context.starts.length = 0;
-  engine.context.currentTime = 0.9;
-  engine.schedule();
-  assert.ok(engine.context.starts.some(t => Math.abs(t - 1) < 0.001));
-  engine.context.starts.length = 0;
-  engine.context.currentTime = 12;
-  engine.schedule();
-  assert.ok(engine.context.starts.length <= 4, 'resume must not replay accumulated beats');
-  engine.destroy();
-});
-
 test('local playback uses audio time at every speed and preserves lyric offset', async () => {
   const engine = new KaraokeBackingEngine({ store: memoryStore() });
   await engine.loadSong(song());
   const audio = { currentTime: 3, duration: 10, volume: 1, pause() {}, play: async () => {}, removeAttribute() {}, load() {} };
-  engine.media = { audio, url: 'blob:test' }; engine.mode = 'local'; engine.attachMedia();
+  await engine.setBase('karaoke'); engine.media = { audio, url: 'blob:test' }; engine.attachMedia();
   engine.setOffsetMs(1000);
   engine.setTempoBpm(60);
   assert.equal(audio.playbackRate, 0.5);
@@ -183,9 +102,7 @@ test('duplicate song loads share one pending retrieval', async () => {
   assert.equal(first, second);
   assert.equal(reads, 1);
   finish(undefined); await second;
-  assert.equal(engine.ready, false);
-  assert.equal(engine.mode, 'local');
-  engine.setMode('synth');
+  assert.equal(engine.base, 'band');
   assert.equal(engine.ready, true);
   engine.destroy();
 });
@@ -240,13 +157,4 @@ test('6/8 count-in shares quarter-note BPM convention and preserves mute', () =>
   assert.equal(metronome.getBeatsPerMeasure() * metronome.getBeatSeconds(), 1.5);
   assert.equal(metronome.volume, 0);
   metronome.destroy();
-});
-
-test('a song without a recording never starts generated music implicitly',async()=>{
- const engine=new KaraokeBackingEngine({store:memoryStore()});
- await engine.loadSong(song());
- assert.equal(engine.mode,'local');assert.equal(engine.ready,false);
- await engine.removeFile();assert.equal(engine.mode,'local');assert.equal(engine.ready,false);
- engine.setMode('synth');assert.equal(engine.ready,true);
- engine.destroy();
 });

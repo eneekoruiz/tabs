@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v7.1';
+const CACHE_NAME = 'tabs-chords-pro-v7.3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -54,6 +54,7 @@ const ASSETS_TO_CACHE = [
   './assets/css/playalong.css',
   './assets/css/sheet.css',
   './assets/css/song-view.css',
+  './assets/css/sing-stage.css',
   './assets/vendor/fonts/fraunces/fraunces-latin-opsz-normal.woff2',
   './assets/vendor/fonts/fraunces/fraunces-latin-wght-italic.woff2',
   './assets/vendor/alphatab/1.8.4/alphaTab.min.js',
@@ -72,6 +73,18 @@ const ASSETS_TO_CACHE = [
   './src/audio/GamificationEngine.js',
   './src/audio/GigRecorder.js',
   './src/audio/KaraokeBackingEngine.js',
+  './src/audio/voice/LyricSync.js',
+  './src/audio/voice/VoiceAnalysis.js',
+  './src/audio/voice/VoiceJobs.js',
+  './src/audio/voice/VoiceRemover.js',
+  './src/audio/voice/voice-worker.js',
+  './src/audio/band/BandArranger.js',
+  './src/audio/band/BandKit.js',
+  './src/audio/band/BandMixer.js',
+  './src/audio/band/BandPlayer.js',
+  './src/audio/band/BandSong.js',
+  './src/audio/band/BandStyles.js',
+  './src/audio/band/BandVoices.js',
   './src/audio/KaraokeTimeline.js',
   './src/audio/VocalReference.js',
   './assets/vendor/pitchy/4.1.0/pitchy.js',
@@ -80,6 +93,7 @@ const ASSETS_TO_CACHE = [
   './src/ui/Sheet.js',
   './src/ui/Glyphs.js',
   './src/ui/Controls.js',
+  './src/ui/CreditsSheet.js',
   './src/ui/Theme.js',
   './src/ui/ProgressiveDisclosure.js',
   './src/tools/chord/ChordTheory.js',
@@ -759,6 +773,7 @@ const ASSETS_TO_CACHE = [
   './src/data/SearchEngine.js',
   './src/data/SessionRecovery.js',
   './src/data/catalog/CatalogQuality.js',
+  './src/data/SyncedLyrics.js',
   './src/data/SetlistManager.js',
   './src/data/SmartScoreGenerator.js',
   './src/data/SoundFontCache.js',
@@ -831,10 +846,15 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/ChordPopoverModal.js',
   './src/ui/lyrics/ChordProParser.js',
   './src/ui/lyrics/SheetFormats.js',
+  './src/ui/lyrics/LyricMarker.js',
   './src/ui/lyrics/PitchLaneCanvas.js',
+  './src/ui/lyrics/SingStage.js',
+  './src/ui/lyrics/SingSheets.js',
+  './src/ui/lyrics/SungLyrics.js',
   './src/ui/PlayAlongView.js',
   './src/playalong/PlayAlongModel.js',
   './src/playalong/RecordingTiming.js',
+  './src/playalong/SongTiming.js',
   './src/data/catalog/PlayAlongTiming.js',
   './src/data/catalog/PlayAlongFeel.js',
   './src/playalong/PlayAlongEngine.js',
@@ -866,13 +886,30 @@ const ASSETS_TO_CACHE = [
   './src/ui/tools/StemSeparatorTool.js',
   './src/ui/tools/TunerTool.js',
   './src/ui/tools/VocalCoachTool.js',
-  './src/utils/sanitize.js'
+  './src/utils/sanitize.js',
+  './assets/voice/mp3.wasm',
+  './assets/voice/voice.bin',
+  './assets/voice/voice.wasm',
+  './assets/band/bass.mp3',
+  './assets/band/bassrock.mp3',
+  './assets/band/crunch.mp3',
+  './assets/band/kit.json',
+  './assets/band/nylon.mp3',
+  './assets/band/organ.mp3',
+  './assets/band/patterns.json',
+  './assets/band/piano.mp3',
+  './assets/band/rock.mp3',
+  './assets/band/steel.mp3',
+  './assets/band/strat.mp3',
+  './assets/band/strings.mp3',
+  './assets/band/studio.mp3',
+  './assets/band/ukulele.mp3'
 ];
 
 async function precacheAssets() {
   const cache = await caches.open(CACHE_NAME);
   // Limit reads so offline installation does not flood the first song.
-  const priority = path => /\.(mp3|ogg|sf2)$/.test(path) ? 2 : /\.(txt|json)$/.test(path) && path.includes('/assets/') ? 1 : 0;
+  const priority = path => /\.(mp3|ogg|sf2|wasm|bin)$/.test(path) ? 2 : /\.(txt|json)$/.test(path) && path.includes('/assets/') ? 1 : 0;
   const assets = [...ASSETS_TO_CACHE].sort((a,b)=>priority(a)-priority(b));
   let cursor = 0;
   const failures = [];
@@ -931,7 +968,7 @@ self.addEventListener('fetch', (e) => {
 
   // Estrategia: Network-First para HTML y JS (siempre frescos),
   //             Cache-First para assets estáticos (CSS, fonts, woff2, sf2)
-  const isAsset = /\.(css|json|txt|mp3|wav|ogg|woff2?|ttf|eot|png|jpg|jpeg|svg|ico|sf2|mjs)(\?.*)?$/.test(url.pathname);
+  const isAsset = /\.(css|json|txt|mp3|wav|ogg|woff2?|ttf|eot|png|jpg|jpeg|svg|ico|sf2|mjs|wasm|bin)(\?.*)?$/.test(url.pathname);
 
   if (isAsset) {
     // Cache-First: responde inmediatamente desde caché, si falla → red
