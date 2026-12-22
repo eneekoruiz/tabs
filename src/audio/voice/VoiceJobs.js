@@ -2,10 +2,19 @@
  * @file VoiceJobs.js
  * @description Las canciones a las que se les está quitando la voz, una detrás de otra. No depende de
  * ninguna pantalla: se puede cambiar de canción o irse a otra parte de la app, y al terminar cada
- * una se guarda en su sitio.
+ * una se guarda en su sitio, con lo que se ha aprendido de su voz: qué notas canta y cuándo.
  */
 import { KaraokeBackingStore, karaokeSongKey } from '../../data/KaraokeBackingStore.js';
+import { findSyncedLyrics } from '../../data/SyncedLyrics.js';
+import { voiceActivity } from './LyricSync.js';
+import { listen, sungNotes } from './VoiceAnalysis.js';
 import { removeVoice } from './VoiceRemover.js';
+
+/** Qué se canta y cuándo. La voz no se guarda: ocupa mucho y con esto basta. */
+export async function studyVoice(voice, options) {
+  const heard = await listen(voice, options);
+  return { notes: sungNotes(heard), activity: Uint8Array.from(voiceActivity(heard), value => Math.round(value * 255)) };
+}
 
 /** Que el móvil no se apague a medias: al bloquearse la pantalla, el navegador para el trabajo. */
 function keepAwake() {
@@ -21,9 +30,8 @@ function keepAwake() {
 }
 
 export class VoiceJobs {
-  constructor({ store = new KaraokeBackingStore(), remove = removeVoice } = {}) {
-    this.store = store;
-    this.remove = remove;
+  constructor({ store = new KaraokeBackingStore(), remove = removeVoice, study = studyVoice, findLyrics = findSyncedLyrics } = {}) {
+    Object.assign(this, { store, remove, study, findLyrics });
     this.queue = [];
     this.running = null;
     this.listeners = new Set();
@@ -73,8 +81,16 @@ export class VoiceJobs {
     this.running = job;
     let event = 'done', result;
     try {
-      const { blob, seconds } = await this.remove(job.source.blob, { signal, onProgress: state => { job.state = state; this.tell(job, 'progress'); } });
-      result = { voiceless: { blob, name: job.source.name, seconds } };
+      const step = state => { job.state = state; this.tell(job, 'progress'); };
+      const { blob, seconds, voice } = await this.remove(job.source.blob, { signal, onProgress: step });
+      step({ phase: 'listen', done: 1, secondsLeft: null });
+      // La música ya está: si algo de esto falla, se canta igual, con la letra por cálculo y sin puntuar.
+      const [heard, cues] = await Promise.all([
+        this.study(voice, { signal }).catch(() => ({})),
+        job.song.lyricCues?.length ? undefined : this.findLyrics(job.song, seconds).catch(() => undefined),
+      ]);
+      if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+      result = { voiceless: { blob, name: job.source.name, seconds, ...heard }, ...(cues === undefined ? {} : { cues: cues || { lines: [] } }) };
       await this.store.updateSettings(job.place, result);
     } catch (error) {
       event = 'error';

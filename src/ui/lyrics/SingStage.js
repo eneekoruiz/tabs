@@ -37,7 +37,8 @@ const jobText = ({ phase, done, secondsLeft }) => ({
   load: done > 0 && done < 1 ? `Preparando la herramienta, solo la primera vez… ${Math.round(done * 100)} %` : 'Preparando la herramienta…',
   open: 'Abriendo la canción…',
   work: `${Math.round(done * 100)} %${secondsLeft === null ? '' : ` · ${timeLeft(secondsLeft)}`}`,
-  save: 'Guardando…',
+  save: 'Guardando la música…',
+  listen: 'Escuchando la voz para poner la letra a tiempo…',
 }[phase]);
 const put = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
 
@@ -72,7 +73,7 @@ export class SingStage {
     const id = extractYouTubeVideoId(song?.karaokeVideoId || '');
     return id ? { id, by: song.onlineKaraokeSource?.channel || song.onlineKaraokeSource?.brand || '' } : null;
   }
-  get notes() { return this.engine.usesBand ? [] : this.song?.vocalMelody || []; }
+  get notes() { return this.engine.notes; }
   get playing() { return this.engine.playing; }
 
   // ── Pantalla ──────────────────────────────────────────────────────────────
@@ -398,14 +399,14 @@ export class SingStage {
     const { job } = this.engine;
     if (!track || !job) return;
     const text = jobText(job);
-    const percent = job.phase === 'work' ? Math.round(job.done * 100) : job.phase === 'save' ? 100 : 0;
+    const percent = job.phase === 'work' ? Math.round(job.done * 100) : job.phase === 'save' || job.phase === 'listen' ? 100 : 0;
     if (`${percent}|${text}` === this.jobPainted) return;
     this.jobPainted = `${percent}|${text}`;
     put(this.$('#voiceJobText'), text);
     track.setAttribute('aria-valuenow', String(percent));
     track.setAttribute('aria-valuetext', text);
     track.firstElementChild.style.transform = `scaleX(${percent / 100})`;
-    track.classList.toggle('is-waiting', job.phase !== 'work' && job.phase !== 'save');
+    track.classList.toggle('is-waiting', !percent && job.phase !== 'work');
   }
 
   // ── Reloj ─────────────────────────────────────────────────────────────────

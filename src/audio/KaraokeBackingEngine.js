@@ -17,6 +17,9 @@ import { preparePlayback } from './AudioSession.js';
 import { BandPlayer } from './band/BandPlayer.js';
 import { bandModel, bandTimeline } from './band/BandSong.js';
 import { fetchTiming, measuredModel, storedTiming } from '../playalong/SongTiming.js';
+import { findSyncedLyrics } from '../data/SyncedLyrics.js';
+import { fitLines } from './voice/LyricSync.js';
+import { notesWithin } from './voice/VoiceAnalysis.js';
 import { voiceJobs } from './voice/VoiceJobs.js';
 import { canRemoveVoice } from './voice/VoiceRemover.js';
 
@@ -27,21 +30,42 @@ const VOLUME = 0.65;
 const MIX_KEY = 'tc_band_mix';
 const DIP_KEY = 'tc_voice_dip';
 
+/** Las notas de otra versión, movidas con la línea a la que pertenecen. */
+function moveNotes(notes, from, to) {
+  const sung = from.filter(line => /[\p{L}\p{N}]/u.test(line.text));
+  let i = 0, ends = 0;
+  return notes.map(note => {
+    while (i + 1 < sung.length && sung[i + 1].startTime <= note.startTime + 60) i += 1;
+    const startTime = Math.max(ends, note.startTime + (to[i]?.startTime ?? 0) - (sung[i]?.startTime ?? 0));
+    ends = startTime + note.duration;
+    return { ...note, startTime };
+  });
+}
+/** La línea de otra base que toca donde se iba. Cada una puede traer la letra partida a su manera. */
+function sameLine(from, index, to) {
+  const text = plain(from[index].text), at = index / Math.max(1, from.length - 1) * (to.length - 1);
+  let best = to[Math.round(at)], far = Infinity;
+  to.forEach((line, i) => { if (plain(line.text) === text && Math.abs(i - at) < far) { best = line; far = Math.abs(i - at); } });
+  return best;
+}
+const plain = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const bounded = (value, min, max, fallback = min) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ } };
 
 export class KaraokeBackingEngine {
-  constructor({ store = new KaraokeBackingStore(), jobs = voiceJobs, onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
+  constructor({ store = new KaraokeBackingStore(), jobs = voiceJobs, findLyrics = findSyncedLyrics, onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
     this.store = store;
     this.jobs = jobs;
+    this.findLyrics = findLyrics;
     this.leaveJobs = jobs.subscribe((job, event, result) => { if (job.key === this.songKey) void this.jobChanged(event, result); });
     this.onChange = onChange;
     this.onEnded = onEnded;
     this.createBand = createBand;
     this.base = 'karaoke';
     this.guide = false;
+    this.notes = [];
     this.volume = VOLUME;
     this.offsetMs = 0;
     this.record = null;
@@ -149,7 +173,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, guide: false, loading: true, error: '',
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, loading: true, error: '',
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -178,9 +202,51 @@ export class KaraokeBackingEngine {
     const { song } = this;
     this.model = bandModel(song);
     this.bandLine = this.model ? bandTimeline(this.model) : null;
-    // Sin tiempos aportados, la letra de una grabación avanza al ritmo medido de la canción.
-    this.recordingLine = song?.lyricCues?.length || !this.model ? buildKaraokeTimeline(song) : bandTimeline(measuredModel(song));
     this.baseTempoBpm = this.model?.tempo || getKaraokeTempo(song?.tempo);
+    this.readRecording();
+  }
+
+  /**
+   * Letra y melodía de una grabación. Una canción preparada trae las suyas, exactas. En las demás, los
+   * tiempos vienen de un archivo o de internet, de una versión que puede no ser esta: si se ha
+   * escuchado la voz de la grabación, se encajan con ella. Las notas, si nadie las ha escrito, son
+   * las que canta esa voz.
+   */
+  readRecording() {
+    const { song, record } = this;
+    const pack = Boolean(song?.practicePackId);
+    const heard = this.base === 'voiceless' && !pack ? record?.voiceless : null;
+    const own = song?.lyricCues?.length ? song.lyricCues : null;
+    const given = own || record?.cues?.lines || [];
+    const fit = given.length && heard?.activity ? fitLines(given, Float32Array.from(heard.activity, value => value / 255)) : null;
+    this.fitted = Boolean(fit && fit.sure > .7);
+    this.timingFrom = pack ? 'pack' : own ? 'own' : given.length ? 'net' : '';
+    const lines = this.fitted ? fit.lines : given.filter(line => line.text);
+    const written = song?.vocalMelody || [];
+    this.notes = !song || this.usesBand ? [] : !written.length ? notesWithin(heard?.notes || [], lines) : this.fitted ? moveNotes(written, given, lines) : written;
+    // Sin tiempos, la letra avanza al ritmo medido de la canción.
+    this.recordingLine = lines.length || !this.model ? buildKaraokeTimeline({ ...song, lyricCues: lines, vocalMelody: this.notes }) : bandTimeline(measuredModel(song));
+  }
+
+  /** De dónde salen las notas que se puntúan: escritas a mano, o de la voz de la propia grabación. */
+  get melodyIsHeard() { return this.notes.length > 0 && !this.song?.vocalMelody?.length; }
+
+  /** Busca los tiempos de la letra para la grabación abierta, si no los trae y hay conexión. */
+  async seekLyrics() {
+    const { song, record } = this;
+    if (this.usesBand || !this.media || !song || song.lyricCues?.length || song.practicePackId || record?.cues || this.asked === song || globalThis.navigator?.onLine === false) return false;
+    this.asked = song;
+    let cues;
+    try { cues = await this.findLyrics(song, this.durationMs / 1000) || { lines: [] }; } catch { return false; }
+    await this.store.updateSettings(song, { cues }).catch(() => {});
+    if (this.song !== song) return false;
+    this.record = { ...this.record, cues };
+    if (!cues.lines.length) return false;
+    // A media canción no se cambia la letra a quien está cantando: entra en la primera pausa.
+    if (this.playing) { this.lateLyrics = true; return true; }
+    this.readRecording();
+    this.notify();
+    return true;
   }
 
   applyRecord(record) {
@@ -196,6 +262,7 @@ export class KaraokeBackingEngine {
     const rate = Number(record.rate) || (Number(record.tempoBpm) ? record.tempoBpm / getKaraokeTempo(song.tempo) : 1);
     this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
     this.base = this.preferredBase(record);
+    this.readRecording();
   }
 
   /** La que se eligió la última vez; si no, lo que haya grabado, y si no hay nada, la banda. */
@@ -211,11 +278,13 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     this.offsetMs = this.base === 'karaoke' ? bounded(this.record?.offsetMs, -600000, 600000, 0) : bounded(this.record?.offsets?.[this.base], -600000, 600000, 0);
     const { take } = this;
+    this.readRecording();
     if (!take) return;
     const media = await this.prepareMedia(take.blob);
     if (token !== this.generation || this.take?.blob !== take.blob) { this.releaseMedia(media); return; }
     this.media = media;
     this.attachMedia();
+    void this.seekLyrics();
   }
 
   prepareMedia(blob) {
@@ -263,7 +332,7 @@ export class KaraokeBackingEngine {
     if (!BASES.includes(base) || !this.song || base === this.base) return this.ready;
     if (this.loading) await this.songLoadPromise;
     this.pause();
-    const line = this.lineAt(this.lyricTimeMs);
+    const lines = this.timeline?.lyricLines || [], line = this.lineAt(this.lyricTimeMs);
     const token = ++this.generation;
     this.cancelCandidate?.();
     this.base = base;
@@ -277,7 +346,7 @@ export class KaraokeBackingEngine {
       if (token === this.generation && error.name !== 'AbortError') this.error = error.message;
     } finally { if (token === this.generation) { this.loading = false; } }
     if (token !== this.generation) return false;
-    const start = line > 0 ? this.timeline?.lyricLines[line]?.startTime : 0;
+    const start = line > 0 ? sameLine(lines, line, this.timeline?.lyricLines || [])?.startTime : 0;
     this.seek(start ? start + (this.usesBand ? 0 : this.offsetMs) : 0);
     void this.saveSettings();
     return this.ready;
@@ -614,6 +683,7 @@ export class KaraokeBackingEngine {
     this.starting = false;
     this.media?.audio.pause();
     this.band?.pause();
+    if (this.lateLyrics) { this.lateLyrics = false; this.readRecording(); }
     this.notify();
   }
 

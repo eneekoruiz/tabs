@@ -236,8 +236,12 @@ export class SingMusicSheet extends SingSheet {
     const { offsetMs } = engine;
     this.put('offset', offsetMs ? seconds(Math.abs(offsetMs)) : 'A tiempo', offsetMs > 0 ? 'más tarde' : offsetMs < 0 ? 'antes' : '');
     const { song } = this.stage;
-    this.$('#karaokeTimingNote').textContent = `${engine.timeline?.timingIsEstimated ? 'La letra avanza por cálculo: con un archivo .lrc iría exacta.' : 'La letra lleva sus tiempos.'} ${song.vocalMelody?.length
-      ? song.referenceInfo?.sourceType === 'community_transcription' ? 'La melodía es de la comunidad: comprueba que sea de la misma versión.' : 'Con melodía: se puntúa nota a nota.'
-      : 'Sin melodía: se ve tu nota, pero no se puntúa.'}`;
+    const lyrics = engine.timeline?.timingIsEstimated ? 'La letra avanza por cálculo: con un archivo .lrc iría exacta.'
+      : engine.timingFrom === 'net' ? (engine.fitted ? 'La letra es de LRCLIB y está colocada escuchando tu grabación.' : 'La letra y sus tiempos son de LRCLIB: si tu versión es otra, ajústala arriba.')
+        : 'La letra lleva sus tiempos.';
+    const melody = !engine.notes.length ? 'Sin melodía: se ve tu nota, pero no se puntúa.'
+      : engine.melodyIsHeard ? 'Las notas son las que canta la voz original: puede haber alguna mal.'
+        : song.referenceInfo?.sourceType === 'community_transcription' ? 'La melodía es de la comunidad: comprueba que sea de la misma versión.' : 'Con melodía: se puntúa nota a nota.';
+    this.$('#karaokeTimingNote').textContent = `${lyrics} ${melody}`;
   }
 }

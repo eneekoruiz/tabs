@@ -74,6 +74,50 @@ test('a song of your own loses its voice here and is ready to sing', async ({ pa
   await expect(button(page, 'Elegir la canción')).toBeVisible();
 });
 
+test('your recording gets its lyrics in time and the melody it sings, measured against the written ones', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const id = 'jonathan-coulton-furry-old-lobster';
+  await openPractice(page, { title: 'Furry Old Lobster', artist: 'Jonathan Coulton' });
+  const written = await page.evaluate(async pack => {
+    const { parseVocalReference } = await import('/src/audio/VocalReference.js');
+    return parseVocalReference(await (await fetch(`/assets/practice/${pack}/reference.txt`)).text(), { normalizeLegacyOctave: true });
+  }, id);
+  await openSinging(page);
+  // LRCLIB contesta con la letra de otra versión: siete segundos más de introducción.
+  const stamp = ms => `[${String(Math.floor(ms / 60000)).padStart(2, '0')}:${(ms % 60000 / 1000).toFixed(2).padStart(5, '0')}]`;
+  const asked = [];
+  await page.unroute('https://lrclib.net/**');
+  await page.route('https://lrclib.net/**', route => {
+    asked.push(route.request().url());
+    return route.fulfill({ json: [{ id: 7, trackName: 'Furry Old Lobster', artistName: 'Jonathan Coulton', duration: 129, instrumental: false, syncedLyrics: written.lyricCues.map(cue => `${stamp(cue.startTime + 7000)}${cue.text}`).join('\n') }] });
+  });
+  await choose(page, 'singBase', 'voiceless');
+  await page.locator('#originalSongFile').setInputFiles(path.resolve(`assets/practice/${id}/original.mp3`));
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled({ timeout: 90_000 });
+  await expect(page.locator('#singLane')).toBeVisible();
+
+  const result = await page.evaluate(({ cues, melody }) => {
+    const { engine } = window.__ACTIVE_LYRICS_VIEW__.sing;
+    const lines = engine.timeline.lyricLines, late = lines.map((line, i) => Math.abs(line.startTime - cues[i].startTime));
+    const count = Math.ceil(engine.durationMs / 10), mine = new Int16Array(count), theirs = new Int16Array(count);
+    const fill = (row, notes) => { for (const note of notes) if (!note.isInterlude) for (let t = Math.floor(note.startTime / 10); t < (note.startTime + note.duration) / 10 && t < count; t++) row[t] = note.midi; };
+    fill(mine, engine.notes); fill(theirs, melody);
+    let sung = 0, heard = 0, right = 0;
+    for (let t = 6; t < count; t++) if (theirs[t - 6]) { sung++; if (mine[t]) { heard++; if (Math.abs(((mine[t] - theirs[t - 6]) % 12 + 18) % 12 - 6) <= 1) right++; } }
+    return { lines: lines.length, given: cues.length, onTime: late.filter(ms => ms < 350).length / lines.length, notes: engine.notes.length, heard: heard / sung, right: right / heard, from: engine.timingFrom, fitted: engine.fitted };
+  }, { cues: written.lyricCues, melody: written.vocalMelody });
+  await info.attach('letra-y-melodia.json', { body: JSON.stringify(result), contentType: 'application/json' });
+  expect(asked.length).toBe(1);
+  expect(decodeURIComponent(asked[0])).not.toMatch(/mp3|assets/);
+  expect(result).toMatchObject({ lines: result.given, from: 'net', fitted: true });
+  expect(result.onTime, JSON.stringify(result)).toBeGreaterThan(.85);
+  expect(result.heard, JSON.stringify(result)).toBeGreaterThan(.75);
+  expect(result.right, JSON.stringify(result)).toBeGreaterThan(.8);
+  await openSingMusic(page);
+  await expect(page.locator('#karaokeTimingNote')).toContainText('colocada escuchando tu grabación');
+  await expect(page.locator('#karaokeTimingNote')).toContainText('puede haber alguna mal');
+});
+
 test('leaving halfway keeps the song and offers to finish', async ({ page }) => {
   test.setTimeout(90_000);
   await openVoiceless(page);
