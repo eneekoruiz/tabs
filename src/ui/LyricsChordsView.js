@@ -10,6 +10,7 @@ import { state } from '../core/State.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { pitchDetector } from '../audio/PitchDetector.js';
 import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
+import { describeMicrophoneProblem, resumeAudio } from '../audio/AudioSession.js';
 import { KaraokeBackingEngine } from '../audio/KaraokeBackingEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
@@ -257,10 +258,10 @@ export class LyricsChordsView extends Component {
     }));
     this.registerUnsub(events.on('vocalCoach:error', error => {
       if (this.performanceMode !== 'sing') return;
-      this.micStatus = error?.name === 'NotAllowedError'
-        ? 'Permiso denegado. Habilita el micrófono en el navegador y vuelve a intentarlo.'
-        : 'Micrófono no disponible. Comprueba la conexión y vuelve a intentarlo.';
+      this.micProblem = describeMicrophoneProblem(error);
+      this.micStatus = this.micProblem;
       this.updateKaraokeState();
+      if (this.onlineKaraokeOpen) this.syncOnlineKaraokeStage();
     }));
     this.registerUnsub(events.on('song:loaded', handleSongLoad));
     this.registerUnsub(events.on('settings:accidentalsChanged', () => {
@@ -397,7 +398,7 @@ export class LyricsChordsView extends Component {
     // Vocal Coach Engine: actualizar colores y afinación SOLO cuando la canción está reproduciendo
     this.registerUnsub(events.on('vocalCoach:pitch', (pitch) => {
       if (this.performanceMode !== 'sing' || !pitch) return;
-      if (this.onlineKaraokeOpen) { this._updateSingerRibbonColor({...pitch,centsOffset:pitch.cents});return; }
+      if (this.onlineKaraokeOpen) { this._updateFreePitch(pitch); return; }
       if (!this.isSingingPlaying()) {
         this._setSingerRibbonPausedState();
         return;
@@ -406,6 +407,7 @@ export class LyricsChordsView extends Component {
     }));
 
     this.registerUnsub(events.on('vocalCoach:silence', () => {
+      if (this.onlineKaraokeOpen) { this._updateFreePitch(null); return; }
       if (!this.isSingingPlaying()) {
         this._setSingerRibbonPausedState();
         return;
@@ -420,8 +422,25 @@ export class LyricsChordsView extends Component {
   renderOnlineKaraoke() {
     const id=extractYouTubeVideoId(this.currentSong?.karaokeVideoId || '');
     if (!this.onlineKaraokeOpen || !id) return '';
-    const source=this.currentSong?.onlineKaraokeSource;
-    return '<section class="online-karaoke-player" aria-label="Karaoke online"><div class="online-karaoke-heading"><strong>Karaoke online</strong><button type="button" id="btnCloseOnlineKaraoke" aria-label="Cerrar karaoke online">×</button></div><iframe id="onlineKaraokeIframe" title="Karaoke del proveedor" width="100%" height="200" src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=0&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><p>Letra y reproducción del vídeo · afinación libre</p><p id="onlineKaraokeStatus" role="status">Conectando con el proveedor…</p><a href="https://www.youtube.com/watch?v='+id+'" target="_blank" rel="noopener noreferrer">Abrir en YouTube si el vídeo no se reproduce</a>'+(source?'<span class="online-karaoke-credit">Proveedor: '+escapeHTML(source.channel || source.brand || 'KaraokeNerds')+'</span>':'')+'</section>';
+    const source = this.currentSong?.onlineKaraokeSource;
+    const provider = source ? escapeHTML(source.channel || source.brand || 'KaraokeNerds') : '';
+    const video = `https://www.youtube-nocookie.com/embed/${id}?autoplay=0&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+    return `<section class="online-karaoke-player" aria-label="Karaoke online">
+      <div class="online-karaoke-heading">
+        <div>
+          <strong>Karaoke online</strong>
+          ${provider ? `<span class="online-karaoke-credit">Vídeo de ${provider}</span>` : ''}
+        </div>
+        <button type="button" id="btnCloseOnlineKaraoke" aria-label="Cerrar karaoke online">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <iframe id="onlineKaraokeIframe" title="Karaoke del proveedor" width="100%" height="200" src="${video}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      <div class="online-karaoke-foot">
+        <p id="onlineKaraokeStatus" role="status">Conectando con YouTube…</p>
+        <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer" aria-label="Abrir en YouTube si el vídeo no se reproduce">Abrir en YouTube</a>
+      </div>
+    </section>`;
   }
 
   syncOnlineKaraokeStage() {
@@ -434,7 +453,7 @@ export class LyricsChordsView extends Component {
       vocalCoachEngine.setTargetNote(null);
       vocalCoachEngine.setPlaybackActive(false);
       const label=this.container?.querySelector('#singerPitchNoteLabel');
-      if(label)label.textContent=vocalCoachEngine.isRunning?'Escuchando · afinación libre':'Activa el micrófono para ver tu afinación';
+      if(label)label.textContent=vocalCoachEngine.isRunning?'Afinación libre · canta una nota':this.micProblem||'Activa el micrófono para ver tu afinación';
     }
   }
 
@@ -645,6 +664,17 @@ export class LyricsChordsView extends Component {
       play.title = engine.playing ? 'Pausar canto' : 'Reproducir base';
       play.textContent = engine.playing ? 'Ⅱ' : '▶';
     }
+    const ribbonMic = this.container.querySelector('#btnRibbonMic');
+    if (ribbonMic) {
+      // Junto a «Activa el micrófono…», debajo del vídeo: ahí es donde se mira al cantar.
+      ribbonMic.hidden = !this.onlineKaraokeOpen;
+      ribbonMic.disabled = Boolean(vocalCoachEngine.starting);
+      ribbonMic.classList.toggle('is-on', vocalCoachEngine.isRunning);
+      ribbonMic.parentElement.classList.toggle('is-listening', vocalCoachEngine.isRunning);
+      ribbonMic.parentElement.classList.toggle('has-problem', Boolean(this.micProblem));
+      ribbonMic.textContent = vocalCoachEngine.starting ? 'Esperando permiso…' : vocalCoachEngine.isRunning ? 'Parar' : 'Activar micrófono';
+      ribbonMic.setAttribute('aria-label', vocalCoachEngine.isRunning ? 'Parar micrófono' : ribbonMic.textContent);
+    }
     const mic = panel.querySelector('#btnKaraokeMic');
     if (mic) {
       mic.disabled = Boolean(vocalCoachEngine.starting);
@@ -694,6 +724,7 @@ export class LyricsChordsView extends Component {
   async startSingingMicrophone() {
     const song = this.currentSong;
     this.micStatus = 'Esperando permiso del micrófono…';
+    this.micProblem = '';
     const pending = vocalCoachEngine.start();
     this.updateKaraokeState();
     const ok = await pending;
@@ -792,6 +823,28 @@ export class LyricsChordsView extends Component {
     box?.classList.toggle('is-good', (summary.percent ?? 0) >= 70);
   }
 
+  /**
+   * Karaoke online: qué nota suena y cuánto se desvía de la más cercana. No hay melodía
+   * con la que comparar, así que no se dice si es «la» nota de la canción.
+   */
+  _updateFreePitch(pitch) {
+    const note = this.container?.querySelector('#singFreeNote');
+    const needle = this.container?.querySelector('#singCentsNeedle');
+    const label = this.container?.querySelector('#singerPitchNoteLabel');
+    if (!note || !needle || !label || !vocalCoachEngine.isRunning) return;
+    const cents = Math.max(-50, Math.min(50, Number(pitch?.cents) || 0));
+    const tuned = pitch && Math.abs(cents) <= 15;
+    note.textContent = pitch ? `${pitch.note}${pitch.octave ?? ''}` : '—';
+    needle.style.left = `${50 + cents}%`;
+    needle.parentElement.classList.toggle('is-active', Boolean(pitch));
+    needle.parentElement.classList.toggle('is-tuned', Boolean(tuned));
+    const text = !pitch ? 'Afinación libre · canta una nota'
+      : tuned ? 'Afinación libre · en la nota'
+        : Math.abs(cents) <= 30 ? `Afinación libre · un pelín ${cents < 0 ? 'baja' : 'alta'}` : 'Afinación libre · entre dos notas';
+    // Es un role="status": solo se toca cuando cambia, para no saturar al lector de pantalla.
+    if (label.textContent !== text) label.textContent = text;
+  }
+
   _setSingerRibbonPausedState() {
     const ribbon = this.container?.querySelector('#singerVocalRibbon');
     const noteEl = this.container?.querySelector('#singerNoteBig');
@@ -845,7 +898,7 @@ export class LyricsChordsView extends Component {
       noteEl.className = `ribbon-note-big ${tuneClass}`;
     }
     if (labelEl) {
-      labelEl.textContent = this.onlineKaraokeOpen ? 'Afinación libre · '+pitch.note+(pitch.octave ?? '')+' · '+(pitch.cents>0?'+':'')+(pitch.cents||0)+' cents' : `${pitch.note}${pitch.octave ?? ''} · ${statusText}`;
+      labelEl.textContent = `${pitch.note}${pitch.octave ?? ''} · ${statusText}`;
     }
     if (freqEl) {
       freqEl.textContent = `${Math.round(pitch.frequency)} Hz`;
@@ -1435,9 +1488,13 @@ export class LyricsChordsView extends Component {
                 <p class="tc-coach-tip" id="singCoachTip" role="status" aria-live="polite" hidden></p>
                 <div class="tc-voice-row">
                   <span class="ribbon-live-dot" aria-hidden="true"></span>
+                  <strong class="tc-free-note" id="singFreeNote" aria-hidden="true">—</strong>
                   <span class="ribbon-status-label" id="singerPitchNoteLabel" role="status">En pausa</span>
+                  <span class="tc-cents" aria-hidden="true"><i id="singCentsNeedle"></i></span>
                   <span class="tc-mic-meter" aria-hidden="true"><span id="singMicMeterBar"></span></span>
+                  <button type="button" id="btnRibbonMic" class="tc-ribbon-mic" hidden>Activar micrófono</button>
                 </div>
+                ${this.onlineKaraokeOpen ? '<p class="online-karaoke-note">La música y la letra las lleva el vídeo; aquí ves la nota que cantas. La puntuación nota a nota está en las canciones con melodía de referencia.</p>' : ''}
               </div>
 
               ${this.renderKaraokePanel()}
@@ -1930,6 +1987,18 @@ export class LyricsChordsView extends Component {
       if (removed) toast.show('Base eliminada. Tus letras con tiempos se conservan.', 'info', 1800);
     });
 
+    this.container.querySelector('#btnRibbonMic')?.addEventListener('click', async () => {
+      if (vocalCoachEngine.isRunning) {
+        this._updateFreePitch(null);
+        vocalCoachEngine.stop();
+        this.micStatus = 'Micrófono desactivado';
+        this.updateKaraokeState();
+      } else {
+        await this.startSingingMicrophone();
+      }
+      this.syncOnlineKaraokeStage();
+    });
+
     this.container.querySelector('#btnKaraokeMic')?.addEventListener('click', async () => {
       if (vocalCoachEngine.isRunning) {
         vocalCoachEngine.stop();
@@ -1938,6 +2007,7 @@ export class LyricsChordsView extends Component {
       } else {
         await this.startSingingMicrophone();
       }
+      if (this.onlineKaraokeOpen) this.syncOnlineKaraokeStage();
     });
 
     this.container.querySelector('#btnToggleVocalComfort')?.addEventListener('click', () => {
@@ -2011,7 +2081,7 @@ export class LyricsChordsView extends Component {
 
       const ctx = chordEngine.getAudioContext();
       if (ctx && ctx.state === 'suspended') {
-        await ctx.resume();
+        await resumeAudio(ctx);
       }
 
       btnStrumPreview.classList.add('playing');

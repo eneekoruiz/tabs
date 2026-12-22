@@ -21,7 +21,7 @@ for (const width of [375, 768, 1440]) test('online karaoke stays in the song pag
   const bounds = await iframe.boundingBox();
   expect(bounds.width).toBeGreaterThanOrEqual(200);
   expect(bounds.height).toBeGreaterThanOrEqual(200);
-  const mic = await page.locator('#btnKaraokeMic').boundingBox();
+  const mic = await page.locator('#btnRibbonMic').boundingBox();
   expect(mic.y).toBeGreaterThanOrEqual(0);
   expect(mic.y + mic.height).toBeLessThanOrEqual(667);
   await expect(page.locator('#btnSingPlayPause')).toBeHidden();
@@ -85,7 +85,7 @@ test('recorded human voice gives free pitch while online karaoke does not invent
     await page.locator('#btnTryReadyKaraoke').click();
     await expect(page.locator('#onlineKaraokeIframe')).toBeVisible({timeout:30_000});
     await page.evaluate(async()=>{const {events}=await import('/src/core/EventBus.js');window.__humanFrames=[];events.on('vocalCoach:pitch',p=>window.__humanFrames.push(p.frequency));});
-    await page.locator('#btnKaraokeMic').click();
+    await page.locator('#btnRibbonMic').click();
     await expect.poll(()=>page.evaluate(()=>window.__humanFrames.length),{timeout:25_000}).toBeGreaterThan(30);
     const evidence=await page.evaluate(async()=>{const {vocalCoachEngine:e}=await import('/src/audio/VocalCoachEngine.js');const tracks=e.mediaStream.getTracks();return {samples:window.__humanFrames.length,stats:e.sessionStats,reference:e.referenceMode,target:e.targetNote,testing:Boolean(window.__IS_TESTING__),tracks:tracks.map(t=>t.readyState)};});
     expect(evidence.stats.totalSingingFrames).toBe(0);
@@ -97,4 +97,87 @@ test('recorded human voice gives free pitch while online karaoke does not invent
     await expect(page.locator('#onlineKaraokeIframe')).toHaveCount(0);
     await info.attach('real-voice-online.json',{body:JSON.stringify(evidence),contentType:'application/json'});
   } finally { await browser.close(); }
+});
+
+// Imita el iPhone con un vídeo sonando: el contexto está "interrupted" y resume() no
+// contesta nunca. El permiso tiene que pedirse igualmente, dentro del toque.
+const blockAudioLikeIOS = () => {
+  const Real = window.AudioContext;
+  window.__requests = [];
+  window.AudioContext = class extends Real {
+    get state() { return 'interrupted'; }
+    resume() { return new Promise(() => {}); }
+  };
+  navigator.mediaDevices.getUserMedia = async () => {
+    window.__requests.push(navigator.userActivation.isActive);
+    if (window.__denyMicrophone) throw new DOMException('Permission denied', 'NotAllowedError');
+    const context = new Real(), destination = context.createMediaStreamDestination();
+    const tone = context.createOscillator(); tone.connect(destination); tone.start();
+    return destination.stream;
+  };
+};
+
+test('the microphone button under the video asks for permission even when iOS never resumes the audio', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(blockAudioLikeIOS);
+  await page.route('https://**youtube**/**', route => route.abort());
+  await openOnline(page);
+  const button = page.locator('#btnRibbonMic'), label = page.locator('#singerPitchNoteLabel');
+  await expect(button).toBeVisible();
+  await expect(label).toContainText('Activa el micrófono');
+  const audit = await new AxeBuilder({ page }).include('#singStageWorkspace').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(audit.violations).toEqual([]);
+  await button.click();
+  expect(await page.evaluate(() => window.__requests)).toEqual([true]);
+  await expect(label).toContainText('Afinación libre', { timeout: 5000 });
+  await expect(page.locator('#singFreeNote')).toHaveText('A4');
+  await expect(button).toHaveAccessibleName('Parar micrófono');
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await button.click();
+  await expect(button).toHaveText('Activar micrófono');
+  await expect(page.locator('#singFreeNote')).toHaveText('—');
+});
+
+test('a blocked microphone says how to allow it, where the singer is looking, and can be retried', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(blockAudioLikeIOS);
+  await page.addInitScript(() => { window.__denyMicrophone = true; });
+  await page.route('https://**youtube**/**', route => route.abort());
+  await openOnline(page);
+  const button = page.locator('#btnRibbonMic'), label = page.locator('#singerPitchNoteLabel');
+  await button.click();
+  await expect(label).toContainText('Micrófono bloqueado');
+  // Se tiene que leer entero: antes salía cortado en el móvil.
+  expect(await label.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1)).toBe(true);
+  await expect(button).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.evaluate(() => { window.__denyMicrophone = false; });
+  await button.click();
+  await expect(label).toContainText('Afinación libre', { timeout: 5000 });
+});
+
+test('every tool that listens asks for the microphone before anything else', async ({ page }) => {
+  await page.addInitScript(blockAudioLikeIOS);
+  await page.goto('/tests/fixtures/audio-harness.html');
+  const results = await page.evaluate(async () => {
+    const { vocalCoachEngine } = await import('/src/audio/VocalCoachEngine.js');
+    const { pitchDetector } = await import('/src/audio/PitchDetector.js');
+    const { audioTranscriptionEngine } = await import('/src/audio/AudioTranscriptionEngine.js');
+    const out = {};
+    for (const [name, open, close] of [
+      ['karaoke', () => vocalCoachEngine.start(), () => vocalCoachEngine.stop()],
+      ['tuner', () => pitchDetector.start(), () => pitchDetector.stop()],
+      ['transcriber', () => audioTranscriptionEngine.startLiveRecording(), () => audioTranscriptionEngine.cancelRecording()],
+    ]) {
+      window.__requests.length = 0;
+      const pending = open();
+      // Sin haber esperado a nada todavía: Safari exige que la petición salga ya.
+      const askedAtOnce = window.__requests.length === 1;
+      const opened = await Promise.race([pending, new Promise(resolve => setTimeout(() => resolve('se queda esperando'), 4000))]);
+      close();
+      out[name] = { askedAtOnce, opened };
+    }
+    return out;
+  });
+  for (const name of ['karaoke', 'tuner', 'transcriber']) expect(results[name], name).toEqual({ askedAtOnce: true, opened: true });
 });

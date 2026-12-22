@@ -58,6 +58,9 @@ import { bandRoomTool } from './ui/tools/BandRoomTool.js';
 import { stageAutomationTool } from './ui/tools/StageAutomationTool.js';
 import './ui/KeyboardShortcuts.js';
 import { toast } from './ui/Toast.js';
+import { installAudioSession } from './audio/AudioSession.js';
+
+installAudioSession();
 
 function applyStoredTheme() {
   let theme = 'paper';
@@ -104,6 +107,9 @@ class AppV2 {
       await db.init();
 
       this.components.bottomNav = new BottomNav('#bottom-nav-container');
+      // Al principio y no al final: el arranque sigue cargando cosas durante segundos en un
+      // móvil lento, y volver aquí a «Explorar» sacaba de la canción a quien ya había abierto una.
+      this.components.bottomNav.setActiveTab('explore');
 
       this.components.homeView = new HomeViewV2('#explore-view-container');
       await this.components.homeView.loadExploreData();
@@ -147,8 +153,6 @@ class AppV2 {
       this.components.audioSync = new AudioSyncModal('#audio-sync-modal-container');
       this.components.exportModal = new ExportModal('#export-modal-container');
       this.components.gigMode = new GigMode('#gig-mode-container');
-
-      this.components.bottomNav.setActiveTab('explore');
 
       const alphaTabContainer = document.getElementById('alphatab');
       const scoreViewport = document.getElementById('score-viewport');

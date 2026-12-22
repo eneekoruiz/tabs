@@ -3,6 +3,7 @@ import { NOTE_FREQ } from '../tools/chord/ChordDefinitions.js';
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
 import { buildKaraokeTimeline, parseLrc, getKaraokeTempo } from './KaraokeTimeline.js';
 import { parseVocalReference } from './VocalReference.js';
+import { preparePlayback, resumeAudio } from './AudioSession.js';
 
 const bounded = (value, min, max, fallback = min) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
@@ -347,8 +348,10 @@ export class KaraokeBackingEngine {
             if (this.playing && this.mode === 'synth' && this.context.state !== 'running') this.pause();
           });
         }
-        await this.context.resume();
+        preparePlayback();
+        await resumeAudio(this.context);
         if (token !== this.transportGeneration) return false;
+        if (this.context.state !== 'running') throw Object.assign(new Error('El audio sigue bloqueado'), { name: 'NotAllowedError' });
         this.master.gain.value = this.volume;
         this.startedAt = this.context.currentTime;
         this.nextBeat = Math.ceil(this.position / this.getBeatMs());

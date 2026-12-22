@@ -9,6 +9,7 @@
  */
 
 import { events } from '../core/EventBus.js';
+import { closeMicrophone, openMicrophone, resumeAudio } from './AudioSession.js';
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
 
 export class AudioTranscriptionEngine {
@@ -125,11 +126,7 @@ export class AudioTranscriptionEngine {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new Error('La grabación de audio no está disponible en este navegador.');
     }
-    const audioCtx = this.getAudioContext();
-    await audioCtx.resume();
-    if (requestId !== this.requestId) return false;
-
-    const stream = await navigator.mediaDevices.getUserMedia({
+    const stream = await openMicrophone({
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
@@ -138,10 +135,15 @@ export class AudioTranscriptionEngine {
     });
 
     if (requestId !== this.requestId) {
-      stream.getTracks().forEach(track => track.stop());
+      closeMicrophone(stream);
       return false;
     }
     this.mediaStream = stream;
+    // El medidor va en su propio contexto: el de análisis está fijo a 44,1 kHz y el
+    // micrófono puede ir a otra frecuencia (en Firefox eso falla y en iOS se queda mudo).
+    const audioCtx = this.audioContextGetter ? this.getAudioContext() : this._openMeterContext();
+    this._releaseAudioUnlock = await resumeAudio(audioCtx);
+    if (requestId !== this.requestId) { closeMicrophone(stream); return false; }
     this.sourceNode = audioCtx.createMediaStreamSource(this.mediaStream);
     this.analyserNode = audioCtx.createAnalyser();
     this.analyserNode.fftSize = this.fftSize;
@@ -210,8 +212,18 @@ export class AudioTranscriptionEngine {
     }
   }
 
+  _openMeterContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.meterContext = new AudioCtx();
+    return this.meterContext;
+  }
+
   releaseCapture() {
-    this.mediaStream?.getTracks().forEach(track => track.stop());
+    this._releaseAudioUnlock?.();
+    this._releaseAudioUnlock = null;
+    if (this.mediaStream) closeMicrophone(this.mediaStream);
+    if (this.meterContext && this.meterContext.state !== 'closed') this.meterContext.close().catch(() => {});
+    this.meterContext = null;
     this.sourceNode?.disconnect();
     this.analyserNode?.disconnect();
     this.mediaStream = null;

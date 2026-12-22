@@ -4,6 +4,7 @@
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
 import { parseChord, STRING_TUNINGS } from '../tools/chord/ChordTheory.js';
 import { chordAtCell } from './PlayAlongModel.js';
+import { preparePlayback, resumeAudio } from '../audio/AudioSession.js';
 
 const LOOKAHEAD = 0.14;
 const TICK_MS = 25;
@@ -82,7 +83,12 @@ export class PlayAlongEngine {
   }
 
   setInstrument(instrument) { this.instrument = ['guitar', 'ukulele', 'piano'].includes(instrument) ? instrument : 'guitar'; }
-  setPattern(cells) { if (typeof cells === 'string' && cells.length) this.pattern = cells; }
+  setPattern(cells) {
+    if (typeof cells !== 'string' || !cells.length) return;
+    this.pattern = cells;
+    // En punteo el pulgar ya hace el bajo: el bajo eléctrico se calla para no embarrar.
+    this._patternPicks = /[BTP]/.test(cells);
+  }
   setCountIn(on) { this.countIn = Boolean(on); }
 
   setMix(partial) {
@@ -131,7 +137,8 @@ export class PlayAlongEngine {
   async play({ countIn = this.countIn } = {}) {
     if (!this.model || !this.model.totalCells) return;
     const ctx = this._context();
-    if (ctx.state !== 'running') await ctx.resume();
+    preparePlayback();
+    if (ctx.state !== 'running') await resumeAudio(ctx);
     if (this.isPlaying) return;
     let start = Math.floor(this.cursorCell);
     if (start >= this.model.totalCells) start = 0;
@@ -208,9 +215,11 @@ export class PlayAlongEngine {
     const beat = Math.floor(cell / meter.cellsPerBeat);
     const changed = slot && cell === slot.startCell && !slot.held;
     const stroke = this.pattern[cell % this.pattern.length];
+    const picking = stroke === 'B' || stroke === 'T' || stroke === 'P';
     if (chord && (stroke === 'D' || stroke === 'U')) this._strum(chord, stroke, time, cell === 0 ? 1 : stroke === 'D' ? 0.82 : 0.6);
+    else if (chord && picking) this._pick(chord, stroke, time, cell === 0 ? 1 : 0.8);
     else if (chord && changed && stroke === '.') this._strum(chord, 'D', time, 0.7); // un cambio nunca queda mudo
-    if (chord && onBeat) this._bassFor(chord, beat, meter, time);
+    if (chord && onBeat && !this._patternPicks) this._bassFor(chord, beat, meter, time);
     this._drumsFor(cell, meter, time);
     if (onBeat) this._click(time, cell === 0, 1);
   }
@@ -283,6 +292,31 @@ export class PlayAlongEngine {
     if (!spec) return [];
     const root = 48 + spec.rootPc;
     return [root, ...spec.intervals.slice(1, 4).map(iv => root + iv)];
+  }
+
+  /**
+   * Punteo: el pulgar alterna entre las dos cuerdas graves del acorde y los dedos
+   * tocan las agudas. Cada cuerda deja sonar la nota anterior hasta que se vuelve a
+   * pulsar esa misma cuerda, como en una guitarra real.
+   */
+  _pick(chord, stroke, time, velocity) {
+    const notes = this._stringNotes(chord);
+    if (!notes.length) return;
+    const lows = notes.slice(0, Math.min(2, notes.length));
+    const highs = notes.length > 3 ? notes.slice(-2) : notes.slice(-1);
+    const chosen = stroke === 'B' ? [lows[0]] : stroke === 'T' ? [lows[lows.length - 1]] : highs;
+    const kind = this.instrument === 'ukulele' ? 'ukulele' : 'guitar';
+    const level = (this.instrument === 'piano' ? 0.24 : 0.2) * velocity * (stroke === 'P' ? 0.85 : 1);
+    this._picked ||= new Map();
+    for (const midi of chosen) {
+      if (this.instrument === 'piano') { this._piano(midi, time, level); continue; }
+      const voice = stroke === 'P' ? 'treble' : 'bass';
+      const previous = this._picked.get(voice + midi % 12) || this._picked.get(voice);
+      try { previous?.gain.setTargetAtTime(0, time, 0.03); } catch { /* ya terminada */ }
+      const g = this._voice(this._ks(midi, kind), time + (Math.random() - 0.5) * 0.003, level * (0.92 + Math.random() * 0.16), this.buses.guitar, { cutoff: stroke === 'P' ? 5200 : 3800 });
+      this._picked.set(voice, g);
+      this._ringing.push(g);
+    }
   }
 
   _strum(chord, stroke, time, velocity) {
@@ -452,7 +486,8 @@ export class PlayAlongEngine {
   // Previsualiza un acorde al tocar su diagrama.
   async audition(chord) {
     const ctx = this._context();
-    if (ctx.state !== 'running') await ctx.resume();
+    preparePlayback();
+    if (ctx.state !== 'running') await resumeAudio(ctx);
     this._strum(chord, 'D', ctx.currentTime + 0.02, 0.9);
   }
 

@@ -134,20 +134,26 @@ We're just [Am]two lost souls swimming in a fish bowl, [G]year after year`,
     timeSignature: '4/4',
     tracksCount: 4,
     lyricsChords: `[Intro]
-[Bm] [A] [G] [F#7]
+[A] [D] [A] [D] [E]
 
 [Verse 1]
-[Bm]Aquí me tiene bien clavado, soltando las penas en un bar
-[A]Brindando por su amor
-[G]Aquí me tiene abandonado, bebiendo tequila pa' olvidar
-[F#7]Y sintiendo este dolor
+[A]Aquí me tiene bien [E]clavado, soltando las penas en un [F#m]bar
+Brindando por su [D]amor
+[A]Aquí me tiene [E]abandonado, bebiendo tequila pa' olvi[F#m]dar
+Y sintiendo este do[D]lor
+
+[Pre-Chorus]
+[A] [E] [F#m]
+[A] [D] [E]
+[C#m] [D]
+[C#m] [D] [E]
 
 [Chorus]
-[Bm]Estoy clavado, [A]estoy herido
-[G]Estoy ahogado en un [F#7]bar
-[Bm]Desesperado, [A]en el olvido
-[G]Estoy tan solo en el [F#7]mar`,
-    data: `\\title "Clavado en un Bar" \\artist "Mana" \\tempo 132 . :4 (2.5 4.4 4.3 3.2) :4 (0.5 2.4 2.3 2.2) :4 (3.6 2.5 0.4 0.3) :4 (2.6 4.5 2.4 3.3) |`,
+Estoy [A]clavado, estoy [C#m]herido
+[F#m]Estoy ahogado en un [D]bar
+[A]Desesperado, en el [C#m]olvido
+[F#m]Estoy ahogado en un [D]bar`,
+    harmonySource: 'Transcripción de LaCuerda.net (versión 3, La mayor)',
   },
   {
     title: 'Standby',
@@ -159,18 +165,25 @@ We're just [Am]two lost souls swimming in a fish bowl, [G]year after year`,
     timeSignature: '4/4',
     tracksCount: 4,
     lyricsChords: `[Intro]
-[Em] [C] [G] [D]
+[G] [D] [G] [C] [D] [Em]
 
 [Verse 1]
-[Em]Sintió calor en su mirada, le dijo: "[C]Ven, no temas nada"
-[G]Y se marcharon a la [D]orilla del río
-[Em]Pasó la noche en un instante, se despertó [C]muy sonriente
-[G]Y se miraron con los [D]ojos prendidos
+[C] [D]
+[Em] [D]
+[C] [D]
+[Em] [D]
+[C] [D]
+[Em] [D] [C]
 
 [Chorus]
-Y es que la [C]pena que [D]siento en el [Em]alma
-No la [C]cura nin[D]guna can[Em]ción`,
-    data: `\\title "Standby" \\artist "Extremoduro" \\tempo 110 . :4 (0.6 2.5 2.4 0.3) :4 (0.5 2.4 0.3 1.2) :4 (3.6 2.5 0.4 0.3) :4 (0.4 2.3 3.2 2.1) |`,
+[G] [D] [G]
+[C] [D] [Em]
+[G] [D] [G]
+[C] [D] [Em]
+
+[Outro]
+[Em] [D] [G]`,
+    harmonySource: 'Transcripciones de LaCuerda.net (1, 2 y corrección, Sol mayor)',
   },
   {
     title: 'La Flaca',
@@ -182,18 +195,22 @@ No la [C]cura nin[D]guna can[Em]ción`,
     timeSignature: '4/4',
     tracksCount: 3,
     lyricsChords: `[Intro]
-[Am] [G] [F] [E7]
+[Am] [E7] [D7] [C] [E7] [Am] [E7]
 
 [Verse 1]
-En la [Am]Habana casi no oscurece, la [G]noche se confunde con el día
-La [F]Flaca duerme de día y de [E7]noche camina
-En su [Am]cuerpo un vestido de seda, que se [G]pega a su piel de canela
-La [F]Flaca no tiene dueño, pero a [E7]todos entrega
+[Am] [E7] [D7]
+[C] [E7] [Am]
+[E7] [D7]
+[F] [E7]
+[F] [F#] [G]
+[Am] [E7]
 
 [Chorus]
-Por un [Am]beso de la Flaca daría lo [G]que fuera
-Por un [F]beso de ella, aunque sólo uno [E7]fuera`,
-    data: `\\title "La Flaca" \\artist "Jarabe de Palo" \\tempo 118 . :4 (0.5 2.4 2.3 1.2) :4 (3.6 2.5 0.4 0.3) :4 (1.6 3.5 3.4 2.3) :4 (0.6 2.5 0.4 1.3) |`,
+[F]Por un beso de la [G]Flaca daría lo que [Am]fuera
+Por un beso de [D7]ella, aunque [F]sólo uno fuera
+[G] [Am] [D7]
+[F] [F#] [G] [Am] [E7]`,
+    harmonySource: 'Transcripción de LaCuerda.net (versión 2, La menor)',
   },
   {
     title: 'Soldadito Marinero',
@@ -204,21 +221,22 @@ Por un [F]beso de ella, aunque sólo uno [E7]fuera`,
     tempo: 106,
     timeSignature: '4/4',
     tracksCount: 3,
-    lyricsChords: `[Intro]
-[G] [D] [Em] [C] [G] [D] [C] [D]
-
-[Verse 1]
-El [G]soldadito marinero co[D]noció a una sirena
-De e[Em]sas que dicen 'te quiero' si [C]ven la cartera llena
-E[G]ra una chica de barrio de [D]esas que cuando caminan
-Van ha[C]ciendo sonar las campanas de [D]todas las cantinas
+    lyricsChords: `[Verse 1]
+[A] [G] [D]
+[Bm] [D] [A]
+[G] [D]
+[Bm] [A] [D]
 
 [Chorus]
-Y des[G]pués de un invierno eterno, un ver[D]ano fatal
-Co[Em]rrer a toda prisa para [C]hacerte esperar
-Hay se[G]cretos en los canales y un [D]cadáver en el desván
-No te [C]fíes de las sirenas que te [D]van a embaucar`,
-    data: `\\title "Soldadito Marinero" \\artist "Fito & Fitipaldis" \\tempo 106 . :4 (3.6 2.5 0.4 0.3) :4 (0.4 2.3 3.2) :4 (0.5 2.4 2.3) :4 (3.5 2.4 0.3 1.2) |`,
+[G]Soldadito marinero conociste a una [D]sirena
+[Bm]De esas que dicen te quiero si ven la cartera [A]llena
+[G] [D]
+[Bm] [A] [D]
+
+[Outro]
+[G] [D] [A] [Bm]
+[G] [D]`,
+    harmonySource: 'Transcripción de LaCuerda.net (Re mayor)',
   },
   {
     title: 'De Musica Ligera',

@@ -943,14 +943,59 @@ details.workspace-disclosure,
 .btn-scorecard-done { background: transparent !important; color: var(--text-primary) !important; border: 1.5px solid var(--tc-ink) !important; box-shadow: none !important; }
 .btn-scorecard-done:hover { background: var(--bg-surface-hover) !important; }
 
-/* Karaoke online: el vídeo manda; de la pista solo queda la línea de afinación libre. */
-.tc-stage.uses-online-karaoke { grid-template-columns: minmax(0, 1fr) !important; }
-.tc-stage.uses-online-karaoke .tc-transport { display: contents !important; }
-.tc-stage.uses-online-karaoke .tc-transport-row { grid-row: 1; }
-.tc-stage.uses-online-karaoke .online-karaoke-player { grid-row: 2; }
-.tc-stage.uses-online-karaoke .tc-stage-main { grid-row: 3; }
-.tc-stage.uses-online-karaoke #btnSingRestart,
-.tc-stage.uses-online-karaoke .tc-transport-status p { display: none !important; }
+/* Karaoke online: el vídeo manda y debajo, pegada, la nota que cantas. No hay base que
+   controlar, así que el resto de los controles de canto sobra. */
+.tc-stage.uses-online-karaoke { grid-template-columns: minmax(0, 1fr) !important; gap: 12px !important; }
+.tc-stage.uses-online-karaoke .tc-transport,
+.tc-stage.uses-online-karaoke .tc-coach-tip { display: none !important; }
+.tc-stage.uses-online-karaoke .online-karaoke-player { grid-row: 1; }
+.tc-stage.uses-online-karaoke .tc-stage-main { grid-row: 2; border: 0; background: none; box-shadow: none; overflow: visible; }
+
+.online-karaoke-player { padding: 12px; border: 1px solid var(--tc-line); border-radius: 14px; background: var(--tc-card); }
+.online-karaoke-heading { gap: 12px; margin: 0 0 10px; }
+.online-karaoke-heading > div { min-width: 0; }
+.online-karaoke-heading strong { display: block; font: 600 1.05rem/1.2 var(--tc-serif); color: var(--tc-ink); }
+.online-karaoke-heading .online-karaoke-credit { margin: 2px 0 0; overflow: hidden; color: var(--tc-ink-3); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.online-karaoke-heading button {
+  display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+  border: 1px solid var(--tc-line-strong, var(--tc-line)); border-radius: 50%;
+  background: transparent; color: var(--tc-ink); cursor: pointer; touch-action: manipulation;
+}
+.online-karaoke-player iframe { aspect-ratio: 16 / 9; height: auto; min-height: 200px; max-height: max(200px, min(58vh, calc(100vh - 470px))); border-radius: 8px; background: #14110e; }
+.online-karaoke-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; margin-top: 6px; }
+.online-karaoke-player .online-karaoke-foot p { flex: 1 1 0; min-width: 0; margin: 0; color: var(--tc-ink-2); font-size: .85rem; line-height: 1.4; }
+.online-karaoke-foot a { flex: 0 0 auto; padding: 10px 0; color: var(--tc-pencil-ink, var(--tc-pencil)); font-size: .85rem; font-weight: 600; text-underline-offset: 3px; }
+.online-karaoke-note { margin: 10px 2px 0; color: var(--tc-ink-3); font-size: .82rem; line-height: 1.45; }
+
+.tc-free-note, .tc-cents { display: none; }
+.uses-online-karaoke .tc-voice-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "note label mic" "note cents mic" "note meter mic";
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px;
+  border: 0;
+  border-radius: 14px;
+}
+.uses-online-karaoke .ribbon-live-dot { display: none; }
+.uses-online-karaoke .tc-free-note { display: block; grid-area: note; min-width: 3.2ch; color: #f2ebdf; font: 600 2.1rem/1 var(--tc-serif); text-align: center; font-variant-numeric: tabular-nums; }
+.uses-online-karaoke .tc-voice-row .ribbon-status-label { grid-area: label; overflow: visible; color: #f2ebdf !important; font-size: .9rem !important; line-height: 1.35; white-space: normal; }
+.uses-online-karaoke .tc-voice-row .tc-mic-meter { grid-area: meter; width: 100%; }
+.uses-online-karaoke .tc-cents { display: block; position: relative; grid-area: cents; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgba(242, 235, 223, .16) 0 35%, rgba(233, 185, 73, .5) 35% 65%, rgba(242, 235, 223, .16) 65%); }
+.tc-cents i { position: absolute; top: -4px; left: 50%; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #f2ebdf; opacity: .35; transition: left 90ms linear, opacity 160ms; }
+.tc-cents.is-active i { opacity: 1; }
+.tc-cents.is-tuned i { background: #e9b949; }
+/* Sin micrófono no hay nota que enseñar: primero el botón y debajo para qué sirve. */
+.uses-online-karaoke .tc-voice-row:not(.is-listening) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mic" "label"; gap: 10px; }
+.uses-online-karaoke .tc-voice-row.has-problem:not(.is-listening) { grid-template-areas: "label" "mic"; }
+.uses-online-karaoke .tc-voice-row:not(.is-listening) :is(.tc-free-note, .tc-cents, .tc-mic-meter) { display: none; }
+@media (min-width: 700px) {
+  .uses-online-karaoke .tc-voice-row:not(.is-listening) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label mic"; }
+  .uses-online-karaoke .tc-voice-row.has-problem:not(.is-listening) { grid-template-areas: "label mic"; }
+  .uses-online-karaoke .tc-voice-row.is-listening { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 260px) 72px auto; grid-template-areas: "note label cents meter mic"; }
+}
+@media (prefers-reduced-motion: reduce) { .tc-cents i { transition: none; } }
 
 /* Avisos: una nota de papel, que haga salto de línea en móvil en vez de salirse. */
 .toast-container { max-width: min(92vw, 480px); }
@@ -1102,3 +1147,21 @@ body.theme-charcoal .toast, body.theme-amber .toast {
 .scorecard-coach-list li[data-kind="breath"] { border-left-color: var(--tc-blue, #234a73); }
 .scorecard-coach-list li[data-kind="good"] { border-left-color: #3d6b35; }
 .scorecard-coach-list li span { font-size: .88rem; color: var(--tc-ink-2, #4a4239); line-height: 1.4; }
+
+/* El micrófono del karaoke online se activa donde se mira al cantar. */
+.tc-voice-row .tc-ribbon-mic {
+  grid-area: mic;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid #f2ebdf;
+  border-radius: 10px;
+  background: #f2ebdf;
+  color: #1f1b16;
+  font: 600 .95rem/1 var(--tc-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tc-voice-row .tc-ribbon-mic.is-on { border-color: rgba(242, 235, 223, .4); background: transparent; color: #f2ebdf; }
+.tc-voice-row .tc-ribbon-mic:focus-visible { outline: 2px solid #e9b949; outline-offset: 2px; }
+.tc-voice-row .tc-ribbon-mic:disabled { opacity: .7; cursor: progress; }
+.tc-voice-row .tc-ribbon-mic[hidden] { display: none; }

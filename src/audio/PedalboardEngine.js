@@ -6,6 +6,7 @@
  */
 
 import { events } from '../core/EventBus.js';
+import { closeMicrophone, openMicrophone } from './AudioSession.js';
 
 export class PedalboardEngine {
   constructor() {
@@ -116,7 +117,7 @@ export class PedalboardEngine {
       throw new Error('getUserMedia no disponible en este entorno');
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
+    const stream = await openMicrophone({
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
@@ -126,7 +127,7 @@ export class PedalboardEngine {
     });
 
     if (requestId !== this.requestId) {
-      stream.getTracks().forEach(track => track.stop());
+      closeMicrophone(stream);
       return false;
     }
     this.mediaStream = stream;
@@ -155,7 +156,7 @@ export class PedalboardEngine {
     this.inputAnalyser?.disconnect();
     this.inputAnalyser = null;
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach(track => track.stop());
+      closeMicrophone(this.mediaStream);
       this.mediaStream = null;
     }
 

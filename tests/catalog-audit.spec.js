@@ -35,6 +35,8 @@ test('opening plain lyrics does not manufacture chords, score, BPM or extra save
   });
   await page.locator('#exploreSearchInput').fill(`${song.title} ${song.artist}`);
   await page.getByRole('button', { name: `Abrir ${song.title} de ${song.artist}`, exact: true }).first().click();
+  // La vista de la canción anterior también lleva ese aviso: hay que esperar a la nueva.
+  await expect.poll(() => page.evaluate(async () => (await import('/src/core/State.js')).state.get('activeSong')?.versionId)).toBe('repository-sheet');
   await expect(page.locator('.song-content-audit')).toContainText('No se añadirán acordes inventados');
   const stored = await page.evaluate(async () => {
     const { state } = await import('/src/core/State.js');

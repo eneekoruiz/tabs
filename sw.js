@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v7.0';
+const CACHE_NAME = 'tabs-chords-pro-v7.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -68,6 +68,7 @@ const ASSETS_TO_CACHE = [
   './src/ai/LocalPolyphonicTranscriber.js',
   './src/audio/AudioFeedback.js',
   './src/audio/AudioSyncEngine.js',
+  './src/audio/AudioSession.js',
   './src/audio/AudioTranscriptionEngine.js',
   './src/audio/GamificationEngine.js',
   './src/audio/GigRecorder.js',
@@ -828,6 +829,9 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/PitchLaneCanvas.js',
   './src/ui/PlayAlongView.js',
   './src/playalong/PlayAlongModel.js',
+  './src/playalong/RecordingTiming.js',
+  './src/data/catalog/PlayAlongTiming.js',
+  './src/data/catalog/PlayAlongFeel.js',
   './src/playalong/PlayAlongEngine.js',
   './src/ui/lyrics/SongAudioRecorder.js',
   './src/ui/lyrics/SongAutoScroller.js',
