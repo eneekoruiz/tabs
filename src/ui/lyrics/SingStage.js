@@ -13,6 +13,7 @@ import { BAND_STYLES } from '../../audio/band/BandStyles.js';
 import { buildKaraokeProviderSearch } from '../../data/OnlineKaraokeCatalog.js';
 import { extractYouTubeVideoId } from './YouTubeCompanion.js';
 import { OnlineKaraokePlayer } from './OnlineKaraokePlayer.js';
+import { LyricMarker } from './LyricMarker.js';
 import { PitchLaneCanvas } from './PitchLaneCanvas.js';
 import { SungLyrics } from './SungLyrics.js';
 import { SingMusicSheet, SingSettingsSheet } from './SingSheets.js';
@@ -56,6 +57,7 @@ export class SingStage {
     try { this.smartPause = localStorage.getItem(SMART_PAUSE_KEY) === 'true'; } catch { this.smartPause = false; }
     this.settings = new SingSettingsSheet(this);
     this.music = new SingMusicSheet(this);
+    this.marker = new LyricMarker(this);
     this.unsubs = [
       events.on('vocalCoach:pitch', pitch => this.heard(pitch)),
       events.on('vocalCoach:silence', () => this.heard(null)),
@@ -88,6 +90,7 @@ export class SingStage {
             <p id="singBaseStatus" role="status"></p>
             <button type="button" class="sing-link" id="btnSingMusic" aria-haspopup="dialog">Cambiar</button>
           </div>
+          <p class="sing-guess" id="singGuess" hidden><span></span> <button type="button" class="sing-link" id="btnMarkLyricsNow" aria-haspopup="dialog">Ponerla a tiempo</button></p>
           <p class="sing-error" id="karaokeBackingError" role="alert" hidden></p>
         </div>
 
@@ -171,6 +174,7 @@ export class SingStage {
     this.root.querySelector('[data-segmented="singBase"]').addEventListener('change', event => void this.setBase(event.target.value));
     on('#btnSingMusic', 'click', () => this.music.open());
     on('#btnSingSettings', 'click', () => this.settings.open());
+    on('#btnMarkLyricsNow', 'click', () => void this.marker.open());
     on('#btnSingKey', 'click', () => this.settings.open());
     on('#btnSingPlayPause', 'click', () => (this.playing || engine.starting ? this.pause() : void this.play()));
     on('#btnSingRestart', 'click', () => this.restart());
@@ -251,7 +255,7 @@ export class SingStage {
 
   /** Pone en pantalla lo que diga el motor. */
   sync() {
-    this.settings.sync(); this.music.sync();
+    this.settings.sync(); this.music.sync(); this.marker.sync();
     if (!this.mounted) return;
     const { engine, root, video } = this;
     const ready = engine.ready && !video;
@@ -273,6 +277,12 @@ export class SingStage {
     const error = this.$('#karaokeBackingError');
     error.hidden = !engine.error;
     put(error, engine.error);
+
+    // Con una grabación propia y sin tiempos, la letra va a ojo: se dice, y cómo arreglarlo.
+    const guess = this.$('#singGuess');
+    guess.hidden = !ready || engine.usesBand || engine.playing || !engine.timeline?.timingIsEstimated || !engine.words.length;
+    put(guess.firstElementChild, engine.seekingLyrics ? 'Buscando los tiempos de la letra…' : 'La letra avanza por cálculo.');
+    guess.lastElementChild.hidden = engine.seekingLyrics;
 
     this.showLyrics(ready);
     this.showSetup(ready);
@@ -412,6 +422,7 @@ export class SingStage {
   // ── Reloj ─────────────────────────────────────────────────────────────────
 
   frame(ms) {
+    if (this.marker.isOpen) { this.marker.tick(ms); return; }
     if (!this.mounted || this.video || !this.engine.ready || this.previewing) return;
     this.lyrics.update(ms, { playing: this.playing });
     this.showTime();
@@ -506,6 +517,7 @@ export class SingStage {
 
   finished() {
     this.pause();
+    if (this.marker.isOpen) { this.marker.finished(); return; }
     if (this.heardEnough) this.showSummary();
     this.sync();
   }
@@ -519,7 +531,7 @@ export class SingStage {
 
   /** Para todo: se sale de cantar o de la canción. */
   stop() {
-    this.settings.close(); this.music.close();
+    this.settings.close(); this.music.close(); void this.marker.close();
     this.rest();
     vocalCoachEngine.setTargetNote(null);
     this.micProblem = ''; this.tip = null;

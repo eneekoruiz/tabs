@@ -180,6 +180,8 @@ export class SingMusicSheet extends SingSheet {
         ${stepper({ label: 'La letra entra', name: 'offset', down: ['btnLyricsEarlier', 'Adelantar la letra'], up: ['btnLyricsLater', 'Retrasar la letra'], value: 'karaokeOffset' })}
       </div>
       <div class="song-action-list">
+        ${engine.timingFrom !== 'pack' && engine.words.length ? row('btnMarkLyrics', 'metronome', 'Marcar la letra mientras suena') : ''}
+        ${engine.timingFrom === 'marks' ? row('btnForgetMarks', 'undo', 'Olvidar mis marcas') : ''}
         ${row(own ? 'btnReplaceOriginal' : 'btnImportKaraokeBacking', 'file', own ? 'Elegir otra grabación' : 'Elegir otro archivo')}
         ${row('btnImportKaraokeLyrics', 'note', 'Poner una letra con tiempos (.lrc)')}
         ${row('btnImportVocalReference', 'chart', 'Poner una melodía para puntuar (UltraStar)')}
@@ -199,6 +201,8 @@ export class SingMusicSheet extends SingSheet {
     this.on('#btnLyricsEarlier', 'click', offset(-100));
     this.on('#btnLyricsLater', 'click', offset(100));
     for (const [button, input] of [['btnImportKaraokeBacking', 'karaokeBackingFile'], ['btnReplaceOriginal', 'originalSongFile'], ['btnImportKaraokeLyrics', 'karaokeLyricsFile'], ['btnImportVocalReference', 'vocalReferenceFile']]) this.on(`#${button}`, 'click', () => this.leaveTo(() => stage.pick(input)));
+    this.on('#btnMarkLyrics', 'click', () => this.leaveTo(() => void stage.marker.open()));
+    this.on('#btnForgetMarks', 'click', () => this.leaveTo(async () => { if (await engine.saveMarks(null)) stage.reload(); }));
     this.on('#btnRemoveKaraokeBacking', 'click', () => this.leaveTo(async () => { if (await engine.removeFile()) { stage.reload(); toast.show('Borrada. Los tiempos de la letra se conservan.'); } }));
     if (!engine.usesBand) void this.findReferences();
   }
@@ -236,7 +240,8 @@ export class SingMusicSheet extends SingSheet {
     const { offsetMs } = engine;
     this.put('offset', offsetMs ? seconds(Math.abs(offsetMs)) : 'A tiempo', offsetMs > 0 ? 'más tarde' : offsetMs < 0 ? 'antes' : '');
     const { song } = this.stage;
-    const lyrics = engine.timeline?.timingIsEstimated ? 'La letra avanza por cálculo: con un archivo .lrc iría exacta.'
+    const lyrics = engine.timeline?.timingIsEstimated ? 'La letra avanza por cálculo: márcala o pon un archivo .lrc y va exacta.'
+      : engine.timingFrom === 'marks' ? `La letra va como la has marcado${engine.fitted ? ', arrimada a la voz de la grabación' : ''}.`
       : engine.timingFrom === 'net' ? (engine.fitted ? 'La letra es de LRCLIB y está colocada escuchando tu grabación.' : 'La letra y sus tiempos son de LRCLIB: si tu versión es otra, ajústala arriba.')
         : 'La letra lleva sus tiempos.';
     const melody = !engine.notes.length ? 'Sin melodía: se ve tu nota, pero no se puntúa.'

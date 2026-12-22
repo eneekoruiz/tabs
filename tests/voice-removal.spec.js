@@ -118,6 +118,63 @@ test('your recording gets its lyrics in time and the melody it sings, measured a
   await expect(page.locator('#karaokeTimingNote')).toContainText('puede haber alguna mal');
 });
 
+test('a song nobody has timed: tap each line while it plays and the lyrics follow', async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = 'jonathan-coulton-furry-old-lobster';
+  await openVoiceless(page, { title: 'Sin tiempos', lyricsChords: Array.from({ length: 12 }, (_, i) => `Esta es la línea número ${i + 1}`).join('\n') });
+  await page.locator('#originalSongFile').setInputFiles(path.resolve(`assets/practice/${id}/original.mp3`));
+  await expect(page.locator('#btnSingPlayPause')).toBeEnabled({ timeout: 90_000 });
+  await expect(page.locator('#singGuess')).toContainText('avanza por cálculo');
+  await page.locator('#btnMarkLyricsNow').click();
+  const marker = page.locator('#lyricMarker'), pad = page.locator('#btnMark');
+  await expect(marker).toBeVisible();
+  await expect(pad).toContainText('Empezar');
+  await expect(page.locator('#btnMarkerSave')).toBeDisabled();
+  expect((await new AxeBuilder({ page }).include('#lyricMarker').analyze()).violations).toEqual([]);
+  await pad.click();
+  await expect(pad).toContainText('Ahora');
+  expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.sing.engine.guide), 'suena con su voz: sin oírla no se sabe cuándo entra').toBe(true);
+
+  // Quien toca llega siempre un cuarto de segundo tarde. Se salta de línea en línea para no oírla entera.
+  const starts = await page.evaluate(async pack => {
+    const { parseVocalReference } = await import('/src/audio/VocalReference.js');
+    const { lyricCues } = parseVocalReference(await (await fetch(`/assets/practice/${pack}/reference.txt`)).text(), { normalizeLegacyOctave: true });
+    const { engine } = window.__ACTIVE_LYRICS_VIEW__.sing, button = document.querySelector('#btnMark');
+    const some = lyricCues.map(cue => cue.startTime).filter((at, i) => i % 4 === 0).slice(0, 7);
+    for (const at of some) {
+      engine.seek(at - 500);
+      await new Promise(resolve => { const look = () => (engine.lyricTimeMs >= at + 250 ? resolve() : requestAnimationFrame(look)); look(); });
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'touch' }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    }
+    return some;
+  }, id);
+  await expect(page.locator('#markerCount')).toHaveText('7 de 12 líneas');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('#markerCount')).toHaveText('6 de 12 líneas');
+  // Un estribillo que se repite: la línea que viene es otra vez la segunda.
+  const words = await marker.locator('.sing-line span').allTextContents();
+  await marker.locator('.sing-line').nth(1).click();
+  await expect(marker.locator('[aria-current]')).toContainText(words[1]);
+  await page.evaluate(at => window.__ACTIVE_LYRICS_VIEW__.sing.engine.seek(at), starts[6] + 200);
+  await page.keyboard.press('Space');
+  await page.locator('#btnMarkerSave').click();
+  await expect(marker).toBeHidden();
+  await expect(page.locator('#singGuess')).toBeHidden();
+
+  const lines = await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.sing.engine.timeline.lyricLines.slice(0, 7));
+  expect(lines.map(line => line.text)).toEqual([...words.slice(0, 6), words[1]]);
+  // Se tocó 250 ms tarde: lo normal es que quede a menos de la mitad, y ninguna peor que como se tocó.
+  const off = lines.slice(0, 6).map((line, i) => Math.abs(line.startTime - starts[i])).sort((a, b) => a - b);
+  expect(off[3], off.join(' ')).toBeLessThan(125);
+  expect(off[5], off.join(' ')).toBeLessThan(260);
+  expect(await page.evaluate(() => { const { engine } = window.__ACTIVE_LYRICS_VIEW__.sing; return [engine.guide, engine.currentTimeMs, engine.playing]; })).toEqual([false, 0, false]);
+  await openSingMusic(page);
+  await expect(page.locator('#karaokeTimingNote')).toContainText('como la has marcado');
+  await page.locator('#btnForgetMarks').click();
+  await expect(page.locator('#singGuess')).toBeVisible();
+});
+
 test('leaving halfway keeps the song and offers to finish', async ({ page }) => {
   test.setTimeout(90_000);
   await openVoiceless(page);

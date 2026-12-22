@@ -14,13 +14,14 @@ const alike = (a, b) => { const [x, y] = [plain(a), plain(b)]; return Boolean(x 
 /**
  * @param {{title:string, artist:string}} song
  * @param {number} [seconds] lo que dura la grabación: de las versiones que haya se elige la más parecida
- * @returns {Promise<{source:string, id:number, seconds:number, lines:Array<{startTime:number,duration:number,text:string}>}|null>}
- *   null si no la tiene; si no se ha podido preguntar, falla
+ * @returns {Promise<{source:string, id:number, seconds:number, lines:Array<{startTime:number,duration:number,text:string}>, text?:string[]}|null>}
+ *   `text`, la letra entera cuando la tienen sin tiempos. null si no la tienen; si no se ha podido preguntar, falla
  */
 export async function findSyncedLyrics({ title, artist } = {}, seconds = 0, { timeoutMs = 8000, request = (...args) => fetch(...args) } = {}) {
   if (!title || !artist) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let untimed = null;
   try {
     for (const name of new Set([title, short(title)])) {
       if (!name) continue;
@@ -28,12 +29,16 @@ export async function findSyncedLyrics({ title, artist } = {}, seconds = 0, { ti
       if (!answer.ok) throw new Error(`LRCLIB: ${answer.status}`);
       const list = await answer.json();
       const far = item => (seconds && item.duration ? Math.abs(item.duration - seconds) : 0);
-      const found = (Array.isArray(list) ? list : [])
-        .filter(item => item?.syncedLyrics && !item.instrumental && alike(short(item.trackName), name) && alike(item.artistName, artist))
-        .sort((a, b) => far(a) - far(b))[0];
-      if (!found) continue;
-      try { return { source: 'LRCLIB', id: found.id, seconds: found.duration || 0, lines: parseLrc(found.syncedLyrics, (found.duration || 0) * 1000) }; } catch { /* sin un solo tiempo legible: como si no estuviera */ }
+      const versions = (Array.isArray(list) ? list : [])
+        .filter(item => item && !item.instrumental && alike(short(item.trackName), name) && alike(item.artistName, artist))
+        .sort((a, b) => far(a) - far(b));
+      for (const { id, duration, syncedLyrics, plainLyrics } of versions) {
+        const found = { source: 'LRCLIB', id, seconds: duration || 0, lines: [] };
+        if (syncedLyrics) try { return { ...found, lines: parseLrc(syncedLyrics, found.seconds * 1000) }; } catch { /* sin un solo tiempo legible: la siguiente versión */ }
+        const text = String(plainLyrics || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        if (!untimed && text.length > 1) untimed = { ...found, text };
+      }
     }
-    return null;
+    return untimed;
   } finally { clearTimeout(timer); }
 }

@@ -18,7 +18,7 @@ import { BandPlayer } from './band/BandPlayer.js';
 import { bandModel, bandTimeline } from './band/BandSong.js';
 import { fetchTiming, measuredModel, storedTiming } from '../playalong/SongTiming.js';
 import { findSyncedLyrics } from '../data/SyncedLyrics.js';
-import { fitLines } from './voice/LyricSync.js';
+import { fitLines, snapLines } from './voice/LyricSync.js';
 import { notesWithin } from './voice/VoiceAnalysis.js';
 import { voiceJobs } from './voice/VoiceJobs.js';
 import { canRemoveVoice } from './voice/VoiceRemover.js';
@@ -30,9 +30,11 @@ const VOLUME = 0.65;
 const MIX_KEY = 'tc_band_mix';
 const DIP_KEY = 'tc_voice_dip';
 
+const WORDS = /[\p{L}\p{N}]/u;
+
 /** Las notas de otra versión, movidas con la línea a la que pertenecen. */
 function moveNotes(notes, from, to) {
-  const sung = from.filter(line => /[\p{L}\p{N}]/u.test(line.text));
+  const sung = from.filter(line => WORDS.test(line.text));
   let i = 0, ends = 0;
   return notes.map(note => {
     while (i + 1 < sung.length && sung[i + 1].startTime <= note.startTime + 60) i += 1;
@@ -173,7 +175,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, loading: true, error: '',
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, seekingLyrics: false, loading: true, error: '',
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -214,30 +216,68 @@ export class KaraokeBackingEngine {
    */
   readRecording() {
     const { song, record } = this;
-    const pack = Boolean(song?.practicePackId);
+    // En una canción preparada los tiempos son exactos, salvo que se haya puesto otra grabación.
+    const pack = Boolean(song?.practicePackId) && !(this.base === 'voiceless' && record?.original?.blob);
     const heard = this.base === 'voiceless' && !pack ? record?.voiceless : null;
+    const activity = heard?.activity ? Float32Array.from(heard.activity, value => value / 255) : null;
+    const { [this.base]: marks, ...others } = record?.marks || {};
+    // Lo marcado a mano vale para la grabación en la que se marcó. A otra le sirve de punto de partida.
+    const mine = marks && this.media && Math.abs(marks.durationMs - this.durationMs) < 1500 ? marks.lines : null;
     const own = song?.lyricCues?.length ? song.lyricCues : null;
-    const given = own || record?.cues?.lines || [];
-    const fit = given.length && heard?.activity ? fitLines(given, Float32Array.from(heard.activity, value => value / 255)) : null;
-    this.fitted = Boolean(fit && fit.sure > .7);
-    this.timingFrom = pack ? 'pack' : own ? 'own' : given.length ? 'net' : '';
-    const lines = this.fitted ? fit.lines : given.filter(line => line.text);
-    const written = song?.vocalMelody || [];
-    this.notes = !song || this.usesBand ? [] : !written.length ? notesWithin(heard?.notes || [], lines) : this.fitted ? moveNotes(written, given, lines) : written;
+    const net = record?.cues?.lines?.length ? record.cues.lines : null;
+    const given = own || net || Object.values(others).find(Boolean)?.lines || [];
+    const fit = !mine && given.length && activity ? fitLines(given, activity) : null;
+    this.fitted = Boolean(mine ? activity : fit && fit.sure > .7);
+    this.timingFrom = mine ? 'marks' : pack ? 'pack' : given === net ? 'net' : given.length ? 'own' : '';
+    const lines = mine ? (activity ? snapLines(mine, activity) : mine) : this.fitted ? fit.lines : given.filter(line => line.text);
+    const written = song?.vocalMelody || [], from = mine ? own || [] : given;
+    const heardNotes = () => notesWithin(heard?.notes || [], lines);
+    if (!song || this.usesBand) this.notes = [];
+    else if (!written.length) this.notes = heardNotes();
+    else if (!mine && !this.fitted) this.notes = written;
+    // Una melodía escrita para otra versión se mueve con sus líneas; si no son las mismas, valen más las que se oyen.
+    else this.notes = from.filter(line => WORDS.test(line.text)).length === lines.length ? moveNotes(written, from, lines) : heardNotes();
     // Sin tiempos, la letra avanza al ritmo medido de la canción.
     this.recordingLine = lines.length || !this.model ? buildKaraokeTimeline({ ...song, lyricCues: lines, vocalMelody: this.notes }) : bandTimeline(measuredModel(song));
   }
 
+  /** Las líneas que se cantan en una grabación, en orden: con las de la hoja no siempre está la letra entera. */
+  get words() {
+    const { recordingLine, record } = this;
+    const lines = recordingLine?.timingIsEstimated && record?.cues?.text?.length ? record.cues.text : (recordingLine?.lyricLines || []).map(line => line.text);
+    return lines.filter(text => WORDS.test(text));
+  }
+
+  /**
+   * Guarda los tiempos marcados a mano sobre la grabación abierta, o los olvida.
+   * @param {Array<{startTime:number, duration:number, text:string}>|null} lines
+   */
+  async saveMarks(lines) {
+    if (!this.song || this.usesBand || !this.media) return false;
+    const { song } = this;
+    const marks = { ...this.record?.marks, [this.base]: lines?.length ? { durationMs: Math.round(this.durationMs), lines } : null };
+    try { await this.store.updateSettings(song, { marks }); }
+    catch { this.error = 'No se han podido guardar los tiempos. Vuelve a intentarlo.'; this.notify(); return false; }
+    if (this.song !== song) return true;
+    this.error = '';
+    this.record = { ...this.record, marks };
+    this.readRecording();
+    this.notify();
+    return true;
+  }
+
   /** De dónde salen las notas que se puntúan: escritas a mano, o de la voz de la propia grabación. */
-  get melodyIsHeard() { return this.notes.length > 0 && !this.song?.vocalMelody?.length; }
+  get melodyIsHeard() { return this.notes.length > 0 && this.notes[0].text === ''; }
 
   /** Busca los tiempos de la letra para la grabación abierta, si no los trae y hay conexión. */
   async seekLyrics() {
     const { song, record } = this;
     if (this.usesBand || !this.media || !song || song.lyricCues?.length || song.practicePackId || record?.cues || this.asked === song || globalThis.navigator?.onLine === false) return false;
     this.asked = song;
+    this.seekingLyrics = true;
+    this.notify();
     let cues;
-    try { cues = await this.findLyrics(song, this.durationMs / 1000) || { lines: [] }; } catch { return false; }
+    try { cues = await this.findLyrics(song, this.durationMs / 1000) || { lines: [] }; } catch { return false; } finally { if (this.song === song) { this.seekingLyrics = false; this.notify(); } }
     await this.store.updateSettings(song, { cues }).catch(() => {});
     if (this.song !== song) return false;
     this.record = { ...this.record, cues };
@@ -262,7 +302,6 @@ export class KaraokeBackingEngine {
     const rate = Number(record.rate) || (Number(record.tempoBpm) ? record.tempoBpm / getKaraokeTempo(song.tempo) : 1);
     this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
     this.base = this.preferredBase(record);
-    this.readRecording();
   }
 
   /** La que se eligió la última vez; si no, lo que haya grabado, y si no hay nada, la banda. */
@@ -278,12 +317,12 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     this.offsetMs = this.base === 'karaoke' ? bounded(this.record?.offsetMs, -600000, 600000, 0) : bounded(this.record?.offsets?.[this.base], -600000, 600000, 0);
     const { take } = this;
-    this.readRecording();
-    if (!take) return;
+    if (!take) { this.readRecording(); return; }
     const media = await this.prepareMedia(take.blob);
     if (token !== this.generation || this.take?.blob !== take.blob) { this.releaseMedia(media); return; }
     this.media = media;
     this.attachMedia();
+    this.readRecording();
     void this.seekLyrics();
   }
 
@@ -490,6 +529,8 @@ export class KaraokeBackingEngine {
       this.base = 'karaoke';
       this.offsetMs = 0;
       this.attachMedia();
+      this.readRecording();
+      void this.seekLyrics();
       return true;
     } catch (error) {
       if (token === this.generation && error.name !== 'AbortError') {

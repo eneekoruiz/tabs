@@ -60,8 +60,7 @@ export function fitLines(lines, activity) {
   const sum = new Float32Array(count + 1);
   for (let t = 0; t < count; t++) sum[t + 1] = sum[t] + activity[t];
   const within = (from, to) => sum[Math.max(0, Math.min(count, to))] - sum[Math.max(0, Math.min(count, from))];
-  const rise = new Float32Array(count);
-  for (let t = 0; t < count; t++) rise[t] = (within(t, t + 5) - within(t - 5, t)) / 5;
+  const rise = climbs(activity);
 
   // Apartarse de lo que decía la letra cuesta. Un salto (un solo que en esta versión no está) tiene un tope.
   const strict = 2.2, top = 3.2, near = Math.ceil(top / strict / STEP);
@@ -109,10 +108,7 @@ export function fitLines(lines, activity) {
   let good = 0;
   const placed = plan.map((item, i) => {
     const from = places[i], limit = i + 1 < plan.length ? places[i + 1] : Math.min(count, from + Math.round(item.said * 2 / STEP));
-    // Se deja de cantar donde calla la voz antes de la línea siguiente.
-    let end = limit;
-    while (end > from + 4 && activity[end - 1] < SINGING) end--;
-    const long = Math.min(limit - from, Math.round(item.said / STEP));
+    const end = hush(activity, from, limit), long = Math.min(limit - from, Math.round(item.said / STEP));
     if (long > 0 && within(from, from + long) / long > .5) good += 1;
     return { startTime: Math.round(entry(activity, from) * STEP * 1000), duration: Math.max(250, Math.round((end - from) * STEP * 1000)), text: item.text };
   });
@@ -122,6 +118,50 @@ export function fitLines(lines, activity) {
     if (next) line.duration = Math.max(50, Math.min(line.duration, next.startTime - line.startTime));
   });
   return { lines: placed, sure: good / placed.length };
+}
+
+/**
+ * Arrima a la voz unas líneas marcadas a mano sobre esta misma grabación. Quien marca se retrasa, y
+ * siempre más o menos lo mismo: se mide cuánto y se busca la entrada de la voz ahí cerca. Con toques
+ * simulados sobre 37 canciones, un retraso de 250 ms se queda en 60.
+ * @param {Array<{startTime:number, text:string}>} lines
+ * @param {Float32Array} activity de `voiceActivity`
+ */
+export function snapLines(lines, activity) {
+  const count = activity.length, rise = climbs(activity);
+  /** La entrada más clara entre `at − before` y `at + after` segundos. */
+  const look = (at, before, after, cost) => {
+    let best = -Infinity, found = null;
+    for (let t = Math.max(0, Math.ceil(at - before / STEP)); t <= Math.min(count - 1, at + after / STEP); t++) {
+      const score = rise[t] - Math.abs(t - at) * STEP * cost;
+      if (rise[t] > .35 && score > best) { best = score; found = t; }
+    }
+    return found;
+  };
+  const marks = lines.map(line => line.startTime / 1000 / STEP);
+  const lags = marks.flatMap(at => { const t = look(at, .7, .25, .9); return t === null ? [] : [at - t]; }).sort((a, b) => a - b);
+  const lag = lags.length > 3 ? lags[lags.length >> 1] : .1 / STEP;
+  const places = [];
+  marks.forEach((mark, i) => { const at = mark - lag, t = look(at, .4, .4, 2.4); places.push(Math.max(i ? places[i - 1] + 1 : 0, t === null ? at : entry(activity, t))); });
+  return lines.map((line, i) => {
+    const limit = Math.floor(places[i + 1] ?? Math.min(count, places[i] + Math.max(4, line.duration / 1000 / STEP)));
+    return { ...line, startTime: Math.round(places[i] * STEP * 1000), duration: Math.max(50, Math.round((hush(activity, Math.ceil(places[i]), limit) - places[i]) * STEP * 1000)) };
+  });
+}
+
+/** Se deja de cantar donde calla la voz antes de la línea siguiente. */
+function hush(activity, from, limit) {
+  let end = limit;
+  while (end > from + 4 && activity[end - 1] < SINGING) end--;
+  return end;
+}
+
+/** Cuánto sube la voz en cada momento: lo que se canta en el cuarto de segundo de después menos en el de antes. */
+function climbs(activity) {
+  const count = activity.length, sum = new Float32Array(count + 1), out = new Float32Array(count);
+  for (let t = 0; t < count; t++) sum[t + 1] = sum[t] + activity[t];
+  for (let t = 0; t < count; t++) out[t] = (sum[Math.min(count, t + 5)] - 2 * sum[t] + sum[Math.max(0, t - 5)]) / 5;
+  return out;
 }
 
 /** El instante en que entra la voz alrededor de `from`, entre dos medidas. */

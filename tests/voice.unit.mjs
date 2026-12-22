@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { canRemoveVoice, removeVoice, VOICE_RATE } from '../src/audio/voice/VoiceRemover.js';
 import { VoiceJobs, studyVoice } from '../src/audio/voice/VoiceJobs.js';
 import { listen, notesWithin, sungNotes } from '../src/audio/voice/VoiceAnalysis.js';
-import { fitLines } from '../src/audio/voice/LyricSync.js';
+import { fitLines, snapLines } from '../src/audio/voice/LyricSync.js';
 import { findSyncedLyrics } from '../src/data/SyncedLyrics.js';
 import { KaraokeBackingEngine } from '../src/audio/KaraokeBackingEngine.js';
 import { karaokeSongKey } from '../src/data/KaraokeBackingStore.js';
@@ -145,8 +145,8 @@ test('silence stays silent', { timeout: 60000 }, async () => {
 
 // ── La cola ──────────────────────────────────────────────────────────────────
 const tracks = [{ title: 'Una', artist: 'A' }, { title: 'Dos', artist: 'B' }, { title: 'Tres', artist: 'C' }];
-function bench({ full = false, study = async () => ({ notes: [], activity: new Uint8Array(10) }), findLyrics = async () => null } = {}) {
-  const running = [], saved = new Map(), events = [];
+function bench({ full = false, study = async () => ({ notes: [], activity: new Uint8Array(10) }), findLyrics = async () => null } = {}, saved = new Map()) {
+  const running = [], events = [];
   const store = {
     updateSettings: async (place, settings) => { if (full && settings.voiceless) throw new DOMException('lleno', 'QuotaExceededError'); const key = karaokeSongKey(place); saved.set(key, { ...saved.get(key), ...settings }); },
     get: async place => saved.get(karaokeSongKey(place)), getLegacy: async () => null, put: async () => {}, close() {},
@@ -186,8 +186,8 @@ test('a song that fails or does not fit does not stop the next one', async () =>
 });
 
 // ── En la pantalla de cantar ─────────────────────────────────────────────────
-function studio(t, options) {
-  const all = bench(options);
+function studio(t, options, saved) {
+  const all = bench(options, saved);
   const engine = new KaraokeBackingEngine({ store: all.store, jobs: all.jobs, findLyrics: all.findLyrics });
   engine.prepareMedia = async blob => ({ url: 'blob:prueba', audio: { currentTime: 0, duration: 200, volume: 1, paused: true, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; }, removeAttribute() {}, load() {}, blob } });
   t.after(() => engine.destroy());
@@ -330,6 +330,19 @@ test('lyrics timed for another version land where this one is sung', () => {
   check(verse.map((line, i) => ({ ...line, startTime: line.startTime + (i % 2 ? 250 : -250) })), 'marcada a ojo');
 });
 
+test('lines tapped late and unevenly land where the voice comes in, and end where it stops', () => {
+  const activity = voiceOf(verse, 90), late = [310, 220, 400, 280, 350, 190, 330, 260];
+  const marks = verse.map((line, i) => ({ ...line, startTime: line.startTime + late[i % late.length], duration: 4000 }));
+  snapLines(marks, activity).forEach((line, i) => {
+    assert.equal(line.text, verse[i].text);
+    assert.ok(Math.abs(line.startTime - verse[i].startTime) <= 100, `línea ${i}: ${line.startTime} y es ${verse[i].startTime}`);
+    assert.ok(Math.abs(line.duration - 3000) <= 160, `línea ${i} dura ${line.duration}`);
+  });
+  // Donde no se oye ninguna entrada, vale lo que se tocó.
+  const [quiet] = snapLines([{ startTime: 5000, duration: 900, text: 'hablada' }], new Float32Array(400));
+  assert.ok(Math.abs(quiet.startTime - 4900) <= 50, String(quiet.startTime));
+});
+
 test('silences in the lyrics are not lines, and too little to go on gives nothing', () => {
   const given = verse.flatMap(line => [line, { startTime: line.startTime + 3100, text: '♪' }]);
   const { lines } = fitLines(given, voiceOf(verse, 90));
@@ -357,6 +370,12 @@ test('the synced lyrics are those of the closest version of that song and artist
   assert.equal(asked.length, 2, 'prueba también sin el apellido del disco');
   assert.equal(await findSyncedLyrics({ title: 'Mía' }), null, 'sin artista no se pregunta');
   await assert.rejects(findSyncedLyrics({ title: 'A', artist: 'B' }, 0, { request: async () => ({ ok: false, status: 500 }) }));
+});
+
+test('lyrics that nobody has timed come whole, to be marked by hand', async () => {
+  const list = [{ id: 1, trackName: 'Mía', artistName: 'Yo', duration: 180, plainLyrics: 'Una\n\nOtra\r\nY otra' }, { id: 2, trackName: 'Mía', artistName: 'Yo', duration: 240, syncedLyrics: '', plainLyrics: 'No' }];
+  const found = await findSyncedLyrics({ title: 'Mía', artist: 'Yo' }, 181, { request: async () => ({ ok: true, json: async () => list }) });
+  assert.equal(found.id, 1); assert.deepEqual(found.lines, []); assert.deepEqual(found.text, ['Una', 'Otra', 'Y otra']);
 });
 
 const heard = { study: async () => ({ notes: verse.map(line => ({ startTime: line.startTime + 200, duration: 400, midi: 62, text: '' })), activity: Uint8Array.from(voiceOf(verse, 200), v => v * 255) }) };
@@ -398,6 +417,22 @@ test('lyrics that arrive while singing wait for the pause', async t => {
   const before = engine.timeline; answer({ source: 'LRCLIB', id: 3, seconds: 200, lines: shifted(0) }); await tick(5);
   assert.equal(engine.timeline, before); engine.pause();
   assert.equal(engine.timeline.lyricLines.length, verse.length); assert.equal(engine.fitted, false, 'sin voz que escuchar se usan tal cual');
+});
+
+test('lines marked by hand are for that recording, and can be forgotten', async t => {
+  const { engine, running, saved } = studio(t, { ...heard, findLyrics: async () => ({ source: 'LRCLIB', id: 4, seconds: 200, lines: [], text: verse.map(line => line.text) }) });
+  const track = { title: 'A mano', ...lyrics };
+  await engine.loadSong(track);
+  await engine.stripVoice(mine()); await tick(); running[0].finish(); await until(() => engine.ready);
+  assert.equal(engine.timeline.timingIsEstimated, true); assert.deepEqual(engine.words, verse.map(line => line.text), 'la letra entera, no la de la hoja');
+  assert.equal(await engine.saveMarks(shifted(300)), true);
+  assert.equal(engine.timingFrom, 'marks'); assert.equal(engine.timeline.timingIsEstimated, false); assert.equal(engine.notes.length, verse.length);
+  engine.timeline.lyricLines.forEach((line, i) => assert.ok(Math.abs(line.startTime - verse[i].startTime) <= 100, `${i}: ${line.startTime}`));
+  // Se conservan al volver a abrir la canción, y otra grabación con otra duración no los usa.
+  const again = studio(t, {}, saved).engine; await again.loadSong(track);
+  assert.equal(again.timingFrom, 'marks');
+  again.record.marks.voiceless.durationMs += 4000; again.readRecording(); assert.equal(again.timingFrom, '');
+  await engine.saveMarks(null); assert.equal(engine.timeline.timingIsEstimated, true); assert.equal(saved.get(karaokeSongKey(track)).marks.voiceless, null);
 });
 
 test('the voice of a recording is studied from start to end', async () => {

@@ -845,6 +845,7 @@ const ASSETS_TO_CACHE = [
   './src/ui/lyrics/ChordPopoverModal.js',
   './src/ui/lyrics/ChordProParser.js',
   './src/ui/lyrics/SheetFormats.js',
+  './src/ui/lyrics/LyricMarker.js',
   './src/ui/lyrics/PitchLaneCanvas.js',
   './src/ui/lyrics/SingStage.js',
   './src/ui/lyrics/SingSheets.js',
