@@ -14,7 +14,9 @@ export const SECTION_NAMES = [
   [/^(interlude|interludio)/i, 'Interludio'], [/^(hook|gancho)/i, 'Gancho'],
 ];
 
-// Patrones de rasgueo: D = abajo, U = arriba, "." = deja sonar. Una celda es una corchea.
+// Patrones de mano derecha. Una celda es una corchea. Rasgueo: D = abajo, U = arriba,
+// "." = deja sonar. Punteo: B = pulgar en el bajo del acorde, T = pulgar en la otra
+// cuerda grave, P = dedos en las agudas.
 export const STRUM_PATTERNS = Object.freeze({
   simple: [
     { id: 'pop', label: 'Pop', cells: 'D.DU.UDU', hint: 'El clásico: abajo, abajo-arriba, arriba-abajo-arriba.' },
@@ -23,21 +25,44 @@ export const STRUM_PATTERNS = Object.freeze({
     { id: 'drive', label: 'Corcheas', cells: 'DUDUDUDU', hint: 'Mano constante, para rock y temas rápidos.' },
     { id: 'quarters', label: 'Negras', cells: 'D.D.D.D.', hint: 'Un golpe por pulso: ideal para empezar.' },
     { id: 'whole', label: 'Un golpe', cells: 'D.......', hint: 'Un rasgueo por compás para aprender los cambios.' },
+    { id: 'pick', label: 'Punteo', cells: 'BPTPBPTP', hint: 'Pulgar en el bajo y dedos en las agudas, sin parar.' },
   ],
   triple: [
     { id: 'waltz', label: 'Vals', cells: 'D.D.D.', hint: 'Tres pulsos iguales.' },
     { id: 'waltzup', label: 'Vals adornado', cells: 'D.DUDU', hint: 'Primer pulso firme y dos con arriba.' },
     { id: 'whole', label: 'Un golpe', cells: 'D.....', hint: 'Un rasgueo por compás.' },
+    { id: 'pick', label: 'Punteo', cells: 'BPTPTP', hint: 'Pulgar y agudas alternando en corcheas, como Blackbird.' },
   ],
   compound: [
     { id: 'sixeight', label: '6/8', cells: 'D.UD.U', hint: 'Dos grandes pulsos de tres.' },
     { id: 'sixeightslow', label: '6/8 lento', cells: 'D..D..', hint: 'Solo los dos pulsos fuertes.' },
     { id: 'arpeggio', label: 'Mecido', cells: 'D.UDUU', hint: 'Balanceo continuo.' },
+    { id: 'pick', label: 'Punteo', cells: 'BPPTPP', hint: 'Arpegio de seis: pulgar y dos agudas por pulso.' },
   ],
 });
 
 // Colores por acorde (tinta de cuaderno): legibles con texto blanco y distinguibles entre sí.
 export const CHORD_COLORS = ['#b3361b', '#234a73', '#3d6b35', '#7a4a8c', '#965a12', '#1f6f6b', '#8c2f55', '#55606e'];
+
+/**
+ * Patrón con el que arranca una canción. Un patrón declarado en la ficha manda; si
+ * no, se elige por compás y tempo para que la mano derecha tenga el movimiento del
+ * original: un 3/4 lento con tres golpes sueltos suena a la mitad de velocidad, y
+ * unas corcheas a 180 BPM no hay mano que las siga.
+ * @param {{family:string}} meter
+ * @param {number} tempo
+ * @param {{strumPattern?:string, feel?:string}} song
+ */
+export function suggestPattern(meter, tempo, song = {}) {
+  const list = patternsForMeter(meter);
+  const byId = id => list.find(p => p.id === id);
+  if (song.strumPattern && byId(song.strumPattern)) return byId(song.strumPattern);
+  if (song.feel === 'pick' && byId('pick')) return byId('pick');
+  if (meter.family === 'triple') return byId(tempo >= 140 ? 'waltz' : 'waltzup') || list[0];
+  if (meter.family === 'compound') return byId(tempo >= 75 ? 'sixeight' : 'arpeggio') || list[0];
+  if (tempo >= 168) return byId('quarters') || list[0];
+  return byId('pop') || list[0];
+}
 
 export function parseMeter(timeSignature) {
   const match = String(timeSignature || '4/4').match(/^(\d{1,2})\/(2|4|8)$/);
@@ -97,6 +122,25 @@ function words(text) {
   return text ? text.split(/\s+/).filter(Boolean) : [];
 }
 
+// Sílabas cantadas, aproximadas por grupos de vocales. En inglés la "e" final muda
+// ("time", "come") no suma; en español sí ("noche").
+export function countSyllables(text, english = false) {
+  let total = 0;
+  for (const raw of words(text)) {
+    let w = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+    if (!w) continue;
+    if (english && w.length > 3 && /[^aeiouy]e$/.test(w) && !/[^aeiouy]le$/.test(w)) w = w.slice(0, -1);
+    total += Math.max(1, (w.match(/[aeiouy]+/g) || []).length);
+  }
+  return total;
+}
+
+// Ritmo de canto medio, medido sobre las grabaciones del catálogo (LRCLIB): unas 1,1
+// sílabas por pulso. Cada canción puede traer el suyo (syllablesPerBeat) y la duración
+// real de cada línea (lineBeats), que mandan sobre la estimación.
+export const SYLLABLES_PER_BEAT = 1.1;
+const looksEnglish = text => (String(text).match(/\b(the|you|and|your|i'm|don't|love|me|my)\b/gi) || []).length >= 4;
+
 // Reparte palabras entre celdas según su longitud (una palabra larga dura más), sin solaparse:
 // cada palabra ocupa desde su celda hasta la de la siguiente. Si hay más palabras que celdas,
 // varias comparten celda.
@@ -119,17 +163,55 @@ function placeWords(list, startCell, endCell) {
 }
 
 /**
- * @param {{lyricsChords?:string, chordpro?:string, tempo?:number, timeSignature?:string}} song
+ * Tempo a partir de la duración de la grabación: pulsos de la hoja / minutos.
+ * Devuelve null si no hay datos suficientes o el resultado no es creíble.
+ * @param {number} barCount
+ * @param {{beatsPerBar:number}} meter
+ * @param {number} durationSeconds
+ */
+export function estimateTempoFromDuration(barCount, meter, durationSeconds) {
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 60 || durationSeconds > 900) return null;
+  if (!Number.isFinite(barCount) || barCount < 16) return null;
+  const bpm = (barCount * meter.beatsPerBar * 60) / durationSeconds;
+  if (bpm < 60 || bpm > 200) return null;
+  return Math.round(bpm);
+}
+
+/**
+ * @param {{lyricsChords?:string, chordpro?:string, tempo?:number, timeSignature?:string, duration?:number}} song
  * @param {{transpose?:number, barsPerChord?:number}} options
  */
-export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1 } = {}) {
+export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, timing = null } = {}) {
   const meter = parseMeter(song.timeSignature);
   const tempoValue = Number(song.tempo);
   const tempoKnown = Number.isFinite(tempoValue) && tempoValue >= 40 && tempoValue <= 240;
-  const tempo = tempoKnown ? tempoValue : 90;
   const perChord = Math.max(1, Math.min(4, Math.round(barsPerChord)));
-  const half = meter.cellsPerBar / 2;
+  const unitCells = meter.cellsPerBeat;
+  const unitsPerBar = meter.beatsPerBar;
   const source = String(song.lyricsChords || song.chordpro || '');
+  const english = looksEnglish(source.replace(/\[[^\]]*\]/g, ' '));
+  // Tempo. Una medida de la grabación trae el tempo con el que se midió: sin tempo en la
+  // ficha se usa ese; con otro tempo (corregido con «Marcar»), los pulsos de cada línea
+  // se reescalan para que sigan durando los mismos segundos que en el disco.
+  const timingTempo = Number(timing?.tempo) >= 30 && Number(timing?.tempo) <= 260 ? Number(timing.tempo) : null;
+  let tempoSource = tempoKnown ? 'sheet' : timingTempo ? 'recording' : 'default';
+  let tempo = tempoKnown ? tempoValue : timingTempo || 100;
+  // En 6/8, 9/8 o 12/8 el pulso es la negra con puntillo (tres corcheas). Un tempo de
+  // más de 110 en esos compases viene contado en corcheas: tal cual, la mano derecha
+  // iría al triple de velocidad.
+  if (tempoKnown && meter.family === 'compound' && tempo > 110) { tempo = Math.round(tempo / 3); tempoSource = 'sheet-eighths'; }
+  const beatScale = timingTempo ? tempo / timingTempo : 1;
+  const spbValue = Number(timing?.syllablesPerBeat ?? song.syllablesPerBeat) / beatScale;
+  const syllablesPerBeat = spbValue >= 0.3 && spbValue <= 5 ? spbValue : SYLLABLES_PER_BEAT;
+  const lineBeats = (Array.isArray(timing?.lineBeats) ? timing.lineBeats : Array.isArray(song.lineBeats) ? song.lineBeats : [])
+    .map(beats => (Number(beats) > 0 ? Number(beats) * beatScale : null));
+  const lyricLines = [];
+  // Pulsos que dura una línea cantada: lo que dura en la grabación si se ha medido; si
+  // no, sus sílabas al ritmo de canto de la canción.
+  const lineBeatsFor = (index, syllables) => {
+    const known = Number(lineBeats[index]);
+    return known > 0 ? known : syllables / syllablesPerBeat;
+  };
 
   const sections = [];
   const bars = [];
@@ -163,10 +245,16 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1 } = 
     const { leading, segments } = splitLine(line);
     // Marcas tipo "x2" o "(x4)" no son letra.
     const cleanLeading = leading.replace(/^\(?x\s?\d+\)?$/i, '').trim();
+    // El texto se toma de la línea sin acordes: un acorde a mitad de palabra ("a[Am]gain")
+    // no la parte en dos.
+    const lineText = line.replace(CHORD_TOKEN, '').replace(/^\s*\(?x\s?\d+\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
+    const sung = words(lineText).length > 0 && (segments.length || lastChord);
+    const lyricIndex = sung ? lyricLines.length : -1;
+    if (sung) lyricLines.push({ text: lineText, startBar: bars.length, endBar: bars.length, chords: segments.length });
     if (!segments.length) {
       if (!cleanLeading || !lastChord) continue;
-      // Línea sin acordes: el último acorde sigue sonando.
-      const count = Math.max(1, Math.ceil(words(cleanLeading).length / 6)) * perChord;
+      // Línea sin acordes: el último acorde sigue sonando lo que dure la línea.
+      const count = Math.max(1, Math.round(lineBeatsFor(lyricIndex, countSyllables(cleanLeading, english)) / unitsPerBar)) * perChord;
       const lineWords = words(cleanLeading);
       const rowBars = [];
       for (let i = 0; i < count; i += 1) {
@@ -179,59 +267,88 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1 } = 
       }
       bars[rowBars[0]].rowStart = true;
       rows.push(rowBars);
+      lyricLines[lyricIndex].endBar = bars.length;
       continue;
     }
 
     if (cleanLeading) segments[0].text = `${cleanLeading} ${segments[0].text}`.trim();
-    // Cada acorde dura medio compás si lleva una o dos palabras y le sigue otro cambio corto;
-    // si no, ocupa compases enteros (barsPerChord).
-    const isShort = segment => { const n = words(segment?.text).length; return n > 0 && n <= 2; };
-    let pendingHalf = false;
-    const halves = segments.map((segment, i) => {
-      if (perChord === 1 && isShort(segment)) {
-        if (pendingHalf) { pendingHalf = false; return 1; }
-        if (isShort(segments[i + 1])) { pendingHalf = true; return 1; }
+    // Unidad: un pulso. Una fila siempre ocupa compases enteros, pero dentro de ella los
+    // cambios caen en cualquier pulso (|G D|C|, o acordes de paso de un pulso).
+    let units;
+    if (lyricIndex < 0) {
+      // Solo acordes (intro, puente instrumental): un compás por acorde.
+      units = segments.map(() => unitsPerBar * perChord);
+    } else {
+      // La línea dura lo que se tarda en cantarla (o lo que dura en la grabación) y cada
+      // acorde se lleva la parte de la letra que suena con él. Un acorde sin letra dentro
+      // de una línea cantada es un remate de pulso y medio.
+      const weights = segments.map(segment => (words(segment.text).length ? countSyllables(segment.text, english) : syllablesPerBeat * 1.5));
+      const sungSyllables = weights.reduce((a, b) => a + b, 0);
+      const barsWanted = Math.round(lineBeatsFor(lyricIndex, sungSyllables) / unitsPerBar);
+      const target = Math.max(Math.ceil(segments.length / unitsPerBar), barsWanted, 1) * unitsPerBar;
+      const exact = weights.map(w => (w / sungSyllables) * target);
+      units = exact.map(x => Math.max(1, Math.floor(x)));
+      let spare = target - units.reduce((a, b) => a + b, 0);
+      const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
+      for (let k = 0; spare > 0; k = (k + 1) % order.length, spare -= 1) units[order[k][1]] += 1;
+      // Si el mínimo de un pulso por acorde se pasó del total, se descuenta de los largos.
+      for (let k = 0; spare < 0; k += 1) {
+        const longest = units.indexOf(Math.max(...units));
+        if (units[longest] <= 1) break;
+        units[longest] -= 1; spare += 1;
       }
-      pendingHalf = false;
-      return 2 * perChord;
-    });
-    // Evitar que un acorde entero empiece a mitad de compás: alargamos el medio anterior.
-    let offset = 0;
-    halves.forEach((h, i) => {
-      if (offset % 2 === 1 && h >= 2) { halves[i - 1] += 1; offset += 1; }
-      offset += h;
-    });
-    if (offset % 2 === 1) halves[halves.length - 1] += 1;
+      // En compases pares los cambios suelen caer en la parte fuerte (1 y 3 en 4/4): cada
+      // frontera se lleva a la mitad de compás más cercana si nadie se queda sin su pulso.
+      if (unitsPerBar % 2 === 0) {
+        const grid = unitsPerBar / 2;
+        let edge = 0;
+        const edges = units.map(u => (edge += u));
+        for (let k = 0; k < edges.length - 1; k += 1) {
+          const prev = k ? edges[k - 1] : 0;
+          const near = Math.round(edges[k] / grid) * grid;
+          const other = near >= edges[k] ? near - grid : near + grid;
+          const fits = x => x > prev && x < edges[k + 1];
+          if (edges[k] % grid) edges[k] = fits(near) ? near : fits(other) ? other : edges[k];
+        }
+        units = edges.map((e, k) => e - (k ? edges[k - 1] : 0));
+      }
+      units = units.map(u => u * perChord);
+    }
 
     const rowBars = [];
-    let cursorHalf = 0;
+    let cursor = 0;
     const baseBar = bars.length;
     segments.forEach((segment, i) => {
-      const startHalf = cursorHalf;
-      const endHalf = cursorHalf + halves[i];
-      cursorHalf = endHalf;
+      const start = cursor;
+      const end = cursor + units[i];
+      cursor = end;
       const chord = transpose ? transposeChordName(segment.chord, transpose) : segment.chord;
       lastChord = chord;
-      const segmentWords = words(segment.text);
-      for (let h = startHalf; h < endHalf; h += 2 - (h % 2)) {
-        const barIndex = baseBar + Math.floor(h / 2);
+      for (let u = start; u < end;) {
+        const barOffset = Math.floor(u / unitsPerBar);
+        const barIndex = baseBar + barOffset;
         while (bars.length <= barIndex) { const bar = newBar(); rowBars.push(bar.index); }
-        const bar = bars[barIndex];
-        const startCell = (h % 2) * half;
-        const endCell = Math.min(meter.cellsPerBar, (Math.min(endHalf, Math.floor(h / 2) * 2 + 2) - Math.floor(h / 2) * 2) * half);
-        bar.slots.push({ chord, startCell, endCell, held: h !== startHalf });
+        const sliceEnd = Math.min(end, (barOffset + 1) * unitsPerBar);
+        const from = (u - barOffset * unitsPerBar) * unitCells;
+        bars[barIndex].slots.push({ chord, startCell: from, endCell: (sliceEnd - barOffset * unitsPerBar) * unitCells, held: u !== start });
+        u = sliceEnd;
       }
       // La letra del segmento se reparte por todas sus celdas, aunque cruce compases.
-      const totalCells = (endHalf - startHalf) * half;
-      const placed = placeWords(segmentWords, 0, totalCells);
+      const placed = placeWords(words(segment.text), 0, (end - start) * unitCells);
       for (const item of placed) {
-        const absolute = startHalf * half + item.cell;
+        const absolute = start * unitCells + item.cell;
         const barIndex = baseBar + Math.floor(absolute / meter.cellsPerBar);
         const cell = absolute % meter.cellsPerBar;
         bars[barIndex].lyrics.push({ cell, span: Math.min(item.span, meter.cellsPerBar - cell), text: item.text });
       }
     });
+    // Por si acaso: la fila termina en la barra de compás.
+    const lastBar = bars[bars.length - 1];
+    if (lastBar && rowBars.length && lastBar.slots.length && lastBar.slots.at(-1).endCell < meter.cellsPerBar) {
+      lastBar.slots.at(-1).endCell = meter.cellsPerBar;
+    }
     if (rowBars.length) { bars[rowBars[0]].rowStart = true; rows.push(rowBars); }
+    if (lyricIndex >= 0) lyricLines[lyricIndex].endBar = bars.length;
   }
 
   sections.forEach((s, i) => { s.endBar = sections[i + 1]?.startBar ?? bars.length; s.index = i; });
@@ -242,9 +359,20 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1 } = 
   bars.forEach(bar => bar.slots.forEach(slot => { if (!chordNames.includes(slot.chord)) chordNames.push(slot.chord); }));
   const colorOf = Object.fromEntries(chordNames.map((name, i) => [name, CHORD_COLORS[i % CHORD_COLORS.length]]));
 
+  // Sin tempo en la ficha: si se conoce la duración de la grabación y la hoja
+  // tiene la canción entera, el tempo sale de cuántos pulsos caben en ella. Una
+  // hoja que omite repeticiones o solos da algo más lento, así que solo se usa
+  // si queda en un rango creíble; si no, 100 BPM y el aviso para marcarlo.
+  if (!tempoKnown && !timingTempo) {
+    const estimate = estimateTempoFromDuration(bars.length, meter, Number(song.duration));
+    if (estimate) { tempo = estimate; tempoSource = 'duration'; }
+  }
   const cellSeconds = 60 / (tempo * meter.cellsPerBeat);
   return {
-    meter, tempo, tempoKnown, barsPerChord: perChord,
+    meter, tempo, tempoKnown, tempoSource, barsPerChord: perChord, syllablesPerBeat,
+    timed: lineBeats.some(b => Number(b) > 0),
+    english,
+    lyricLines,
     bars, rows, sections: visibleSections.map((s, i) => ({ ...s, index: i })),
     chords: chordNames, colorOf,
     totalCells: bars.length * meter.cellsPerBar,

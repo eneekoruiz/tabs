@@ -62,9 +62,9 @@ test('meters and patterns', () => {
   assert.equal(parseMeter('nonsense').cellsPerBar, 8);
   for (const meter of ['4/4', '3/4', '6/8', '2/4', '12/8'].map(parseMeter)) {
     for (const p of patternsForMeter(meter)) {
-      assert.match(p.cells, /^[DU.]+$/);
+      assert.match(p.cells, /^(?:[DU.]+|[BTP]+)$/, 'strumming or picking, never both');
       assert.equal(p.cells.length % meter.cellsPerBeat, 0);
-      assert.equal(p.cells[0], 'D', 'every pattern starts on a downstroke');
+      assert.ok(p.cells[0] === 'D' || p.cells[0] === 'B', 'every pattern starts on a downstroke or the bass');
     }
   }
 });

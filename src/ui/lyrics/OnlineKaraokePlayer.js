@@ -7,7 +7,7 @@ function loadPlayerApi() {
     let timer;
     const script = document.createElement('script');
     const restore = () => { clearTimeout(timer); if (window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = previous; };
-    const fail = () => { restore(); script.remove(); reject(Error('No se pudo conectar con YouTube. Puedes abrir la pista en el proveedor.')); };
+    const fail = () => { restore(); script.remove(); reject(Error('YouTube no responde. Prueba a abrirlo allí.')); };
     const ready = () => { restore(); if(typeof previous==='function') { try { previous(); } catch(_) {} } resolve(window.YT); };
     window.onYouTubeIframeAPIReady = ready;
     script.src = 'https://www.youtube.com/iframe_api';
@@ -25,8 +25,8 @@ export class OnlineKaraokePlayer {
       const YT = await loadPlayerApi();
       if (this.disposed || !this.iframe?.isConnected) return;
       this.player = new YT.Player(this.iframe, { events: {
-        onReady: () => this.setStatus('Pulsa reproducir en el vídeo para cantar.'),
-        onStateChange: event => { if (event.data === 1) this.setStatus('El vídeo lleva la letra y el tiempo. La app muestra afinación libre.'); },
+        onReady: () => this.setStatus('Dale al play en el vídeo para cantar.'),
+        onStateChange: event => { if (event.data === 1) this.setStatus('Sonando desde YouTube.'); },
         onError: event => this.setStatus('YouTube no permite reproducir esta pista aquí (código ' + event.data + '). Abre el enlace del proveedor o elige otra pista.'),
       } });
     } catch (error) { this.setStatus(error.message); }

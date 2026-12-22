@@ -187,6 +187,9 @@ body.pa-open { overflow: hidden; }
 .pa-cell.is-beat { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--chord) 30%, transparent); }
 .pa-cell svg { width: 13px; height: 20px; }
 .pa-cell .pa-hold { width: 6px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--chord) 55%, transparent); }
+/* Punteo: p = pulgar (abajo, en el bajo), i·m = dedos (arriba, en las agudas). */
+.pa-cell .pa-finger { font: 700 .78rem/1 var(--tc-sans, system-ui); align-self: end; padding-bottom: 5px; }
+.pa-cell .pa-finger.is-treble { align-self: start; padding: 5px 0 0; font-size: .66rem; letter-spacing: -.02em; }
 .pa-bar.is-now .pa-cell { background: color-mix(in srgb, var(--chord) 26%, var(--tc-card, #fbf8f1)); }
 .pa-bar.is-now .pa-cell.is-now { background: var(--chord); color: #fff; transform: scale(1.06); }
 .pa-bar.is-now .pa-cell.is-now .pa-hold { background: #fff; }

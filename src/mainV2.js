@@ -58,6 +58,9 @@ import { bandRoomTool } from './ui/tools/BandRoomTool.js';
 import { stageAutomationTool } from './ui/tools/StageAutomationTool.js';
 import './ui/KeyboardShortcuts.js';
 import { toast } from './ui/Toast.js';
+import { installAudioSession } from './audio/AudioSession.js';
+
+installAudioSession();
 
 function applyStoredTheme() {
   let theme = 'paper';

@@ -6,6 +6,7 @@
  */
 
 import { events } from '../core/EventBus.js';
+import { closeMicrophone, openMicrophone, resumeAudio } from './AudioSession.js';
 import { state } from '../core/State.js';
 
 // Notas de la escala cromática y frecuencias de referencia (A4 = 440Hz)
@@ -50,19 +51,13 @@ export class PitchDetector {
 
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      context = new AudioCtx({ sampleRate: 44100 });
-      this.pendingContext = context;
 
-      if (context.state === 'suspended') {
-        await context.resume();
-      }
-      if (!current()) return false;
-
+      // El micrófono, lo primero y dentro del toque (ver AudioSession.js). Sin frecuencia
+      // de muestreo fija: con el micrófono abierto iOS cambia la del hardware.
       if (mockStream) {
         stream = mockStream;
-        source = context.createMediaStreamSource(stream);
       } else {
-        stream = await navigator.mediaDevices.getUserMedia({
+        stream = await openMicrophone({
           audio: {
             echoCancellation: false,
             autoGainControl: false,
@@ -71,8 +66,13 @@ export class PitchDetector {
           },
         });
         if (!current()) return false;
-        source = context.createMediaStreamSource(stream);
       }
+      context = new AudioCtx();
+      this.pendingContext = context;
+      this._releaseAudioUnlock?.();
+      this._releaseAudioUnlock = await resumeAudio(context);
+      if (!current()) return false;
+      source = context.createMediaStreamSource(stream);
 
       this.analyser = context.createAnalyser();
       this.analyser.fftSize = 2048;
@@ -100,7 +100,7 @@ export class PitchDetector {
       return false;
     } finally {
       if (!attached) {
-        stream?.getTracks().forEach(track => track.stop());
+        closeMicrophone(stream);
         try { oscillator?.stop(); source?.disconnect(); } catch (_) {}
         if (context && context.state !== 'closed') await context.close().catch(() => {});
       }
@@ -116,6 +116,8 @@ export class PitchDetector {
    * Detiene el micrófono y libera los recursos de audio.
    */
   stop() {
+    this._releaseAudioUnlock?.();
+    this._releaseAudioUnlock = null;
     ++this.captureGeneration;
     this.starting = false;
     this.startPromise = null;
@@ -128,7 +130,7 @@ export class PitchDetector {
     }
 
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach((track) => track.stop());
+      closeMicrophone(this.mediaStream);
       this.mediaStream = null;
     }
 

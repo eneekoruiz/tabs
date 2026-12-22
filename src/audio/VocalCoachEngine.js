@@ -6,6 +6,7 @@
  */
 
 import { events } from '../core/EventBus.js';
+import { closeMicrophone, openMicrophone, resumeAudio } from './AudioSession.js';
 import { PitchDetector as PeriodicPitchDetector } from '../../assets/vendor/pitchy/4.1.0/pitchy.js';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -108,12 +109,31 @@ export class VocalCoachEngine {
 
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      context = new AudioCtx({ sampleRate: 44100 });
-      this.pendingContext = context;
+      const realMic = !window.__IS_TESTING__ && !mockStream;
 
-      if (context.state === 'suspended') {
-        await context.resume();
+      // iOS: el micrófono se pide lo primero, dentro del toque del usuario. Si antes
+      // se espera a context.resume() mientras suena otra fuente (el vídeo de YouTube
+      // del karaoke online), el contexto queda "interrupted", resume() no se resuelve
+      // nunca y Safari no llega a mostrar el permiso.
+      if (realMic) {
+        stream = await openMicrophone({
+          audio: {
+            echoCancellation: true,
+            autoGainControl: true,
+            noiseSuppression: true,
+            latency: 0,
+          },
+        });
+        if (!current()) return false;
       }
+
+      // Sin frecuencia de muestreo fija: con el micrófono abierto iOS pone el
+      // hardware a 48 kHz (o menos con cancelación de eco) y un contexto forzado a
+      // 44,1 kHz puede quedarse en silencio. El detector usa context.sampleRate.
+      context = new AudioCtx();
+      this.pendingContext = context;
+      this._releaseAudioUnlock();
+      this._audioUnlock = await resumeAudio(context);
       if (!current()) return false;
 
       if (window.__IS_TESTING__) {
@@ -129,19 +149,8 @@ export class VocalCoachEngine {
         }, 2000);
 
         source = oscillator;
-      } else if (mockStream) {
-        stream = mockStream;
-        source = context.createMediaStreamSource(stream);
       } else {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            autoGainControl: true,
-            noiseSuppression: true,
-            latency: 0,
-          },
-        });
-        if (!current()) return false;
+        if (mockStream) stream = mockStream;
         source = context.createMediaStreamSource(stream);
       }
 
@@ -171,7 +180,7 @@ export class VocalCoachEngine {
       return false;
     } finally {
       if (!attached) {
-        stream?.getTracks().forEach(track => track.stop());
+        closeMicrophone(stream);
         try { oscillator?.stop(); source?.disconnect(); } catch (_) {}
         if (context && context.state !== 'closed') await context.close().catch(() => {});
       }
@@ -183,10 +192,16 @@ export class VocalCoachEngine {
     }
   }
 
+  _releaseAudioUnlock() {
+    this._audioUnlock?.();
+    this._audioUnlock = null;
+  }
+
   /**
    * Detiene el motor de audio vocal.
    */
   stop() {
+    this._releaseAudioUnlock();
     ++this.captureGeneration;
     this.starting = false;
     this.startPromise = null;
@@ -201,7 +216,7 @@ export class VocalCoachEngine {
     }
 
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach((t) => t.stop());
+      closeMicrophone(this.mediaStream);
       this.mediaStream = null;
     }
 

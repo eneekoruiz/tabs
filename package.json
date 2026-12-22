@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "serve . -l 3000",
     "test": "playwright test",
-    "test:karaoke": "node --test tests/karaoke-timing.unit.mjs",
+    "test:karaoke": "node --test tests/karaoke-timing.unit.mjs tests/audio-session.unit.mjs",
     "audit:catalog": "node scripts/audit-catalog.mjs",
     "test:catalog": "node --test tests/catalog-quality.unit.mjs",
     "test:ui": "playwright test --ui",
@@ -26,7 +26,7 @@
     "test:ready-karaoke": "playwright test tests/ready-karaoke-catalog.spec.js",
     "test:online-karaoke": "playwright test tests/online-karaoke.spec.js",
     "test:transcription": "node --test tests/transcription-musical.unit.mjs",
-    "test:playalong": "node --test tests/play-along.unit.mjs tests/vocal-feedback.unit.mjs",
+    "test:playalong": "node --test tests/play-along.unit.mjs tests/play-along-timing.unit.mjs tests/vocal-feedback.unit.mjs",
     "test:sync": "node --test tests/sync-robustness.unit.mjs",
     "test:harmony": "node --test tests/harmony-verification.unit.mjs tests/sheet-formats.unit.mjs",
     "audit:harmony": "node scripts/audit-harmony.mjs --all"

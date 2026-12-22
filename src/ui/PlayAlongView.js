@@ -1,13 +1,46 @@
 // Vista Play Along: sigue la canción compás a compás. Arriba los acordes (con su diagrama),
 // en el centro las celdas de rasgueo coloreadas por acorde con la letra debajo, abajo las
 // secciones y el transporte. El motor (PlayAlongEngine) toca de verdad lo que se ve.
-import { buildPlayAlong, chordAtCell, patternsForMeter } from '../playalong/PlayAlongModel.js';
+import { buildPlayAlong, chordAtCell, patternsForMeter, suggestPattern } from '../playalong/PlayAlongModel.js';
 import { PlayAlongEngine } from '../playalong/PlayAlongEngine.js';
+import { timingFor } from '../data/catalog/PlayAlongTiming.js';
+import { feelFor } from '../data/catalog/PlayAlongFeel.js';
+import { measureTiming, toTiming } from '../playalong/RecordingTiming.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { trapModalFocus } from './ModalFocus.js';
 
 const PREFS_KEY = 'playalong_prefs_v1';
+// Lo que el usuario ajusta en una canción (tempo marcado, patrón) es de esa canción:
+// no debe cambiar cómo arrancan las demás.
+const SONG_PREFS_KEY = 'playalong_song_prefs_v1';
+const songKey = song => `${song?.title || ''}|${song?.artist || ''}`.trim().toLowerCase();
+function loadSongPrefs(song) {
+  try { return JSON.parse(localStorage.getItem(SONG_PREFS_KEY) || '{}')[songKey(song)] || {}; } catch { return {}; }
+}
+// Ritmo medido con la grabación para canciones que no son del catálogo: se mide una vez
+// con conexión y queda guardado para tocar sin ella.
+const TIMING_CACHE_KEY = 'playalong_recording_timing_v1';
+function loadRecordingTiming(song) {
+  try { return JSON.parse(localStorage.getItem(TIMING_CACHE_KEY) || '{}')[songKey(song)] || null; } catch { return null; }
+}
+function saveRecordingTiming(song, timing) {
+  try {
+    const all = JSON.parse(localStorage.getItem(TIMING_CACHE_KEY) || '{}');
+    all[songKey(song)] = timing;
+    const keys = Object.keys(all);
+    for (const old of keys.slice(0, Math.max(0, keys.length - 200))) delete all[old];
+    localStorage.setItem(TIMING_CACHE_KEY, JSON.stringify(all));
+  } catch { /* modo privado o sin espacio */ }
+}
+
+function saveSongPrefs(song, partial) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SONG_PREFS_KEY) || '{}');
+    all[songKey(song)] = { ...(all[songKey(song)] || {}), ...partial };
+    localStorage.setItem(SONG_PREFS_KEY, JSON.stringify(all));
+  } catch { /* modo privado */ }
+}
 const SPEEDS = [0.5, 0.6, 0.75, 0.9, 1, 1.1, 1.25];
 
 const ARROW_DOWN = '<svg viewBox="0 0 16 24" aria-hidden="true"><path d="M8 3v15m-5-5 5 6 5-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -40,11 +73,12 @@ export class PlayAlongView {
       countIn: prefs.countIn !== false,
       trainer: prefs.trainer === true,
       mix: { guitar: true, bass: true, drums: true, click: false, ...(prefs.mix || {}) },
-      patterns: prefs.patterns || {},
       instrument: ['guitar', 'ukulele', 'piano'].includes(instrument) ? instrument : 'guitar',
     };
     this.transpose = Number.isInteger(transpose) ? transpose : 0;
-    this.tempoOverride = null;
+    this.songPrefs = loadSongPrefs(song);
+    this.recordingTiming = timingFor(song) || loadRecordingTiming(song);
+    this.tempoOverride = Number.isFinite(this.songPrefs.tempo) ? this.songPrefs.tempo : null;
     this.loopOn = false;
     this.loopSection = null;
     this.activeBar = -1;
@@ -69,10 +103,11 @@ export class PlayAlongView {
 
   _build() {
     const song = this.tempoOverride ? { ...this.song, tempo: this.tempoOverride } : this.song;
-    this.model = buildPlayAlong(song, { transpose: this.transpose, barsPerChord: this.prefs.barsPerChord });
+    // Las canciones del catálogo traen cuánto dura cada línea en la grabación.
+    this.model = buildPlayAlong(song, { transpose: this.transpose, barsPerChord: this.prefs.barsPerChord, timing: this._usableTiming() });
     this.patterns = patternsForMeter(this.model.meter);
-    const saved = this.prefs.patterns[this.model.meter.family];
-    this.pattern = this.patterns.find(p => p.id === saved) || this.patterns[0];
+    const saved = this.songPrefs.pattern;
+    this.pattern = this.patterns.find(p => p.id === saved) || suggestPattern(this.model.meter, this.model.tempo, { ...this.song, feel: feelFor(this.song) });
     const wasCell = this.engine.isPlaying ? this.engine.position() : this.engine.cursorCell;
     const wasPlaying = this.engine.isPlaying;
     this.engine.load(this.model, { instrument: this.prefs.instrument });
@@ -102,7 +137,39 @@ export class PlayAlongView {
     this._onKey = event => this._handleKey(event);
     root.addEventListener('keydown', this._onKey);
     this._loop();
+    if (!this.recordingTiming) this._measureRecording();
     return this;
+  }
+
+  // Una medida solo vale para la hoja con la que se hizo.
+  _usableTiming() {
+    const timing = this.recordingTiming;
+    if (!timing) return null;
+    const lines = buildPlayAlong(this.song).lyricLines.length;
+    return timing.lineCount === lines ? timing : null;
+  }
+
+  async _measureRecording() {
+    const { title, artist } = this.song || {};
+    if (!title || !artist || !navigator.onLine || typeof fetch !== 'function') return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`;
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!data?.syncedLyrics || !this.root) return;
+      const timing = toTiming(measureTiming(this.song, { synced: data.syncedLyrics, duration: data.duration }));
+      if (!timing) return;
+      saveRecordingTiming(this.song, timing);
+      this.recordingTiming = timing;
+      if (this.engine.isPlaying) { this._timingPending = true; return; }
+      this._rebuild(false);
+      const status = this.root.querySelector('#paStatus');
+      if (status) status.textContent = 'Ritmo ajustado a la grabación original.';
+    } catch { /* sin conexión o sin letra sincronizada: se queda la estimación */ }
+    finally { clearTimeout(timer); }
   }
 
   close() {
@@ -122,7 +189,7 @@ export class PlayAlongView {
   _render() {
     const m = this.model;
     const song = this.song;
-    const tempoLabel = `${Math.round(m.tempo)} BPM${m.tempoKnown || this.tempoOverride ? '' : ' (estimado)'}`;
+    const tempoLabel = `${Math.round(m.tempo)} BPM${m.tempoKnown || this.tempoOverride ? '' : m.tempoSource === 'duration' ? ' (según la duración)' : ' (sin dato)'}`;
     this.root.innerHTML = `
       <div class="pa-shell">
         <header class="pa-head">
@@ -215,7 +282,7 @@ export class PlayAlongView {
           const slot = bar.slots.find(s => c >= s.startCell && c < s.endCell) || bar.slots.at(-1);
           const stroke = this.pattern.cells[c % this.pattern.cells.length];
           const changeHere = slot && c === slot.startCell && !slot.held;
-          const glyph = stroke === 'D' || (stroke === '.' && changeHere) ? ARROW_DOWN : stroke === 'U' ? ARROW_UP : '<i class="pa-hold" aria-hidden="true"></i>';
+          const glyph = stroke === 'B' || stroke === 'T' ? '<b class="pa-finger" aria-hidden="true">p</b>' : stroke === 'P' ? '<b class="pa-finger is-treble" aria-hidden="true">i·m</b>' : stroke === 'D' || (stroke === '.' && changeHere) ? ARROW_DOWN : stroke === 'U' ? ARROW_UP : '<i class="pa-hold" aria-hidden="true"></i>';
           const beat = c % m.meter.cellsPerBeat === 0;
           html += `<span class="pa-cell${beat ? ' is-beat' : ''}${stroke === '.' && !changeHere ? ' is-rest' : ''}" data-cell="${c}" style="--chord:${slot ? m.colorOf[slot.chord] : 'var(--tc-line)'}">${glyph}</span>`;
         }
@@ -244,7 +311,7 @@ export class PlayAlongView {
               ${this.patterns.map(pt => `
                 <button type="button" class="pa-pattern-option" data-pattern="${pt.id}" aria-pressed="${pt.id === this.pattern.id}">
                   <strong>${escapeHTML(pt.label)}</strong>
-                  <span class="pa-pattern-preview" aria-hidden="true">${[...pt.cells].map(ch => ch === 'D' ? '↓' : ch === 'U' ? '↑' : '·').join('')}</span>
+                  <span class="pa-pattern-preview" aria-hidden="true">${[...pt.cells].map(ch => ch === 'D' ? '↓' : ch === 'U' ? '↑' : ch === 'B' || ch === 'T' ? 'p' : ch === 'P' ? 'i' : '·').join('')}</span>
                   <small>${escapeHTML(pt.hint)}</small>
                 </button>`).join('')}
             </div>
@@ -268,7 +335,7 @@ export class PlayAlongView {
               <button type="button" class="pa-toggle" id="paTrainerToggle" aria-pressed="${p.trainer}">Subir tempo al repetir</button>
             </div>
             <p class="pa-help">Con «Subir tempo al repetir» y una sección en bucle, cada vuelta va un 5 % más rápida hasta el tempo original.</p>
-            <p class="pa-help">${m.tempoKnown ? 'El tempo viene de la ficha de la canción.' : 'Esta canción no trae tempo: pulsa «Marcar» al ritmo del original.'} Los acordes que duran medio compás salen de la letra.</p>
+            <p class="pa-help">${this.tempoOverride ? 'Tempo guardado para esta canción.' : m.tempoKnown ? 'El tempo viene de la ficha de la canción.' : m.tempoSource === 'duration' ? 'Tempo calculado con la duración de la grabación: si no cuadra, pulsa «Marcar» al ritmo del original y se recordará.' : 'Esta canción no trae tempo: pulsa «Marcar» al ritmo del original y se recordará.'} ${m.timed ? 'Cada línea dura lo mismo que en la grabación original.' : 'Cada línea dura lo que se tarda en cantarla; los cambios de acorde salen de la letra.'}</p>
           </fieldset>
         </div>
       </aside>`;
@@ -435,6 +502,8 @@ export class PlayAlongView {
     this.playBtn.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
     this.playBtn.setAttribute('aria-pressed', String(playing));
     this.root.classList.toggle('is-playing', playing);
+    // La medida de la grabación llegó mientras sonaba: se aplica al parar, sin saltos.
+    if (!playing && this._timingPending) { this._timingPending = false; this._rebuild(false); }
   }
 
   _onEnded() {
@@ -478,8 +547,8 @@ export class PlayAlongView {
     const next = this.patterns.find(p => p.id === id);
     if (!next) return;
     this.pattern = next;
-    this.prefs.patterns[this.model.meter.family] = id;
-    this._savePrefs();
+    this.songPrefs.pattern = id;
+    saveSongPrefs(this.song, { pattern: id });
     this.engine.setPattern(next.cells);
     // Solo cambian las flechas: rehacer las celdas sin perder la posición.
     const settingsOpen = !this.root.querySelector('#paSettings').hidden;
@@ -489,6 +558,7 @@ export class PlayAlongView {
   _setTempo(value) {
     const tempo = Math.max(40, Math.min(240, Math.round(value)));
     this.tempoOverride = tempo;
+    saveSongPrefs(this.song, { tempo });
     this._rebuild(true);
   }
 

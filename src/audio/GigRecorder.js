@@ -4,6 +4,7 @@
  */
 
 import { events } from '../core/EventBus.js';
+import { closeMicrophone, openMicrophone } from './AudioSession.js';
 import { toast } from '../ui/Toast.js';
 
 export class GigRecorder {
@@ -56,7 +57,7 @@ export class GigRecorder {
         };
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await openMicrophone(constraints);
       if (requestId !== this.requestId) {
         this.stopStream(stream);
         return false;
@@ -238,13 +239,7 @@ export class GigRecorder {
   }
 
   stopStream(stream) {
-    stream?.getTracks?.().forEach((track) => {
-      try {
-        track.stop();
-      } catch (error) {
-        console.warn('[GigRecorder] No se pudo detener una pista:', error);
-      }
-    });
+    closeMicrophone(stream);
   }
 
   cleanupStream() {
