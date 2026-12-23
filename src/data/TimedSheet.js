@@ -109,6 +109,34 @@ export function spreadToTwins(bars, stanzas) {
   return all;
 }
 
+/** Lo mínimo que se tarda en cantar un verso, deprisa. */
+const leastSeconds = line => 0.35 + countSyllables(line.text) * 0.16;
+
+/**
+ * Versos que la fuente no trae, o trae escritos de otra manera: van entre los que tienen al lado si
+ * hay sitio para cantarlos. Los que no caben se quedan sin tiempo: son segundas voces, o vueltas que
+ * esa versión no da.
+ */
+function fillTimes(stanzas) {
+  const lines = stanzas.flat(); const gaps = [];
+  lines.forEach((line, i) => { const next = lines[i + 1]; if (line.t !== null && next && next.t !== null) gaps.push(next.t - line.t); });
+  const usual = median(gaps) || 3;
+  const share = (list, from, room) => {
+    const total = list.reduce((sum, line) => sum + leastSeconds(line), 0); let t = from;
+    list.forEach((line, k) => { if (line.t === null) line.t = t; t += leastSeconds(line) / total * room; });
+  };
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].t !== null) { i += 1; continue; }
+    let end = i; while (end < lines.length && lines[end].t === null) end += 1;
+    const before = lines[i - 1]; const after = lines[end]; const run = lines.slice(i, end);
+    const need = run.reduce((sum, line) => sum + leastSeconds(line), 0);
+    if (before && after) { if (after.t - before.t >= need + leastSeconds(before)) share([before, ...run], before.t, after.t - before.t); }
+    else if (after) { const room = Math.min(after.t, usual * run.length); if (room >= need) share(run, after.t - room, room); }
+    else if (before) share(run, before.t + Math.max(usual, leastSeconds(before)), usual * run.length);
+    i = end;
+  }
+}
+
 /** En qué compás empieza cada verso: el más cercano, con frases de una, dos o cuatro compases. */
 function startBars(places) {
   const cost = length => (length < 1 ? 40 : [1, 2, 4, 8].includes(length) ? 0 : length % 2 ? 0.16 : 0.1);
@@ -199,14 +227,18 @@ const NAMES = { verse: 'Estrofa', chorus: 'Estribillo' };
 /**
  * @param {Array<Array<{text:string, t:number|null, words?:number[]}>>} source estrofas: versos con el segundo en que empiezan
  * @param {Array} harmony tramos de acordes en el reloj de la letra
- * @returns {{ sheet:string, beats:number[][], tempo:number, meter:number, covered:number }|null} `beats`: los
- *   pulsos de cada acorde, línea a línea; `covered`: qué parte de los versos lleva acordes medidos (0–1)
+ * @returns {{ sheet:string, beats:number[][], within:number[], tempo:number, meter:number, covered:number }|null}
+ *   `beats`: los pulsos de cada acorde, línea a línea; `within`: qué versos se cantan sobre los compases del de al
+ *   lado; `covered`: qué parte de los versos lleva acordes medidos (0–1)
  */
 export function composeTimed(source, harmony) {
-  const stanzas = source.map(stanza => stanza.filter(line => line.t !== null && isSung(line.text)).map(line => ({ ...line, key: plain(line.text) }))).filter(stanza => stanza.length);
-  const lines = stanzas.flat(); if (lines.length < 4) return null;
+  const stanzas = source.map(stanza => stanza.filter(line => isSung(line.text)).map(line => ({ ...line, key: plain(line.text) }))).filter(stanza => stanza.length);
+  if (stanzas.flat().filter(line => line.t !== null).length < 4) return null;
+  fillTimes(stanzas);
+  const timedOf = stanza => stanza.filter(line => line.t !== null);
+  const lines = timedOf(stanzas.flat());
   lines.forEach((line, i) => { line.room = Math.max(0.5, (lines[i + 1]?.t ?? line.t + 8) - line.t); });
-  let bars = spreadToTwins(barsOf(harmony), stanzas); if (!bars.length) return null;
+  let bars = spreadToTwins(barsOf(harmony), stanzas.map(timedOf).filter(stanza => stanza.length)); if (!bars.length) return null;
 
   // Con más versos que compases (un rap), se cuenta al doble: cada verso necesita al menos un compás.
   const busy = lines.filter(line => line.room < lengthOf(bars[0]) * 0.8).length;
@@ -233,46 +265,60 @@ export function composeTimed(source, harmony) {
   }
   close();
 
-  const covered = lines.filter(line => line.bar !== undefined).length / lines.length;
-  const beats = []; const blocks = [];
+  const covered = lines.filter(line => line.bar !== undefined).length / stanzas.flat().length;
   const count = {}; const keys = stanzas.map(stanza => new Set(stanza.map(line => line.key)));
-  const repeated = stanzas.map((stanza, i) => stanzas.some((other, j) => j !== i && stanza.filter(line => keys[j].has(line.key)).length >= Math.min(stanza.length, other.length) * 0.6));
-  const instrumental = (list, title) => {
-    const rows = writeBars(list); if (!rows.length) return;
-    rows.forEach(row => beats.push(row.beats)); blocks.push([...(title ? [`[${title}]`] : []), ...rows.map(row => row.text)].join('\n'));
-  };
+  const alike = (i, j) => stanzas[i].filter(line => keys[j].has(line.key)).length / Math.min(stanzas[i].length, stanzas[j].length);
+  const repeated = stanzas.map((_, i) => stanzas.some((other, j) => j !== i && alike(i, j) >= 0.6));
   /** El primer compás seguido hacia atrás desde uno. */
   const reach = bar => { let i = bar; while (i > 0 && joined(bars[i - 1], bars[i])) i -= 1; return i; };
-  const first = lines[0];
-  if (first.bar > 0) { const from = reach(first.bar); if (from < first.bar && bars[from].t < lengthOf(bars[from]) * 2.5) instrumental(bars.slice(from, first.bar), 'Intro'); }
 
-  stanzas.forEach((stanza, s) => {
-    const kind = repeated[s] ? 'chorus' : 'verse'; count[kind] = (count[kind] || 0) + 1;
-    const rows = []; let after = null;
-    stanza.forEach((line, i) => {
-      if (line.bar === undefined) { rows.push(line.text); return; }
+  /** Los renglones de una estrofa, con los pulsos de sus acordes, y los compases sin letra que la siguen. */
+  const write = stanza => {
+    const rows = []; let after = null; const timed = timedOf(stanza);
+    for (const line of stanza) {
+      // Una segunda voz se canta sobre los compases del verso de al lado.
+      if (line.t === null) { rows.push({ text: line.text, within: true }); continue; }
+      if (line.bar === undefined) { rows.push({ text: line.text }); continue; }
       const next = lines[lines.indexOf(line) + 1];
       let end = line.bar + 1; const limit = next?.bar > line.bar ? next.bar : bars.length;
       while (end < limit && joined(bars[end - 1], bars[end])) end += 1;
       // Hasta dónde llega el verso cantado; lo que sobra hasta el siguiente es música sola.
       const sung = Math.max(1, Math.ceil((line.t + Math.min(line.room, sungSeconds(line)) - bars[line.bar].t) / lengthOf(bars[line.bar]) - 0.2));
       const whole = [1, 2, 4, 8].find(size => size >= sung) || sung;
-      const closes = i === stanza.length - 1; const known = next?.bar === end;
-      const usual = median(stanza.slice(0, -1).map((other, k) => (stanza[k + 1].bar ?? 0) - (other.bar ?? 0)).filter(size => size > 0));
+      const closes = line === timed.at(-1); const known = next?.bar === end;
+      const usual = median(timed.slice(0, -1).map((other, k) => (timed[k + 1].bar ?? 0) - (other.bar ?? 0)).filter(size => size > 0));
       let stop = end;
       if (!known) stop = Math.min(end, line.bar + Math.max(whole, usual));
       else if (closes ? end - line.bar - whole >= 2 && end - line.bar > usual : end - line.bar - whole >= 4) stop = line.bar + Math.max(whole, closes ? Math.min(usual, end - line.bar - 2) : 0);
       const changes = changesIn(bars.slice(line.bar, stop));
-      rows.push(writeLine(line, changes)); beats.push(changes.map(change => change.beats));
-      if (known && stop < end) {
-        if (closes) after = bars.slice(stop, end);
-        else { const extra = writeBars(bars.slice(stop, end)); extra.forEach(row => { rows.push(row.text); beats.push(row.beats); }); }
-      } else if (!next && stop < end) after = bars.slice(stop, Math.min(end, stop + 8));
-    });
-    const title = stanza.title || source.find(list => list.includes(source.flat().find(line => line.text === stanza[0].text)))?.title;
-    blocks.push([`[${title || `${NAMES[kind]}${kind === 'verse' ? ` ${count.verse}` : ''}`}]`, ...rows].join('\n'));
-    if (after?.length) instrumental(after, s === stanzas.length - 1 ? 'Final' : after.length >= 4 ? 'Instrumental' : '');
+      rows.push({ text: writeLine(line, changes), beats: changes.map(change => change.beats), key: line.key });
+      if (known && stop < end) { if (closes) after = bars.slice(stop, end); else rows.push(...writeBars(bars.slice(stop, end))); }
+      else if (!next && stop < end) after = bars.slice(stop, Math.min(end, stop + 8));
+    }
+    return { rows, after };
+  };
+  const written = stanzas.map(stanza => (timedOf(stanza).length ? write(stanza) : null));
+  // Una vuelta del estribillo que la fuente no da: con los acordes de otra.
+  stanzas.forEach((stanza, i) => {
+    if (written[i]) return;
+    const twin = stanzas.map((_, j) => j).filter(j => j !== i && timedOf(stanzas[j]).length && alike(i, j) >= 0.6).sort((a, b) => alike(i, b) - alike(i, a))[0];
+    written[i] = { rows: stanza.map(line => written[twin]?.rows.find(row => row.key === line.key) || { text: line.text }), after: null };
   });
+
+  const blocks = []; const add = (title, rows) => { if (rows.length) blocks.push({ title, rows }); };
+  const first = lines[0];
+  if (first.bar > 0) { const from = reach(first.bar); if (from < first.bar && bars[from].t < lengthOf(bars[from]) * 2.5) add('Intro', writeBars(bars.slice(from, first.bar))); }
+  stanzas.forEach((stanza, s) => {
+    const kind = repeated[s] ? 'chorus' : 'verse'; count[kind] = (count[kind] || 0) + 1; const { rows, after } = written[s];
+    const title = stanza.title || source.find(list => list.includes(source.flat().find(line => line.text === stanza[0].text)))?.title;
+    add(title || `${NAMES[kind]}${kind === 'verse' ? ` ${count.verse}` : ''}`, rows);
+    if (after?.length) add(s === stanzas.length - 1 ? 'Final' : after.length >= 4 ? 'Instrumental' : '', writeBars(after));
+  });
+  const all = blocks.flatMap(block => block.rows); const sung = all.filter(row => isSung(row.text.replace(/\[[^\]]*\]/g, '').replace(/\s+x\d+$/, '')));
   const beat = median(bars.map(bar => bar.beat)); const meter = usualBar(bars);
-  return { sheet: blocks.join('\n\n'), beats: beats.map(list => wholeBars(list, meter)), tempo: Math.round(60 / beat), meter, covered };
+  return {
+    sheet: blocks.map(({ title, rows }) => [...(title ? [`[${title}]`] : []), ...rows.map(row => row.text)].join('\n')).join('\n\n'),
+    beats: all.filter(row => row.beats).map(row => wholeBars(row.beats, meter)), within: sung.flatMap((row, i) => (row.within ? [i] : [])),
+    tempo: Math.round(60 / beat), meter, covered,
+  };
 }

@@ -26,7 +26,7 @@ export function readStanzas(lyrics) {
   const close = () => { if (lines.length) { stanzas.push({ lines, title }); title = ''; } lines = []; };
   for (const raw of String(lyrics).split(/\r?\n/)) {
     const text = raw.trim();
-    const tag = text.match(LABEL_LINE);
+    const tag = text.match(LABEL_LINE) || text.match(/^\[([^\]]+)\]$/);
     if (!text || tag) { close(); if (tag) title = (tag[1] || tag[2]).trim(); continue; }
     lines.push(text);
   }

@@ -133,10 +133,12 @@ const HAN = /[\u3400-\u9fff\u3005]/g;
 
 // Sílabas cantadas, aproximadas por grupos de vocales. En inglés la "e" final muda
 // ("time", "come") no suma; en español sí ("noche"). En coreano cada bloque es una sílaba, en
-// japonés cada kana, y un ideograma suele leerse con dos en japonés y con una en chino.
+// japonés cada kana, y un ideograma suele leerse con dos en japonés y con una en chino. Las cifras
+// también se cantan: «42» son tres («forty-two») y «1999», cinco o seis.
 export function countSyllables(text, english = false) {
   let total = 0; const count = (word, pattern) => (word.match(pattern) || []).length;
   for (const raw of words(text)) {
+    for (const [digits] of raw.matchAll(/\p{N}+/gu)) total += Math.floor(digits.length * 1.5);
     if (/[^\u0000-\u024f]/.test(raw)) {
       const eastern = count(raw, HANGUL) + count(raw, KANA) - count(raw, SMALL_KANA) + count(raw, HAN) * (JAPANESE.test(text) ? 2 : 1);
       if (eastern > 0) { total += eastern; continue; }
@@ -207,17 +209,18 @@ const distance = (a, b) => Math.abs(Math.log2(a / b));
 /** Lo que hay en una hoja, por orden: secciones, líneas que se cantan y líneas de acordes solos. */
 function readSheet(source) {
   const lines = [];
-  let lastChord = false;
+  let hasChords = false;
   let stanza = null; // los acordes de la estrofa que se está leyendo, si van por estrofa
+  let opens = true; // si el verso que viene es el primero de su estrofa
   for (const rawLine of source.split(/\r?\n/)) {
     const line = rawLine.replace(/\t/g, ' ');
-    if (!line.trim()) { stanza = null; continue; }
+    if (!line.trim()) { stanza = null; opens = true; continue; }
     const groups = readStanzaLine(line);
-    if (groups) { stanza = groups.length ? { chords: inOrder(groups) } : null; lastChord ||= Boolean(stanza); continue; }
+    if (groups) { stanza = groups.length ? { chords: inOrder(groups) } : null; hasChords ||= Boolean(stanza); continue; }
     const directive = line.match(DIRECTIVE);
     if (directive) { if (directive[1].trim()) lines.push({ section: sectionLabel(directive[1]), raw: directive[1].trim() }); continue; }
     const mark = line.match(SECTION_LINE);
-    if (mark && !isChordToken(mark[1].trim())) { stanza = null; lines.push({ section: sectionLabel(mark[1]), raw: mark[1].trim() }); continue; }
+    if (mark && !isChordToken(mark[1].trim())) { stanza = null; opens = true; lines.push({ section: sectionLabel(mark[1]), raw: mark[1].trim() }); continue; }
 
     const { leading, segments } = splitLine(line);
     // El texto se toma de la línea sin acordes: un acorde a mitad de palabra ("a[Am]gain")
@@ -228,11 +231,35 @@ function readSheet(source) {
       const times = text ? 1 : Number(line.match(REPEAT)?.[1]) || 1;
       if (!text) segments.forEach(segment => { segment.text = ''; });
       else if (leading) segments[0].text = `${leading} ${segments[0].text}`.trim();
-      lines.push({ segments, text, times });
-      lastChord = true;
-    } else if (text && lastChord) lines.push({ segments, text, times: 1, stanza });
+      lines.push({ segments, text, times, opens });
+      hasChords = true;
+    } else if (text) lines.push({ segments, text, times: 1, stanza, opens });
+    if (text) opens = false;
   }
-  return lines;
+  return hasChords ? lines : lines.filter(line => line.section !== undefined);
+}
+
+/**
+ * Las segundas voces se cantan sobre los compases del verso de antes (o del siguiente, si abren la
+ * estrofa): su letra va con la de ese verso y no alargan la canción.
+ */
+function joinWithin(lines, sungLines, within) {
+  const inside = new Set(within.map(index => sungLines[index]));
+  const near = (index, step) => { let i = index + step; while (sungLines[i] && inside.has(sungLines[i])) i += step; return sungLines[i]; };
+  let opening = false; const put = [];
+  sungLines.forEach((line, index) => {
+    opening = line.opens || (opening && inside.has(sungLines[index - 1]));
+    if (!inside.has(line)) return;
+    const host = opening ? near(index, 1) : near(index, -1);
+    if (host) put.push({ line, host, first: opening }); else inside.delete(line);
+  });
+  const join = (host, text, first) => {
+    const segment = host.segments.at(first ? 0 : -1); const both = own => (first ? [text, own] : [own, text]).filter(Boolean).join(' ');
+    host.text = both(host.text); if (segment) segment.text = both(segment.text);
+  };
+  for (const { line, host } of put.filter(({ first }) => !first)) join(host, line.text, false);
+  for (const { line, host } of put.filter(({ first }) => first).reverse()) join(host, line.text, true);
+  return lines.filter(line => !inside.has(line));
 }
 
 /** Las palabras de un verso entre sus acordes, según lo que dura cada uno. */
@@ -346,15 +373,17 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
   };
 
   // ── Cuánto dura cada línea, en pulsos ──
-  const lines = readSheet(source);
-  const sungLines = lines.filter(line => line.text);
+  let lines = readSheet(source);
+  let sungLines = lines.filter(line => line.text);
   // Si se han medido los pulsos de cada acorde en la grabación, no hay nada que calcular.
   const withChords = lines.filter(line => line.segments?.length);
   const exact = Array.isArray(timing?.beats) && timing.beats.length === withChords.length
     && withChords.every(({ segments }, i) => timing.beats[i].length === segments.length && timing.beats[i].reduce((a, b) => a + b, 0) % unitsPerBar === 0);
   if (exact) withChords.forEach((line, i) => { line.units = [...timing.beats[i]]; });
-  sungLines.forEach((line, index) => {
-    line.lyric = index;
+  sungLines.forEach((line, index) => { line.lyric = index; });
+  if (exact && timing.within?.length) { lines = joinWithin(lines, sungLines, timing.within); sungLines = lines.filter(line => line.text); }
+  sungLines.forEach(line => {
+    const index = line.lyric;
     if (line.units) return;
     const { segments } = line;
     if (!segments.length) {
@@ -368,7 +397,7 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
     // acorde se lleva la parte de la letra que suena con él. Un acorde sin letra dentro
     // de una línea cantada es un remate de pulso y medio.
     const weights = segments.map(segment => (words(segment.text).length ? countSyllables(segment.text, english) : syllablesPerBeat * 1.5));
-    const sungSyllables = weights.reduce((a, b) => a + b, 0);
+    const sungSyllables = weights.reduce((a, b) => a + b, 0) || 1;
     const barsWanted = Math.round(lineBeatsFor(index, sungSyllables) / unitsPerBar);
     const target = Math.max(Math.ceil(segments.length / unitsPerBar), barsWanted, 1) * unitsPerBar;
     const exact = weights.map(w => (w / sungSyllables) * target);
@@ -459,7 +488,9 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
   const bars = [];
   const rows = [];
   let section = null;
-  let lastChord = null;
+  // Si se empieza a cantar antes del primer acorde, la banda ya está en él.
+  const opening = played.find(line => line.segments?.length)?.segments[0].chord;
+  let lastChord = opening && transpose ? transposeChordName(opening, transpose) : opening;
 
   const openSection = (label, raw) => {
     if (section && section.startBar === bars.length) {

@@ -38,7 +38,7 @@ export function problems(songs) {
     if (Boolean(song.kind & KIND.chords) !== chords > 0) found.push(`${name}: ${chords ? 'tiene' : 'no tiene'} acordes`);
     if (song.timing) {
       const model = buildPlayAlong({ lyricsChords: song.sheet, tempo: song.tempo, timeSignature: song.meter }, { timing: song.timing });
-      if (song.timing.lineCount !== model.lyricLines.length) found.push(`${name}: se midió con otra hoja`);
+      if (song.timing.lineCount !== buildPlayAlong({ lyricsChords: song.sheet, tempo: song.tempo, timeSignature: song.meter }).lyricLines.length) found.push(`${name}: se midió con otra hoja`);
       if (Boolean(song.kind & KIND.measured) !== model.exact || Boolean(song.timing.beats) !== model.exact) found.push(`${name}: la duración de sus acordes no cuadra con la hoja`);
     } else if (song.kind & KIND.measured) found.push(`${name}: no trae la duración de sus acordes`);
     const key = artistKey(song.artist); const other = spelled.get(key);
