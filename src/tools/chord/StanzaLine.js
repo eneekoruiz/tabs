@@ -40,7 +40,8 @@ export function foldLoops(names) {
     for (let wanted = 1; wanted <= 16 && i + wanted * 2 <= names.length; wanted += 1) {
       let found = 1;
       while (i + wanted * (found + 1) <= names.length && names.slice(i, i + wanted).every((name, k) => name === names[i + wanted * found + k])) found += 1;
-      if (found > 1 && wanted * found > size * times) { size = wanted; times = found; }
+      // Un acorde dos veces seguidas se lee mejor escrito dos veces que con «x2».
+      if (found > (wanted === 1 ? 2 : 1) && wanted * found > size * times) { size = wanted; times = found; }
     }
     if (times === 1) {
       const last = groups.at(-1);

@@ -123,15 +123,29 @@ function words(text) {
   return text ? text.split(/\s+/).filter(Boolean) : [];
 }
 
+// Vocales de los alfabetos que las escriben sueltas; en los demás se cuenta por caracteres.
+const VOWELS = /[aeiouyæœøıαεηιουωаеёиоуыэюяіїє]+/g;
+const HANGUL = /[\uac00-\ud7a3]/g;
+const KANA = /[\u3041-\u30fa]/g;
+const JAPANESE = /[\u3041-\u30fa]/;
+const SMALL_KANA = /[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/g;
+const HAN = /[\u3400-\u9fff\u3005]/g;
+
 // Sílabas cantadas, aproximadas por grupos de vocales. En inglés la "e" final muda
-// ("time", "come") no suma; en español sí ("noche").
+// ("time", "come") no suma; en español sí ("noche"). En coreano cada bloque es una sílaba, en
+// japonés cada kana, y un ideograma suele leerse con dos en japonés y con una en chino.
 export function countSyllables(text, english = false) {
-  let total = 0;
+  let total = 0; const count = (word, pattern) => (word.match(pattern) || []).length;
   for (const raw of words(text)) {
-    let w = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+    if (/[^\u0000-\u024f]/.test(raw)) {
+      const eastern = count(raw, HANGUL) + count(raw, KANA) - count(raw, SMALL_KANA) + count(raw, HAN) * (JAPANESE.test(text) ? 2 : 1);
+      if (eastern > 0) { total += eastern; continue; }
+    }
+    let w = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}]/gu, '');
     if (!w) continue;
     if (english && w.length > 3 && /[^aeiouy]e$/.test(w) && !/[^aeiouy]le$/.test(w)) w = w.slice(0, -1);
-    total += Math.max(1, (w.match(/[aeiouy]+/g) || []).length);
+    // Árabe, hebreo, hindi…: casi ninguna vocal se escribe, así que valen las letras.
+    total += Math.max(1, count(w, VOWELS) || (/^[a-z]+$/.test(w) ? 0 : Math.round(w.length / 2)));
   }
   return total;
 }
@@ -245,7 +259,7 @@ function spreadStanzas(sungLines, unitsPerBar) {
   // Sin medir en la grabación solo se conocen las sílabas: los versos de una estrofa suelen durar lo
   // mismo, y uno, dos o cuatro compases.
   for (const lines of stanzas.values()) if (lines.filter(line => line.timed).length * 2 < lines.length) {
-    const typical = median(lines.map(line => line.beats));
+    const typical = median(lines.map(line => line.beats)) || unitsPerBar;
     const bars = 2 ** Math.max(0, Math.round(Math.log2(typical / unitsPerBar)));
     for (const line of lines) line.units = [Math.max(1, Math.round(line.beats / typical)) * bars * unitsPerBar];
   }
@@ -530,7 +544,8 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
   const cellSeconds = 60 / (tempo * meter.cellsPerBeat);
   return {
     meter, tempo, tempoKnown, tempoSource, barsPerChord: perChord, syllablesPerBeat,
-    timed: exact || lineBeats.some(b => Number(b) > 0),
+    // `exact`: se sabe lo que dura cada acorde; `timed`: al menos, lo que dura cada verso.
+    exact, timed: exact || lineBeats.some(b => Number(b) > 0),
     english,
     lyricLines,
     bars, rows, sections: visibleSections.map((s, i) => ({ ...s, index: i })),

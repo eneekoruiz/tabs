@@ -3,10 +3,13 @@
  * @description Una sola lista con las canciones de la biblioteca y las de cada persona, y la búsqueda
  * en ella. Al abrir una canción de la biblioteca se guarda una copia en el dispositivo (para sus
  * favoritas, sus repertorios y sus ajustes); aquí esa copia y su original son la misma canción.
+ *
+ * Para que buscar entre más de cincuenta mil canciones sea inmediato mientras se escribe, sus títulos se
+ * miran como un solo texto y no se crea ningún objeto hasta saber cuáles se van a enseñar.
  */
 import { events } from '../core/EventBus.js';
 import { db, songMetadata } from './Database.js';
-import { library } from './Library.js';
+import { KIND, library, MARK } from './Library.js';
 import { normalizeSongText as plain, songKey } from './catalog/SongIdentity.js';
 import { songLevel } from '../tools/chord/ChordLevel.js';
 
@@ -15,6 +18,13 @@ const OPTIONAL = new Set(['the', 'and', 'y', 'n', 'a', 'el', 'la', 'los', 'las',
 /** Lo que guardaban las versiones anteriores de la app al copiar una canción de la biblioteca. */
 const COPIED = /^(repository_unverified|curated_lyrics|generated_chord_guide|metadata_only)$/;
 const FEW = 8;
+const SPACE = 32;
+
+const LINE = 10;
+
+/** Lo que suma cada palabra encontrada (entera o empezada) y, además, lo escrito cuando va seguido. */
+const POINTS = { title: [14, 10], artist: [12, 8], inside: 3 };
+const PHRASE = { title: { same: 120, start: 70, begun: 60, inside: 40 }, artist: { same: 118, start: 64, begun: 54, inside: 0 } };
 
 /** Letras que hay que cambiar para ir de una palabra a otra; `limit + 1` si son más de `limit`. */
 export function distance(left, right, limit) {
@@ -33,6 +43,76 @@ export function distance(left, right, limit) {
     before = previous; previous = current;
   }
   return previous[right.length];
+}
+
+/** En qué letras se queda un carácter: ninguna (apóstrofos), la suya sin tilde, o un espacio si es un signo. */
+const BASIC = Array.from({ length: 0x250 }, (_, code) => {
+  const char = String.fromCharCode(code);
+  return code === LINE ? LINE : char === "'" ? 0 : plain(char).charCodeAt(0) || SPACE;
+});
+
+/**
+ * Muchos nombres en un solo texto, sin tildes, signos ni mayúsculas: « la flaca \n let it be \n …».
+ * Buscar una palabra ahí es una sola pasada, y cada renglón es una canción (o un artista). Hace lo mismo
+ * que `normalizeSongText` con cada nombre, pero de una vez: con todos los títulos tarda diez veces menos.
+ */
+class TextList {
+  constructor(names) {
+    const source = names.join('\n'); const out = new Uint16Array(source.length * 3 + names.length * 2 + 2); const others = new Map();
+    this.starts = new Uint32Array(names.length + 1);
+    let size = 1; let line = 0; out[0] = SPACE;
+    const add = code => {
+      if (code === LINE) {
+        if (out[size - 1] !== SPACE) out[size++] = SPACE;
+        out[size++] = LINE; this.starts[line += 1] = size; out[size++] = SPACE;
+      } else if (code !== SPACE || out[size - 1] !== SPACE) out[size++] = code;
+    };
+    for (let i = 0; i < source.length; i += 1) {
+      const code = source.charCodeAt(i);
+      if (code < 0x250) { if (BASIC[code]) add(BASIC[code]); continue; }
+      if (code === 0x2019) continue;
+      // Los demás alfabetos, carácter a carácter: el coreano, por ejemplo, se separa en letras.
+      const char = String.fromCodePoint(source.codePointAt(i)); i += char.length - 1;
+      if (!others.has(char)) others.set(char, /^\p{M}$/u.test(char) ? '' : plain(char) || ' ');
+      for (const letter of others.get(char).split('')) add(letter.charCodeAt(0));
+    }
+    if (out[size - 1] !== SPACE) out[size++] = SPACE;
+    this.text = new TextDecoder('utf-16le').decode(out.subarray(0, size));
+    this.starts[names.length] = size + 1;
+  }
+
+  line(i) { return this.text.slice(this.starts[i], this.starts[i + 1] - 1).trim(); }
+
+  /** Llama a `found(renglón, posición)` en cada sitio donde está el texto; si devuelve true, pasa al renglón siguiente. */
+  each(wanted, found) {
+    const { text, starts } = this; let i = 0;
+    for (let at = text.indexOf(wanted); at >= 0;) {
+      while (starts[i + 1] <= at) i += 1;
+      at = text.indexOf(wanted, found(i, at) ? starts[i + 1] : at + 1);
+    }
+  }
+
+  /** Lo mejor que se encuentra una palabra en cada renglón: entera, al empezar otra o dentro de otra. */
+  mark(word, [whole, start], out) {
+    const { text } = this; const short = word.length < 3; const shift = short ? 1 : 0;
+    this.each(short ? ` ${word}` : word, (i, at) => {
+      const value = text.charCodeAt(at + shift - 1) !== SPACE ? POINTS.inside : text.charCodeAt(at + shift + word.length) === SPACE ? whole : start;
+      if (value > out[i]) out[i] = value;
+      return value === whole;
+    });
+  }
+
+  /** Lo que suma lo escrito entero: igual que el nombre, su principio (hasta el final de una palabra o a medias) o en medio. */
+  phrase(query, { same, start, begun, inside }, out) {
+    const { text, starts } = this;
+    this.each(` ${query}`, (i, at) => {
+      // «beatles» también es el principio de «The Beatles».
+      const first = at === starts[i] || (at === starts[i] + 4 && text.startsWith(' the ', starts[i])); const end = at + query.length + 1;
+      const value = !first ? inside : text.charCodeAt(end) !== SPACE ? begun : end >= starts[i + 1] - 2 ? same : start;
+      if (value > out[i]) out[i] = value;
+      return first;
+    });
+  }
 }
 
 export class SongSearch {
@@ -54,6 +134,13 @@ export class SongSearch {
     return this.opening;
   }
 
+  /** Deja hecho lo que tarda de la primera búsqueda. Conviene llamarla cuando la app no esté haciendo nada. */
+  prepare() {
+    if (this.titles || !this.isOpen) return;
+    this.titles = new TextList(this.catalogue.titles);
+    this.artistNames = new TextList(this.catalogue.artists);
+  }
+
   async readOwn() {
     this.own = new Map((await this.store.getAllSongsMetadata()).map(song => [song.id, song]));
     this.arrange();
@@ -68,7 +155,7 @@ export class SongSearch {
   /** De qué canción de la biblioteca es copia una guardada; null si es de la persona. */
   originalOf(song) {
     if (!song?.catalogOriginId && !COPIED.test(song?.contentSource || '')) return null;
-    return this.catalogue.byId.get(song.catalogOriginId) || this.catalogue.find(song.title, song.artist);
+    return this.catalogue.find(song.title, song.artist);
   }
 
   arrange() {
@@ -78,7 +165,7 @@ export class SongSearch {
       const original = this.originalOf(song);
       if (!original) { this.added.push({ ...song, isOwn: !song.catalogOriginId }); continue; }
       const other = this.copies.get(original.id);
-      if (!other || (song.isFavorite && !other.isFavorite) || (song.isFavorite === other.isFavorite && song.id > other.id)) this.copies.set(original.id, song);
+      if (!other || (song.isFavorite && !other.isFavorite) || (song.isFavorite === other.isFavorite && song.id > other.id)) this.copies.set(original.id, { ...song, position: original.position });
     }
     this.added.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     events.emit('songs:changed');
@@ -99,41 +186,24 @@ export class SongSearch {
   }
 
   favorites() {
-    return [...this.added.filter(song => song.isFavorite), ...[...this.copies].filter(([, copy]) => copy.isFavorite).map(([id]) => this.view(this.catalogue.byId.get(id)))]
+    return [...this.added.filter(song => song.isFavorite), ...[...this.copies.values()].filter(copy => copy.isFavorite).map(copy => this.view(this.catalogue.at(copy.position)))]
       .sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base', numeric: true }));
   }
 
+  /** Todos los artistas de la biblioteca, con cuántas canciones tienen y cuántas de ellas con acordes. */
   artists() {
-    if (!this.artistList) {
-      const found = new Map();
-      for (const song of this.catalogue.songs) {
-        const artist = found.get(song.artist) || { name: song.artist, count: 0, withChords: 0, popularity: 0 };
-        artist.count += 1; artist.withChords += song.chords ? 1 : 0; artist.popularity = Math.max(artist.popularity, song.popularity);
-        found.set(song.artist, artist);
-      }
-      this.artistList = [...found.values()];
-    }
+    this.artistList ||= this.catalogue.artists.map((name, artist) => {
+      const { from } = this.catalogue; let withChords = 0; let popularity = 0;
+      for (let i = from[artist]; i < from[artist + 1]; i += 1) { withChords += this.catalogue.value('kind', i) & KIND.chords ? 1 : 0; popularity = Math.max(popularity, this.catalogue.value('popularity', i)); }
+      return { name, count: from[artist + 1] - from[artist], withChords, popularity };
+    });
     return this.artistList;
   }
 
   genres() {
-    const found = new Map();
-    for (const song of this.catalogue.songs) found.set(song.genre, (found.get(song.genre) || 0) + 1);
-    return [...found].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
-  }
-
-  /** Lo que se busca de cada canción, sin tildes ni mayúsculas. Se prepara una vez, al buscar por primera vez. */
-  textOf(song) {
-    this.texts ||= new WeakMap();
-    let text = this.texts.get(song);
-    if (!text) { text = { title: plain(song.title), artist: this.artistText(song.artist) }; this.texts.set(song, text); }
-    return text;
-  }
-
-  artistText(name) {
-    this.artistTexts ||= new Map();
-    if (!this.artistTexts.has(name)) this.artistTexts.set(name, plain(name));
-    return this.artistTexts.get(name);
+    const counts = new Array(this.catalogue.genres.length).fill(0);
+    for (let i = 0; i < this.catalogue.size; i += 1) counts[this.catalogue.value('genre', i)] += 1;
+    return this.catalogue.genres.map((name, i) => ({ name, count: counts[i] })).filter(({ name, count }) => name && count).sort((a, b) => b.count - a.count);
   }
 
   /** Dificultad de los acordes: la de la biblioteca viene calculada en el índice. */
@@ -141,60 +211,108 @@ export class SongSearch {
     return song.levels?.[instrument] ?? songLevel(song.chords, instrument);
   }
 
-  /** Lo conocida que es: medido si hay dato y, si no, algo menos que la media de su artista. */
-  fame(song) {
-    if (song.popularity) return song.popularity;
-    if (!this.fameOf) {
-      const sums = new Map();
-      for (const { artist, popularity } of this.catalogue.songs) if (popularity) { const sum = sums.get(artist) || [0, 0]; sum[0] += popularity; sum[1] += 1; sums.set(artist, sum); }
-      this.fameOf = new Map([...sums].map(([artist, [total, n]]) => [artist, (total / n) * .8]));
+  /** Lo conocida que es cada canción: medido si hay dato y, si no, algo menos que la media de su artista. */
+  fames() {
+    if (!this.fameList) {
+      const { catalogue } = this; this.fameList = new Uint8Array(catalogue.size);
+      for (let artist = 0; artist < catalogue.artists.length; artist += 1) {
+        let total = 0; let known = 0;
+        for (let i = catalogue.from[artist]; i < catalogue.from[artist + 1]; i += 1) { const value = catalogue.value('popularity', i); if (value) { total += value; known += 1; } this.fameList[i] = value; }
+        const usual = known ? (total / known) * .8 : 20;
+        for (let i = catalogue.from[artist]; i < catalogue.from[artist + 1]; i += 1) this.fameList[i] ||= usual;
+      }
     }
-    return this.fameOf.get(song.artist) || 20;
+    return this.fameList;
   }
 
-  /** Cuánto se parece a lo buscado. 0 si le falta alguna palabra. */
-  score(song, query, words) {
-    const { title, artist } = this.textOf(song); const inTitle = ` ${title}`; const inArtist = ` ${artist}`;
-    let score = 0;
+  /** Cuánto se parecen unas canciones propias a lo buscado; 0 si les falta alguna palabra. */
+  scoreOwn(list, query, words) {
+    if (!list.length) return [];
+    const { scores } = this.scoreList({ titles: new TextList(list.map(song => song.title)), artists: new TextList(list.map(song => song.artist || '')), artistAt: Uint32Array.from(list.keys()), from: Uint32Array.from({ length: list.length + 1 }, (_, i) => i) }, query, words);
+    return list.map((song, i) => [scores[i], song]);
+  }
+
+  /** Lo mismo con toda la biblioteca: la puntuación de cada canción y cuántas palabras tiene. */
+  scoreAll(query, words) {
+    this.prepare();
+    return this.scoreList({ titles: this.titles, artists: this.artistNames, from: this.catalogue.from }, query, words);
+  }
+
+  scoreList({ titles, artists, from }, query, words) {
+    const size = titles.starts.length - 1; const scores = new Uint16Array(size); const matched = new Uint8Array(size); let needed = 0;
+    const inTitle = new Uint8Array(size); const inArtist = new Uint8Array(artists.starts.length - 1);
+    // Lo que se encuentra en el nombre de un artista vale para todas sus canciones.
+    const withArtists = () => { inArtist.forEach((value, artist) => { if (value) for (let i = from[artist]; i < from[artist + 1]; i += 1) if (inTitle[i] < value) inTitle[i] = value; }); };
     for (const word of words) {
-      const start = ` ${word}`;
-      if (inTitle.includes(start)) score += `${inTitle} `.includes(`${start} `) ? 14 : 10;
-      else if (inArtist.includes(start)) score += `${inArtist} `.includes(`${start} `) ? 12 : 8;
-      else if (word.length > 2 && (title.includes(word) || artist.includes(word))) score += 3;
-      else if (!OPTIONAL.has(word)) return 0;
+      const optional = OPTIONAL.has(word); if (!optional) needed += 1;
+      inTitle.fill(0); inArtist.fill(0);
+      titles.mark(word, POINTS.title, inTitle); artists.mark(word, POINTS.artist, inArtist); withArtists();
+      for (let i = 0; i < size; i += 1) if (inTitle[i]) { scores[i] += inTitle[i]; if (!optional) matched[i] += 1; }
     }
-    if (!score) return 0;
-    if (title === query) score += 120; else if (artist === query) score += 100;
-    else if (title.startsWith(query)) score += 70; else if (artist.startsWith(query)) score += 60;
-    else if (inTitle.includes(` ${query}`)) score += 40;
-    return score;
+    inTitle.fill(0); inArtist.fill(0);
+    titles.phrase(query, PHRASE.title, inTitle); artists.phrase(query, PHRASE.artist, inArtist); withArtists();
+    for (let i = 0; i < size; i += 1) if (scores[i]) scores[i] = matched[i] === needed ? scores[i] + inTitle[i] : 0;
+    return { scores, matched };
+  }
+
+  /** Las palabras que hay en la biblioteca, por su primera letra. */
+  get vocabulary() {
+    if (!this.wordsByLetter) {
+      this.prepare(); this.wordsByLetter = new Map();
+      for (const word of new Set(`${this.titles.text} ${this.artistNames.text} ${this.added.map(song => plain(`${song.title} ${song.artist}`)).join(' ')}`.split(/[ \n]+/))) {
+        if (!word) continue;
+        if (!this.wordsByLetter.has(word[0])) this.wordsByLetter.set(word[0], new Set());
+        this.wordsByLetter.get(word[0]).add(word);
+      }
+    }
+    return this.wordsByLetter;
   }
 
   /** Cambia las palabras que no existen en ninguna canción por las más parecidas que sí. */
   correct(words) {
-    this.vocabulary ||= new Set(this.catalogue.songs.concat(this.added).flatMap(song => { const { title, artist } = this.textOf(song); return `${title} ${artist}`.split(' '); }));
     return words.map(word => {
-      if (word.length < 4 || this.vocabulary.has(word)) return word;
+      if (word.length < 4 || this.vocabulary.get(word[0])?.has(word)) return word;
       let best = word; let least = word.length < 6 ? 2 : 3;
-      for (const known of this.vocabulary) {
-        if (known.length < 3) continue;
-        // La palabra puede estar a medio escribir: también vale el principio de una más larga.
-        const cost = Math.min(distance(word, known, least - 1), known.length > word.length ? distance(word, known.slice(0, word.length), least - 1) + .5 : Infinity);
-        if (cost < least) { least = cost; best = known; }
-      }
+      const look = list => {
+        for (const known of list) {
+          if (known.length < 3 || known.length < word.length - 2) continue;
+          // La palabra puede estar a medio escribir: también vale el principio de una más larga.
+          const cost = Math.min(distance(word, known, least - 1), known.length > word.length ? distance(word, known.slice(0, word.length), least - 1) + .5 : Infinity);
+          if (cost < least) { least = cost; best = known; }
+        }
+      };
+      // Casi nadie se equivoca en la primera letra: solo si no sale nada se mira en las demás.
+      look(this.vocabulary.get(word[0]) || []);
+      if (least > 1.5) for (const [letter, list] of this.vocabulary) if (letter !== word[0]) look(list);
       return best;
     });
   }
 
-  /** Como `score`, pero una palabra que falta puede ser casi igual a otra («knocking» y «knockin»). */
-  nearScore(song, query, words) {
-    const { title, artist } = this.textOf(song); const text = ` ${title} ${artist}`; const missing = words.filter(word => !text.includes(` ${word}`));
-    if (missing.length * 2 > words.length) return 0;
-    const own = text.trim().split(' ');
-    const same = missing.map(word => own.find(other => distance(word, other, word.length < 6 ? 1 : 2) <= (word.length < 6 ? 1 : 2)));
-    if (same.includes(undefined)) return 0;
-    const fixed = words.map(word => (missing.includes(word) ? same[missing.indexOf(word)] : word));
-    return this.score(song, fixed.join(' '), fixed) * .8;
+  /** Canciones con casi todas las palabras: la que falta puede ser casi igual a otra («knocking» y «knockin»). */
+  nearly(words, matched, accepts) {
+    const found = []; const enough = Math.ceil(words.filter(word => !OPTIONAL.has(word)).length / 2);
+    for (let i = 0; i < matched.length && found.length < 300; i += 1) {
+      if (matched[i] < enough || !accepts(i)) continue;
+      const own = `${this.titles.line(i)} ${this.artistNames.line(this.catalogue.artistAt[i])}`.split(' '); let score = 0;
+      const all = words.every(word => {
+        if (own.some(other => other.startsWith(word))) { score += 10; return true; }
+        const limit = word.length < 6 ? 1 : 2; if (!own.some(other => distance(word, other, limit) <= limit)) return OPTIONAL.has(word);
+        score += 6; return true;
+      });
+      if (all) found.push([score, i]);
+    }
+    return found;
+  }
+
+  /** Si una canción de la biblioteca cumple los filtros; se le pasa su sitio en el índice. */
+  filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known }) {
+    const { catalogue } = this; const genreNumber = genre ? catalogue.genres.indexOf(genre) : 0; const keyNumber = key ? catalogue.keys.indexOf(key) : 0; const artistNumber = artist ? catalogue.artistNumber(artist) : 0;
+    const marks = (spanish ? MARK.spanish : 0) | (pack ? MARK[pack] : 0); const liked = favorites ? new Set([...this.copies.values()].filter(copy => copy.isFavorite).map(copy => copy.position)) : null;
+    const levels = position => { const value = catalogue.value('levels', position); return instrument === 'ukulele' ? value % 3 : Math.floor(value / 3); };
+    const needsChords = chords || level !== null || known;
+    return position => (!needsChords || catalogue.value('kind', position) & KIND.chords) && (!genre || catalogue.value('genre', position) === genreNumber) && (!key || catalogue.value('key', position) === keyNumber)
+      && (!artist || catalogue.artistAt[position] === artistNumber) && (!marks || (catalogue.value('marks', position) & marks) === marks) && (level === null || levels(position) <= level)
+      && (!liked || liked.has(position)) && (!known || catalogue.chords[position].split(' ').every(name => known.has(name)));
   }
 
   /**
@@ -206,40 +324,48 @@ export class SongSearch {
    * @param {string} [options.genre]
    * @param {string} [options.key] tono, p. ej. "G" o "Em"
    * @param {string} [options.artist]
-   * @param {(song: object) => boolean} [options.only] cualquier otra condición
+   * @param {boolean} [options.spanish] solo canciones en español
+   * @param {string} [options.pack] una de las listas de `MARK`
+   * @param {Set<string>} [options.known] solo las que se tocan con estos acordes
    * @returns {{songs: object[], total: number, corrected?: string}}
    */
-  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', only = null, limit = 60 } = {}) {
+  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, limit = 60 } = {}) {
     if (!this.isOpen) return { songs: [], total: 0 };
-    const accepts = song => (!chords || song.chords) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
-      && (level === null || (song.chords && this.levelOf(song, instrument) <= level)) && (!only || only(song))
-      && (!favorites || song.isFavorite || this.copies.get(song.id)?.isFavorite);
-    const wanted = plain(query);
+    const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known });
+    const own = this.added.filter(song => !pack && !spanish && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
+      && (!(chords || level !== null || known) || song.chords) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
+    const show = position => this.view(this.catalogue.at(position)); const wanted = plain(query);
     if (!wanted) {
-      const songs = [...this.added.filter(accepts), ...this.inOrder().filter(accepts)];
-      return { songs: songs.slice(0, limit).map(song => (song.isCatalogEntry ? this.view(song) : song)), total: songs.length };
+      const list = this.inOrder().filter(accepts);
+      return { songs: [...own, ...Array.from(list.subarray(0, Math.max(0, limit - own.length)), show)].slice(0, limit), total: own.length + list.length };
     }
-    const pool = [...this.added, ...this.catalogue.songs].filter(accepts);
-    const look = (text, words) => pool.map(song => [this.score(song, text, words), song]).filter(([score]) => score);
-    const words = wanted.split(' '); let found = look(wanted, words); let corrected;
-    if (found.length < FEW) {
-      const fixed = this.correct(words);
-      if (fixed.join(' ') !== wanted) {
-        const others = look(fixed.join(' '), fixed); const seen = new Set(found.map(([, song]) => song));
-        if (others.length && !found.length) corrected = fixed.join(' ');
-        found.push(...others.filter(([, song]) => !seen.has(song)).map(([score, song]) => [score * .6, song]));
-      }
-      if (words.length > 1 && !found.length) found = pool.map(song => [this.nearScore(song, wanted, words), song]).filter(([score]) => score);
-    }
+
+    const words = wanted.split(' '); const copied = new Set([...this.copies.values()].map(copy => copy.position)); const fames = this.fames(); let corrected; let found = [];
     // A igual parecido, primero lo que se puede tocar y lo más conocido.
-    const weight = song => (song.chords ? 14 : 0) + this.fame(song) * .3 + (song.isCatalogEntry ? (this.copies.has(song.id) ? 8 : 0) : 20);
-    const songs = found.map(([score, song]) => [score + weight(song), song]).sort((a, b) => b[0] - a[0]).map(([, song]) => song);
-    return { songs: songs.slice(0, limit).map(song => (song.isCatalogEntry ? this.view(song) : song)), total: songs.length, corrected };
+    const weigh = (score, i) => score + (this.catalogue.value('kind', i) & KIND.chords ? 14 : 0) + fames[i] * .3 + (copied.has(i) ? 8 : 0);
+    const take = (scores, factor = 1, seen = null) => { for (let i = 0; i < scores.length; i += 1) if (scores[i] && accepts(i) && !seen?.has(i)) found.push([weigh(scores[i] * factor, i), i]); };
+    const first = this.scoreAll(wanted, words); take(first.scores);
+    let mine = this.scoreOwn(own, wanted, words).filter(([score]) => score);
+    if (found.length + mine.length < FEW) {
+      const fixed = this.correct(words); const text = fixed.join(' ');
+      if (text !== wanted) {
+        const before = found.length + mine.length; const seen = new Set(found.map(([, i]) => i)); const second = this.scoreAll(text, fixed); take(second.scores, .6, seen);
+        mine = [...mine, ...this.scoreOwn(own.filter(song => !mine.some(([, other]) => other === song)), text, fixed).filter(([score]) => score).map(([score, song]) => [score * .6, song])];
+        if (!before && found.length + mine.length) corrected = text;
+      }
+      if (words.length > 1 && !found.length && !mine.length) found = this.nearly(words, first.matched, accepts).map(([score, i]) => [weigh(score, i), i]);
+    }
+    const all = [...mine.map(([score, song]) => [score + 26, song]), ...found].sort((a, b) => b[0] - a[0]);
+    return { songs: all.slice(0, limit).map(([, item]) => (typeof item === 'number' ? show(item) : item)), total: all.length, corrected };
   }
 
-  /** La biblioteca, de la más a la menos conocida, con ventaja para las que traen acordes. */
+  /** Los sitios de la biblioteca, de la canción más a la menos conocida, con ventaja para las que traen acordes. */
   inOrder() {
-    this.ordered ||= [...this.catalogue.songs].map(song => [this.fame(song) + (song.chords ? 60 : 0), song]).sort((a, b) => b[0] - a[0]).map(([, song]) => song);
+    if (!this.ordered) {
+      const fames = this.fames(); const keys = new Float64Array(this.catalogue.size);
+      for (let i = 0; i < keys.length; i += 1) keys[i] = -(fames[i] + (this.catalogue.value('kind', i) & KIND.chords ? 60 : 0)) * 1e6 + i;
+      this.ordered = Uint32Array.from(keys.sort(), key => ((key % 1e6) + 1e6) % 1e6);
+    }
     return this.ordered;
   }
 }

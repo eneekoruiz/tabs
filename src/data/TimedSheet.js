@@ -177,6 +177,23 @@ function writeBars(bars) {
   return rows.map(({ text, beats, times }) => ({ text: times > 1 ? `${text} x${times}` : text, beats }));
 }
 
+/** El compás más repetido de la canción. */
+function usualBar(bars) {
+  const count = new Map(); for (const { per } of bars) count.set(per, (count.get(per) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/**
+ * Hay canciones que cuelan un compás de dos pulsos entre los de cuatro. La rejilla del Play Along va por
+ * compases enteros: ese verso se redondea al más cercano, y los siguientes no se mueven.
+ */
+function wholeBars(beats, per) {
+  const over = beats.reduce((sum, x) => sum + x, 0) % per; if (!over) return beats;
+  const list = [...beats]; const long = list.findLastIndex(x => x > over);
+  if (over * 2 < per && long >= 0) list[long] -= over; else list[list.length - 1] += per - over;
+  return list;
+}
+
 const NAMES = { verse: 'Estrofa', chorus: 'Estribillo' };
 
 /**
@@ -256,6 +273,6 @@ export function composeTimed(source, harmony) {
     blocks.push([`[${title || `${NAMES[kind]}${kind === 'verse' ? ` ${count.verse}` : ''}`}]`, ...rows].join('\n'));
     if (after?.length) instrumental(after, s === stanzas.length - 1 ? 'Final' : after.length >= 4 ? 'Instrumental' : '');
   });
-  const beat = median(bars.map(bar => bar.beat));
-  return { sheet: blocks.join('\n\n'), beats, tempo: Math.round(60 / beat), meter: bars[0].per, covered };
+  const beat = median(bars.map(bar => bar.beat)); const meter = usualBar(bars);
+  return { sheet: blocks.join('\n\n'), beats: beats.map(list => wholeBars(list, meter)), tempo: Math.round(60 / beat), meter, covered };
 }

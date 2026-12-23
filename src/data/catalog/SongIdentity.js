@@ -1,5 +1,5 @@
 export function normalizeSongText(value) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return String(value || '').normalize('NFD').replace(/\p{M}+/gu, '')
     .toLowerCase().replace(/['\u2019]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 

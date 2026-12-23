@@ -2,7 +2,7 @@
  * @file SheetComposer.js
  * @description Junta la letra de una canción con su progresión de acordes, que las fuentes públicas dan
  * por secciones y sin decir en qué palabra cae cada uno. Medido con las hojas correctas que ya tenía la
- * app, verso a verso solo se acierta el 39 %: por eso los acordes se ponen por estrofa y no sobre la letra.
+ * app, verso a verso solo se acierta el 27 % del tiempo: por eso van por estrofa y no sobre la letra.
  */
 
 import { parseChord } from '../tools/chord/ChordTheory.js';
@@ -72,21 +72,32 @@ export function matchSections(stanzas, sections) {
   return { assigned: result, score: m ? score[m][end] / m : 0 };
 }
 
+/** Sitios en los que una estrofa no suele empezar: a mitad de una vuelta que se repite. */
+function insideLoops(chords) {
+  const inside = new Uint8Array(chords.length + 1); let at = 0;
+  for (const { chords: loop, times } of foldLoops(chords.map(({ name }) => name))) {
+    if (times > 1) for (let i = 0; i < loop.length * times; i += 1) if (i % loop.length) inside[at + i] = 1;
+    at += loop.length * times;
+  }
+  return inside;
+}
+
 /** Reparte una progresión sin secciones entre las estrofas (programación dinámica). */
 export function splitSequence(stanzas, chords) {
   const m = stanzas.length; const n = chords.length;
   if (!m || !n) return null;
+  const inside = insideLoops(chords);
   let best = null;
   for (const perLine of [1, 1.5, 2, 3, 4, 6]) {
     let templates = new Array(m).fill(null);
     let result = null;
-    for (let round = 0; round < 4; round++) { result = splitPass(stanzas, chords, perLine, templates); templates = learnTemplates(stanzas, chords, result.ranges); }
+    for (let round = 0; round < 4; round++) { result = splitPass(stanzas, chords, perLine, templates, inside); templates = learnTemplates(stanzas, chords, result.ranges); }
     if (!best || result.quality > best.quality) best = result;
   }
   return best;
 }
 
-function splitPass(stanzas, chords, perLine, templates) {
+function splitPass(stanzas, chords, perLine, templates, inside) {
   const m = stanzas.length; const n = chords.length;
   const score = Array.from({ length: m + 1 }, () => new Float64Array(n + 1).fill(-Infinity));
   const from = Array.from({ length: m + 1 }, () => new Int32Array(n + 1).fill(-1));
@@ -106,7 +117,7 @@ function splitPass(stanzas, chords, perLine, templates) {
       const base = score[i][p]; if (base === -Infinity) continue;
       if (base - 0.9 > score[i + 1][p]) { score[i + 1][p] = base - 0.9; from[i + 1][p] = p; } // la fuente no repite el estribillo
       let mask = 0;
-      const seam = p > 0 && p < n && bit(chords[p]) === bit(chords[p - 1]) ? 0.25 : 0;
+      const seam = (p > 0 && p < n && bit(chords[p]) === bit(chords[p - 1]) ? 0.25 : 0) - (inside[p] ? 0.35 : 0);
       for (let size = 1; size <= limit && p + size <= n; size++) {
         const chord = chords[p + size - 1]; if (chord.sung === false) break;
         mask |= bit(chord);
@@ -140,8 +151,8 @@ export function readChord(name) {
   return { name, root: chord.rootPc, minor: kind === 'min' || kind === 'dim' };
 }
 
-const HEADINGS = { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', bridge: 'Puente', solo: 'Solo', interlude: 'Interludio', instrumental: 'Instrumental', outro: 'Final' };
-const KINDS = [[/^intro/i, 'intro'], [/^(verse|verso|estrofa)/i, 'verse'], [/^(chorus|coro|estribillo|refrain)/i, 'chorus'], [/^(bridge|puente)/i, 'bridge'], [/^(outro|final|coda)/i, 'outro'], [/^solo/i, 'solo'], [/^(interlude|interludio)/i, 'interlude'], [/^instrumental/i, 'instrumental']];
+const HEADINGS = { intro: 'Intro', verse: 'Estrofa', pre: 'Pre-estribillo', chorus: 'Estribillo', bridge: 'Puente', solo: 'Solo', interlude: 'Interludio', instrumental: 'Instrumental', outro: 'Final' };
+const KINDS = [[/^intro/i, 'intro'], [/^pre[-\s]?(chorus|coro|estribillo)/i, 'pre'], [/^(verse|verso|estrofa)/i, 'verse'], [/^(chorus|coro|estribillo|refrain)/i, 'chorus'], [/^(bridge|puente)/i, 'bridge'], [/^(outro|final|coda)/i, 'outro'], [/^solo/i, 'solo'], [/^(interlude|interludio)/i, 'interlude'], [/^instrumental/i, 'instrumental']];
 
 /** Los trozos de una hoja que solo tiene acordes: [{ label, chords }], para ponerles letra después. */
 export function partsOf(sheet) {
@@ -150,7 +161,7 @@ export function partsOf(sheet) {
     const line = raw.trim(); if (!line) continue;
     const title = line.match(/^\[([^\]]+)\]$/)?.[1];
     if (title && !parseChord(title)) { parts.push({ label: KINDS.find(([pattern]) => pattern.test(title))?.[1] || 'verse', chords: [] }); continue; }
-    if (!parts.length) parts.push({ label: 'verse', chords: [] });
+    if (!parts.length) parts.push({ label: '', chords: [] });
     const times = Number(line.match(/x(\d+)\s*$/)?.[1]) || 1; const names = [...line.matchAll(/\[([^\]]+)\]/g)].map(([, name]) => readChord(name)).filter(Boolean);
     for (let i = 0; i < times; i += 1) parts.at(-1).chords.push(...names);
   }
@@ -159,13 +170,28 @@ export function partsOf(sheet) {
 
 const names = chords => chords.map(({ name }) => name);
 
-/** Una hoja con acordes y sin letra. */
+const MOST = 8; // acordes por renglón
+
+/** Los acordes de un trozo sin letra: cada vuelta en su renglón con «x4» y ninguno interminable. */
+function chordRows(list) {
+  const rows = [];
+  for (const { chords, times } of foldLoops(list)) {
+    if (times > 1 && chords.length <= MOST) { rows.push(writeChordLines([{ chords, times }])); continue; }
+    const all = Array.from({ length: times }, () => chords).flat();
+    for (let from = 0; from < all.length;) {
+      const left = all.length - from; const size = left <= MOST ? left : left <= MOST + 2 ? Math.ceil(left / 2) : MOST;
+      rows.push(writeChordLines([{ chords: all.slice(from, from + size), times: 1 }])); from += size;
+    }
+  }
+  return rows.join('\n');
+}
+
+/** Una hoja con acordes y sin letra. Los trozos sin nombre van sin título. */
 export function chordSheet(parts) {
-  const seen = {};
-  return parts.filter(({ chords }) => chords.length).map(({ label, chords }) => {
-    const many = parts.filter(part => part.label === label).length > 1 && label === 'verse';
-    seen[label] = (seen[label] || 0) + 1;
-    return `[${HEADINGS[label] || 'Estrofa'}${many ? ` ${seen[label]}` : ''}]\n${writeChordLines(foldLoops(names(chords)))}`;
+  const filled = parts.filter(({ chords }) => chords.length); const verses = filled.filter(({ label }) => label === 'verse').length; let seen = 0;
+  return filled.map(({ label, chords }) => {
+    const title = HEADINGS[label] ? `[${HEADINGS[label]}${label === 'verse' && verses > 1 ? ` ${seen += 1}` : ''}]\n` : '';
+    return title + chordRows(names(chords));
   }).join('\n\n');
 }
 
@@ -221,7 +247,7 @@ export function composeSheet(lyrics, parts) {
     const near = [...stanzas[i].twins, ...stanzas.map((_, j) => j).filter(j => stanzas[j].chorus === stanzas[i].chorus).sort((a, b) => Math.abs(a - i) - Math.abs(b - i)), ...stanzas.map((_, j) => j)];
     return chordsOf[near.find(has)];
   });
-  const count = {}; const instrumental = ({ label, chords }) => `[${HEADINGS[label]}]\n${writeChordLines(foldLoops(names(chords)))}`;
+  const count = {}; const instrumental = ({ label, chords }) => `[${HEADINGS[label]}]\n${chordRows(names(chords))}`;
   const blocks = stanzas.flatMap((stanza, i) => {
     const label = labels[i]; const told = stanza.title;
     // El título de la sección solo se pone si la letra lo confirma: un estribillo se repite.
