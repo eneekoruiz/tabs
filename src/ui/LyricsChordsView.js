@@ -13,32 +13,31 @@ import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
 import { SingStage } from './lyrics/SingStage.js';
+import { lyricsNotice, sheetSources } from './lyrics/SheetNotes.js';
 import { library } from '../data/Library.js';
-import { assessSong } from '../data/catalog/CatalogQuality.js';
+import { retryLyrics } from '../data/MissingLyrics.js';
+import { completeSheet } from '../data/SongLyrics.js';
 import { toast } from './Toast.js';
 import { ChordProParser } from './lyrics/ChordProParser.js';
 import { toChordPro } from './lyrics/SheetFormats.js';
-import { chordEvents, estimateKey } from '../data/catalog/HarmonyCheck.js';
+import { chordEvents, sheetKey } from '../data/catalog/HarmonyCheck.js';
 import { describeKey } from '../tools/chord/ChordDegrees.js';
 import { ChordDiagramRenderer } from './lyrics/ChordDiagramRenderer.js';
 import { SongAutoScroller } from './lyrics/SongAutoScroller.js';
 import { SongAudioRecorder } from './lyrics/SongAudioRecorder.js';
 import { ChordPopoverModal } from './lyrics/ChordPopoverModal.js';
 import { SongMetronomeCompanion } from './lyrics/SongMetronomeCompanion.js';
-import { extractYouTubeVideoId, saveSongYouTubeVideoId, buildYouTubeSearchUrl } from './lyrics/YouTubeCompanion.js';
+import { extractYouTubeVideoId, getSongKaraokeVideoId, getSongYouTubeVideoId, saveSongYouTubeVideoId, buildYouTubeSearchUrl } from './lyrics/YouTubeCompanion.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { Sheet } from './Sheet.js';
 import { glyph } from './Glyphs.js';
 import { SongMenu } from './lyrics/SongMenu.js';
 import { PinchZoom } from './lyrics/PinchZoom.js';
 import { StrumPractice } from './lyrics/StrumPractice.js';
-import { transposeChordName } from '../tools/chord/ChordTheory.js';
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
 import { loadReadyKaraoke } from '../data/ReadyKaraokePractice.js';
 import { findOnlineKaraoke } from '../data/OnlineKaraokeCatalog.js';
 import { buildPlayAlong, hasPlayableChords } from '../playalong/PlayAlongModel.js';
-
-const CHORD_MARKER_RE = /\[[A-G][#b]?(?:m|min|maj|dim|aug|sus|add|[#b]?\d|\+)*(?:\/[A-G][#b]?)?\]/i;
 
 const STAGE_LIGHT_KEY = 'tc_stage_light';
 const STAGE_HINT_KEY = 'tc_stage_hint';
@@ -63,7 +62,6 @@ export class LyricsChordsView extends Component {
     this.songMenu = new SongMenu(this);
     this.strumPractice = new StrumPractice();
     this.isLiveListening = false;
-    this.isGeneratedChordGuide = false;
     this.wakeLock = null;
     this.sing = new SingStage(this);
     this._sessionSaveTimer = null;
@@ -179,7 +177,7 @@ export class LyricsChordsView extends Component {
       this.stopSinging();
       this.currentSong = song;
       this.transposeSemitones = 0;
-      this.capoFret = 0;
+      this.capoFret = this.defaultCapo();
       this.visualTheme = localStorage.getItem('app_visual_theme') || 'paper';
       this.performanceMode = 'play';
       localStorage.setItem('app_performance_mode', 'play');
@@ -187,31 +185,19 @@ export class LyricsChordsView extends Component {
       this.audioRecorder.dismiss();
       vocalCoachEngine.resetSessionStats();
 
-      try {
-        // Una partitura importada no trae letra: si la canción está en la biblioteca, se usa la suya.
-        if (!String(song.lyricsChords || '').trim()) {
+      // Una partitura importada no trae letra: si la canción está en la biblioteca, se usa la suya.
+      if (!String(song.lyricsChords || '').trim()) {
+        try {
           await library.open();
           const known = library.find(song.title, song.artist);
           const page = known && await library.sheet(known);
           if (this.currentSong !== song) return;
-          if (page) Object.assign(song, { lyricsChords: page.sheet, tempo: song.tempo || known.tempo });
-        }
-        this.isGeneratedChordGuide = assessSong(song).generated;
-        if (this.currentSong) {
-          const { getSongYouTubeVideoId, getSongKaraokeVideoId } = await import('./lyrics/YouTubeCompanion.js');
-          if (this.currentSong !== song) return;
-          this.currentSong.youtubeVideoId = getSongYouTubeVideoId(this.currentSong);
-          this.currentSong.karaokeVideoId = getSongKaraokeVideoId(this.currentSong);
-          const online = await findOnlineKaraoke(song).catch(()=>null);
-          if (this.currentSong !== song) return;
-          this.currentSong.onlineKaraokeSource = online;
-          if (!this.currentSong.karaokeVideoId && online?.videoId) this.currentSong.karaokeVideoId = online.videoId;
-        }
-      } catch (e) {
-        console.warn('[LyricsChordsView] No se ha podido completar la canción:', e);
+          if (page) Object.assign(song, completeSheet(page), { tempo: song.tempo || known.tempo });
+        } catch (error) { console.warn('[LyricsChordsView] Sin letra para la partitura:', error); }
+        if (this.currentSong !== song) return;
       }
-
-      if (this.currentSong !== song) return;
+      song.youtubeVideoId = getSongYouTubeVideoId(song);
+      song.karaokeVideoId = getSongKaraokeVideoId(song);
       const recovered = song._practiceRecovery;
       if (recovered) {
         this.performanceMode = recovered.performanceMode === 'sing' ? 'sing' : 'play';
@@ -227,11 +213,17 @@ export class LyricsChordsView extends Component {
         delete song._practiceRecovery;
       }
       this.songMetronome.setSong(song);
-      const wantsVideo = Boolean(song._openOnlineKaraoke && song.karaokeVideoId);
+      const { _openOnlineKaraoke: wantsVideo } = song;
       delete song._openOnlineKaraoke;
-      void this.backing.loadSong(song).then(async () => {
+      // Los karaokes en vídeo están en otro índice: la canción no espera por ellos.
+      const online = findOnlineKaraoke(song).catch(() => null).then(found => {
+        song.onlineKaraokeSource = found;
+        song.karaokeVideoId ||= found?.videoId || '';
+        if (this.currentSong === song && this.sing.mounted) this.sing.sync();
+      });
+      void Promise.all([this.backing.loadSong(song), online]).then(async () => {
         if (this.currentSong !== song) return;
-        if (wantsVideo) await this.sing.setBase('karaoke');
+        if (wantsVideo && song.karaokeVideoId) await this.sing.setBase('karaoke');
         // El sitio en el que se estaba solo vale para la misma base: cada una tiene sus tiempos.
         if (recovered?.karaokePositionMs > 0 && recovered.karaokeBase === this.backing.base) this.sing.seek(recovered.karaokePositionMs);
       });
@@ -262,6 +254,7 @@ export class LyricsChordsView extends Component {
       }
     }));
     this.registerUnsub(events.on('song:loaded', handleSongLoad));
+    this.registerUnsub(events.on('song:lyrics', song => { if (song === this.currentSong) this.sheetChanged(); }));
     this.registerUnsub(events.on('settings:accidentalsChanged', () => {
       this.refresh();
       this.syncContextualState();
@@ -332,6 +325,12 @@ export class LyricsChordsView extends Component {
 
   }
 
+  /** Ha llegado la letra de la canción abierta, o se sabe que no la hay. */
+  sheetChanged() {
+    this.backing.sheetChanged();
+    this.refresh();
+  }
+
   pauseSinging() { this.sing.pause(); }
 
   stopSinging() {
@@ -399,8 +398,13 @@ export class LyricsChordsView extends Component {
     this.refresh();
   }
 
+  /** La cejilla con la que salen en la guitarra las posturas de la canción. */
+  defaultCapo() { return this.currentInstrument === 'guitar' ? Math.max(0, Math.min(7, Number(this.currentSong?.capo) || 0)) : 0; }
+
   setInstrument(inst) {
+    const untouched = this.capoFret === this.defaultCapo();
     this.currentInstrument = inst;
+    if (untouched) this.capoFret = this.defaultCapo();
     localStorage.setItem('app_instrument', inst);
     this.queuePracticeAutosave();
     chordEngine.setInstrument(inst);
@@ -441,7 +445,8 @@ export class LyricsChordsView extends Component {
   /** Acordes tal como suenan (con la transposición, sin la cejilla), uno por aparición. */
   soundingChords() {
     const text = typeof this.currentSong?.lyricsChords === 'string' ? this.currentSong.lyricsChords : '';
-    return chordEvents(text).events.map(event => transposeChordName(this.isSimplified ? ChordSvgRenderer.simplifyChord(event.name) : event.name, this.transposeSemitones));
+    const key = this.songKey(text);
+    return chordEvents(text).events.map(event => ChordProParser.transposeChord(this.isSimplified ? ChordSvgRenderer.simplifyChord(event.name) : event.name, this.transposeSemitones, 0, key));
   }
 
   chordLabel(chord) {
@@ -462,8 +467,7 @@ export class LyricsChordsView extends Component {
   songKey(rawLyrics) {
     const text = typeof rawLyrics === 'string' ? rawLyrics : '';
     if (this._keyCache?.text === text) return this._keyCache.key;
-    const { events } = chordEvents(text);
-    const key = events.length >= 2 ? estimateKey(events) : null;
+    const key = sheetKey(text);
     this._keyCache = { text, key };
     return key;
   }
@@ -477,7 +481,7 @@ export class LyricsChordsView extends Component {
     }
     const key = this.songKey(song.lyricsChords);
     const text = toChordPro({ ...song, key: key ? describeKey(key, { semitones: this.transposeSemitones - this.capoFret }) : '' },
-      { semitones: this.transposeSemitones, capoFret: this.capoFret });
+      { semitones: this.transposeSemitones, capoFret: this.capoFret, tone: key });
     const blob = new Blob([text], { type: 'application/x-chordpro;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -599,8 +603,10 @@ export class LyricsChordsView extends Component {
       if (!raw) return;
       const saved = JSON.parse(raw);
       if (Number.isFinite(Number(saved.transpose))) this.transposeSemitones = Math.max(-12, Math.min(12, Number(saved.transpose)));
-      if (Number.isFinite(Number(saved.capo))) this.capoFret = Math.max(0, Math.min(7, Number(saved.capo)));
       if (['guitar', 'piano', 'ukulele'].includes(saved.instrument)) this.currentInstrument = saved.instrument;
+      // Un cero guardado por una versión anterior no es una elección: entonces no había otra.
+      const chosen = saved.capo !== null && Number.isFinite(Number(saved.capo)) && (saved.version > 1 || Number(saved.capo) > 0);
+      this.capoFret = chosen ? Math.max(0, Math.min(7, Number(saved.capo))) : this.defaultCapo();
       if (['anglo', 'latin', 'degrees'].includes(saved.notation)) this.notationSystem = saved.notation;
       if (Number.isFinite(Number(saved.fontSize))) this.fontSizeScale = Math.max(80, Math.min(180, Number(saved.fontSize)));
       if (Number.isFinite(saved.scrollRate)) this.autoScroller.setRate(saved.scrollRate);
@@ -623,8 +629,9 @@ export class LyricsChordsView extends Component {
       id: this.currentSong.id || null,
       title: this.currentSong.title || '',
       artist: this.currentSong.artist || '',
+      version: 2,
       transpose: this.transposeSemitones,
-      capo: this.capoFret,
+      capo: this.capoFret === this.defaultCapo() ? null : this.capoFret,
       instrument: this.currentInstrument,
       notation: this.notationSystem,
       fontSize: this.fontSizeScale,
@@ -683,20 +690,18 @@ export class LyricsChordsView extends Component {
     const safeTitle = escapeHTML(title);
     const safeArtist = escapeHTML(artist);
     const rawLyrics = this.currentSong?.lyricsChords || '';
-    const quality = assessSong(this.currentSong || {});
     this.visualTheme = localStorage.getItem('app_visual_theme') || 'paper';
 
     const mapChord = this.isSimplified ? chord => ChordSvgRenderer.simplifyChord(chord) : chord => chord;
-    const uniqueChords = ChordProParser.extractUniqueChords(rawLyrics, this.transposeSemitones, this.capoFret, mapChord);
     const songKey = this.songKey(rawLyrics);
-    const shapeKey = songKey ? { ...songKey, tonic: (((songKey.tonic + this.transposeSemitones - this.capoFret) % 12) + 12) % 12 } : null;
+    const uniqueChords = ChordProParser.extractUniqueChords(rawLyrics, this.transposeSemitones, this.capoFret, mapChord, songKey);
     const keyLabel = songKey ? describeKey(songKey, { notation: this.notationSystem === 'latin' ? 'latin' : 'anglo', semitones: this.transposeSemitones }) : '';
     const parsedHtml = singing ? '' : ChordProParser.parseToHtml(rawLyrics, {
       semitones: this.transposeSemitones,
       capoFret: this.capoFret,
       notation: this.notationSystem,
       hideChords: this.hideChordsMode,
-      key: shapeKey,
+      key: songKey,
       mapChord
     });
 
@@ -759,20 +764,12 @@ ${this.isStageMode ? `
           ${!singing && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
 
         <div id="lyricsBodyContent" style="display: ${this.viewMode === 'score' || singing ? 'none' : 'block'};">${singing ? '' : `
-          ${this.isGeneratedChordGuide ? `
-            <aside class="generated-guide-notice" role="note" aria-label="Guía armónica aproximada">
-              <strong>Guía armónica aproximada</strong>
-              <span>Los acordes se han colocado para ayudarte a practicar y pueden no coincidir con la grabación original.</span>
-            </aside>
-          ` : ''}
+          ${lyricsNotice(this.currentSong)}
           ${parsedHtml}
           <footer class="song-foot" ${this.isStageMode ? 'hidden' : ''}>
           ${this.hideChordsMode ? '' : this.strumPractice.render(this.currentSong, uniqueChords)}
           <button type="button" id="btnToggleYouTube" class="youtube-companion-trigger">${glyph('video', 20)}<span>${this.currentSong?.youtubeVideoId ? 'Ver el vídeo original' : 'Añadir el vídeo original'}</span></button>
-          <aside class="song-content-audit" aria-label="Estado de verificación">
-            <strong>${escapeHTML(quality.label)}</strong>
-            <span>${quality.hasTempo ? 'Tempo declarado, sin contrastar con la grabación.' : 'Tempo de la canción sin documentar.'} ${quality.hasChords ? 'Autenticidad y letra completa pendientes de revisión.' : 'No se añadirán acordes inventados.'}</span>
-          </aside>
+          ${sheetSources(this.currentSong)}
           </footer>`}
         </div>
       </div>
@@ -852,6 +849,7 @@ ${this.isStageMode ? `
     });
 
     this.strumPractice.mount(this.container);
+    this.container.querySelector('[data-lyrics-retry]')?.addEventListener('click', () => retryLyrics(this.currentSong));
 
     this.container.querySelector('#btnStageFontDecr')?.addEventListener('click', () => this.setFontSizeScale(-10));
     this.container.querySelector('#btnStageFontIncr')?.addEventListener('click', () => this.setFontSizeScale(10));

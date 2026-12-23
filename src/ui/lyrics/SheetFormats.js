@@ -132,9 +132,9 @@ const ENV_FOR = [
 
 /**
  * Exporta una canción a ChordPro, con la transposición y la cejilla tal como
- * se ven en pantalla, para abrirla en OnSong, SongbookPro o cualquier editor.
+ * se ven en pantalla, para abrirla en OnSong, SongbookPro o cualquier editor. `tone`: el tono de la hoja.
  */
-export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
+export function toChordPro(song, { semitones = 0, capoFret = 0, tone = null } = {}) {
   const head = [`{title: ${song.title || 'Sin título'}}`];
   if (song.artist) head.push(`{artist: ${song.artist}}`);
   if (song.key) head.push(`{key: ${song.key}}`);
@@ -160,7 +160,7 @@ export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
     }
     if (!line) { endSection(); body.push(''); continue; }
     body.push(raw.replace(/\[([^\[\]]+)\]/g, (match, chord) => (parseChord(chord)
-      ? `[${ChordProParser.transposeChord(chord, semitones, capoFret)}]` : match)));
+      ? `[${ChordProParser.transposeChord(chord, semitones, capoFret, tone)}]` : match)));
   }
   endSection();
   return `${head.join('\n')}\n\n${body.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;

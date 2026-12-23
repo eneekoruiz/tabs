@@ -5,6 +5,7 @@
  * atarse al tono ("I–V–vi–IV"). Se mantienen al transponer o poner cejilla.
  */
 import { parseChord } from './ChordTheory.js';
+import { keyName } from './ChordSpelling.js';
 import { quality } from '../../data/catalog/HarmonyCheck.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -52,13 +53,12 @@ export function chordDegree(chordName, key) {
   return numeral;
 }
 
-const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const SPANISH = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
+const SPANISH = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
 
 /** "Do mayor", "La menor"… o "C major" con notation anglo. */
 export function describeKey(key, { notation = 'anglo', semitones = 0 } = {}) {
   if (!key) return '';
-  const tonic = mod12(key.tonic + semitones);
-  if (notation === 'latin') return `${SPANISH[tonic]} ${key.mode === 'minor' ? 'menor' : 'mayor'}`;
-  return `${NOTE_NAMES[tonic]}${key.mode === 'minor' ? 'm' : ''}`;
+  const name = keyName({ ...key, tonic: mod12(key.tonic + semitones) });
+  if (notation !== 'latin') return name;
+  return `${SPANISH[name[0]]}${name[1] === '#' ? '♯' : name[1] === 'b' ? '♭' : ''} ${key.mode === 'minor' ? 'menor' : 'mayor'}`;
 }

@@ -87,7 +87,8 @@ test('la vista en grados no cambia al transponer y conserva el acorde real acces
   const shown = [...html.matchAll(/>([^<>]+)<\/button>/g)].map(m => m[1]);
   assert.deepEqual(shown, ['I', 'V', 'vi', 'IV']);
   assert.match(html, /aria-label="Ver acorde Em \(vi\)"/);
-  const moved = ChordProParser.parseToHtml(sheet, { notation: 'degrees', semitones: 3, key: { tonic: 10, mode: 'major' } });
+  const moved = ChordProParser.parseToHtml(sheet, { notation: 'degrees', semitones: 3, key: { tonic: 7, mode: 'major' } });
   assert.deepEqual([...moved.matchAll(/>([^<>]+)<\/button>/g)].map(m => m[1]), ['I', 'V', 'vi', 'IV']);
-  assert.match(moved, /data-chord="A#"/);
+  // Sol subido tres semitonos es Si♭, no La♯.
+  assert.match(moved, /data-chord="Bb"/);
 });

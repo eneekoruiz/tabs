@@ -3,7 +3,7 @@
  * acordes sobre la letra, en el tono y con la cejilla que usas tú.
  * Se imprime desde la propia página: las ventanas emergentes se bloquean en el móvil.
  */
-import { chordEvents, estimateKey } from '../data/catalog/HarmonyCheck.js';
+import { sheetKey } from '../data/catalog/HarmonyCheck.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { describeKey } from '../tools/chord/ChordDegrees.js';
@@ -26,18 +26,17 @@ function describeSong(song, { capo = null, notation, instrument }) {
   const settings = savedSettings(song);
   const capoFret = capo ?? settings.capoFret;
   const names = (notation || settings.notation) === 'latin' ? 'latin' : 'anglo';
-  const { events } = chordEvents(sheet);
-  const key = events.length > 1 ? estimateKey(events) : null;
+  const key = sheetKey(sheet);
   return {
     title: song.title || 'Sin título',
     artist: song.artist === 'Artista desconocido' ? '' : song.artist || '',
     key: key ? describeKey(key, { notation: names, semitones: settings.semitones }) : '',
     capoFret,
     tempo: Number(song.tempo) > 0 ? Math.round(song.tempo) : null,
-    chords: ChordProParser.extractUniqueChords(sheet, settings.semitones, capoFret)
+    chords: ChordProParser.extractUniqueChords(sheet, settings.semitones, capoFret, undefined, key)
       .map(chord => ({ name: ChordProParser.formatChordDisplay(chord, names), svg: chordEngine.renderChordSVG(chord, { instrument, bare: true, displayName: ChordProParser.formatChordDisplay(chord, names) }) })),
     hasScore: Boolean(song.data),
-    sheet: sheet.trim() ? ChordProParser.parseToHtml(sheet, { semitones: settings.semitones, capoFret, notation: names }) : '',
+    sheet: sheet.trim() ? ChordProParser.parseToHtml(sheet, { semitones: settings.semitones, capoFret, notation: names, key }) : '',
   };
 }
 

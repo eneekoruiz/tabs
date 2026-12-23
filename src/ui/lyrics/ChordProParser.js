@@ -7,11 +7,15 @@
 import { escapeHTML } from '../../utils/sanitize.js';
 import { chordDegree } from '../../tools/chord/ChordDegrees.js';
 import { readStanzaLine } from '../../tools/chord/StanzaLine.js';
+import { spellChord } from '../../tools/chord/ChordSpelling.js';
 
 const CHORD_PATTERN = '[A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\\d|\\+|\\(|\\)|°)*)(?:/[A-G][#b]?)?';
 const SINGLE_CHORD = new RegExp(`^${CHORD_PATTERN}$`);
 /** Acorde, espacio o trozo de palabra. Un corchete que no abre un acorde es texto. */
 const TOKENS = new RegExp(`\\[(${CHORD_PATTERN})\\]|(\\s+)|([^\\s\\[]+|\\[)`, 'g');
+const ANY_CHORD = new RegExp(`\\[(${CHORD_PATTERN})\\]`, 'g');
+/** Una línea solo de acordes que se toca varias veces: «[Am] [F] [C] [G] x2». */
+const LOOP = new RegExp(`^((?:\\[${CHORD_PATTERN}\\]\\s*)+)[x×]\\s?(\\d+)$`);
 const NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const NOTES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -26,16 +30,19 @@ const LATIN_MAP = {
 };
 
 export class ChordProParser {
+  /** `auto`: como toca en el tono de cada canción. */
   static getAccidentalPreference() {
     try {
-      return globalThis.localStorage?.getItem('app_accidental_preference') === 'flats' ? 'flats' : 'sharps';
+      const stored = globalThis.localStorage?.getItem('app_accidental_preference');
+      return stored === 'flats' || stored === 'sharps' ? stored : 'auto';
     } catch {
-      return 'sharps';
+      return 'auto';
     }
   }
 
   static spellAccidentals(chord, preference = this.getAccidentalPreference()) {
     if (!chord) return '';
+    if (preference === 'auto') return String(chord);
     const notes = preference === 'flats' ? NOTES_FLAT : NOTES_SHARP;
     return String(chord).split('/').map((part) => part.replace(/^([A-G][#b]?)/, (match, note) => {
       let index = NOTES_SHARP.indexOf(note);
@@ -49,12 +56,14 @@ export class ChordProParser {
    * @param {string} chordName 
    * @param {number} semitones 
    * @param {number} [capoFret=0] 
+   * @param {{tonic:number, mode:string}|null} [key] el tono de la hoja: con él se escribe cada nota como toca
    * @returns {string}
    */
-  static transposeChord(chordName, semitones, capoFret = 0) {
+  static transposeChord(chordName, semitones, capoFret = 0, key = null) {
     const totalSemitones = Math.round(Number(semitones) - Number(capoFret));
-    if (!Number.isFinite(totalSemitones)) return chordName;
-    if (totalSemitones === 0 || !chordName) return chordName;
+    if (!Number.isFinite(totalSemitones) || !chordName) return chordName;
+    if (key) return spellChord(chordName, key, totalSemitones);
+    if (totalSemitones === 0) return chordName;
 
     // Transpose both the root and an explicitly notated bass, preserving extensions.
     return String(chordName).split('/').map(part => part.replace(/^([A-G][#b]?)/, (root) => {
@@ -72,9 +81,10 @@ export class ChordProParser {
    * @param {number} semitones 
    * @param {number} capoFret 
    * @param {(chord:string)=>string} [mapChord] p. ej. para simplificar cada acorde
+   * @param {object|null} [key] el tono de la hoja
    * @returns {string[]}
    */
-  static extractUniqueChords(rawText, semitones = 0, capoFret = 0, mapChord = chord => chord) {
+  static extractUniqueChords(rawText, semitones = 0, capoFret = 0, mapChord = chord => chord, key = null) {
     if (typeof rawText === 'object' && rawText !== null) {
       rawText = rawText.chordpro || rawText.lyrics || rawText.text || '';
     }
@@ -84,7 +94,7 @@ export class ChordProParser {
     let match;
     while ((match = regex.exec(rawText)) !== null) {
       if (match[1]) {
-        chords.add(mapChord(this.transposeChord(match[1], semitones, capoFret)));
+        chords.add(mapChord(this.transposeChord(match[1], semitones, capoFret, key)));
       }
     }
     return Array.from(chords);
@@ -108,14 +118,15 @@ export class ChordProParser {
   /**
    * Parsea un texto ChordPro y genera el HTML interactivo con botones de acordes.
    * @param {string} rawText 
-   * @param {Object} options 
+   * @param {Object} options `key`: el tono de la hoja
    * @returns {string}
    */
   static parseToHtml(rawText, { semitones = 0, capoFret = 0, notation = 'anglo', hideChords = false, key = null, mapChord = chord => chord } = {}) {
+    const shapes = key && { ...key, tonic: (((key.tonic + semitones - capoFret) % 12) + 12) % 12 };
     // Grados (I, IV, V…): encima de la letra va la función; el nombre real queda en
     // la etiqueta accesible y en el diagrama al pulsarla.
-    const degrees = notation === 'degrees' && key;
-    const label = chord => (degrees ? chordDegree(chord, key) : this.formatChordDisplay(chord, notation));
+    const degrees = notation === 'degrees' && shapes;
+    const label = chord => (degrees ? chordDegree(chord, shapes) : this.formatChordDisplay(chord, notation));
     const button = chord => {
       const shown = label(chord);
       const spoken = `${this.formatChordDisplay(chord, notation === 'latin' ? 'latin' : 'anglo')}${degrees ? ` (${shown})` : ''}`;
@@ -124,9 +135,9 @@ export class ChordProParser {
     if (typeof rawText === 'object' && rawText !== null) {
       rawText = rawText.chordpro || rawText.lyrics || rawText.text || '';
     }
-    if (!rawText || typeof rawText !== 'string') return '<div class="lyrics-empty-state" role="status"><strong>Letra no disponible todavía</strong><span>Prueba otra versión o importa tu propia tablatura.</span></div>';
+    if (!rawText || typeof rawText !== 'string') return '<div class="lyrics-empty-state" role="status"><strong>Esta canción no tiene letra ni acordes</strong></div>';
 
-    const options = { button, hideChords, sound: name => mapChord(this.transposeChord(name, semitones, capoFret)) };
+    const options = { button, hideChords, sound: name => mapChord(this.transposeChord(name, semitones, capoFret, key)) };
     const stanzas = [];
     let stanza = null;
     const add = html => { if (!stanza) stanzas.push(stanza = []); stanza.push(html); };
@@ -137,7 +148,9 @@ export class ChordProParser {
       const title = line.match(/^\[([^\[\]]+)\]$/)?.[1].trim();
       if (title && !SINGLE_CHORD.test(title)) { stanza = null; add(`<h2 class="lyrics-section-header">${escapeHTML(title)}</h2>`); continue; }
       const groups = readStanzaLine(line);
-      const html = groups ? this.stanzaChordsToHtml(groups, options) : this.lineToHtml(line, options);
+      const loop = !groups && line.match(LOOP);
+      const html = groups ? this.stanzaChordsToHtml(groups, options)
+        : loop ? this.stanzaChordsToHtml([{ chords: [...loop[1].matchAll(ANY_CHORD)].map(([, name]) => name), times: Number(loop[2]) }], options, 'Acordes sin letra') : this.lineToHtml(line, options);
       if (html) add(html);
     }
     // Sin acordes, una introducción o un solo se quedan en el título: que se sepa que ahí no se canta.
@@ -146,10 +159,10 @@ export class ChordProParser {
   }
 
   /** Los acordes que lleva la estrofa que viene debajo, en orden. */
-  static stanzaChordsToHtml(groups, { button, hideChords, sound }) {
+  static stanzaChordsToHtml(groups, { button, hideChords, sound }, label = 'Acordes de la estrofa') {
     if (hideChords || !groups.length) return '';
     const parts = groups.map(({ chords, times }) => `<span class="stanza-loop">${chords.map(name => button(sound(name))).join('')}${times > 1 ? `<i aria-label="${times} veces">×${times}</i>` : ''}</span>`);
-    return `<div class="stanza-chords" role="group" aria-label="Acordes de la estrofa">${parts.join('')}</div>`;
+    return `<div class="stanza-chords" role="group" aria-label="${label}">${parts.join('')}</div>`;
   }
 
   /**

@@ -3,6 +3,8 @@
 // ni el audio, así la vista, el motor y los tests leen exactamente la misma rejilla.
 import { parseChord, transposeChordName } from '../tools/chord/ChordTheory.js';
 import { inOrder, readStanzaLine } from '../tools/chord/StanzaLine.js';
+import { spellChord } from '../tools/chord/ChordSpelling.js';
+import { sheetKey } from '../data/catalog/HarmonyCheck.js';
 
 const CHORD_TOKEN = /\[([^\]]+)\]/g;
 const SECTION_LINE = /^\s*\[([^\]]+)\]\s*$/;
@@ -195,7 +197,7 @@ export function estimateTempoFromDuration(barCount, meter, durationSeconds) {
 }
 
 // "x2", "(x 4)", "×3" al final de una línea de acordes: la línea se toca esas veces.
-const REPEAT = /\s*\(?\s*[x×]\s?([2-9])\s*\)?\s*$/i;
+const REPEAT = /\s*\(?\s*[x×]\s?([2-9]|[1-9]\d{1,2})\s*\)?\s*$/i;
 
 /** Una línea con solo «♪» o puntos suspensivos marca un trozo instrumental: no hay nada que cantar. */
 export const isSung = text => /[\p{L}\p{N}]/u.test(text);
@@ -489,8 +491,9 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
   const rows = [];
   let section = null;
   // Si se empieza a cantar antes del primer acorde, la banda ya está en él.
-  const opening = played.find(line => line.segments?.length)?.segments[0].chord;
-  let lastChord = opening && transpose ? transposeChordName(opening, transpose) : opening;
+  const key = transpose ? sheetKey(source) : null;
+  const moved = name => (!transpose || !name ? name : key ? spellChord(name, key, transpose) : transposeChordName(name, transpose));
+  let lastChord = moved(played.find(line => line.segments?.length)?.segments[0].chord);
 
   const openSection = (label, raw) => {
     if (section && section.startBar === bars.length) {
@@ -549,7 +552,7 @@ export function buildPlayAlong(song = {}, { transpose = 0, barsPerChord = 1, tim
     if (!section) openSection('Inicio', '');
     const units = line.units.map(u => u * perChord);
     const segments = line.segments.length
-      ? line.segments.map(segment => ({ ...segment, chord: transpose ? transposeChordName(segment.chord, transpose) : segment.chord }))
+      ? line.segments.map(segment => ({ ...segment, chord: moved(segment.chord) }))
       : [{ chord: lastChord, text: line.text, held: true }];
     const startBar = bars.length;
     for (let k = 0; k < line.times; k += 1) layRow(line, segments, units);

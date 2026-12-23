@@ -35,13 +35,16 @@ function songRecord(input, existing = {}) {
   };
 }
 
+const LETTER = /\p{L}/u;
+
 /** Lo que se enseña de una canción guardada en las listas, sin su letra ni su partitura. */
 export function songMetadata(record) {
-  const { data, lyricsChords, ...metadata } = record;
+  const { data, lyricsChords, fetchedLyrics, timing, ...metadata } = record;
+  const text = String(lyricsChords || '');
   return {
     ...metadata,
-    chords: ChordProParser.extractUniqueChords(lyricsChords || '').join(' '),
-    hasLyrics: Boolean(lyricsChords?.trim()),
+    chords: ChordProParser.extractUniqueChords(text).join(' '),
+    hasLyrics: LETTER.test(text.replace(/\{[^}]*\}|\[[^\]]*\]/g, '')),
     hasScore: Boolean(data?.byteLength || data?.size || data?.length),
     contentSource: metadata.contentSource || (data || lyricsChords ? 'user_supplied' : 'metadata_only'),
   };

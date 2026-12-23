@@ -85,7 +85,7 @@ export class CapoCalculatorTool {
   }
 
   renderModal() {
-    const pref = ChordProParser.getAccidentalPreference();
+    const pref = ChordProParser.getAccidentalPreference() === 'flats' ? 'flats' : 'sharps';
     const targetKeys = pref === 'flats'
       ? ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
       : ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

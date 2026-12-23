@@ -53,6 +53,8 @@ function sameLine(from, index, to) {
 }
 
 const plain = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Los tiempos de la letra que se trajo de internet para la hoja: con ellos se canta sin conexión. */
+const keptLines = kept => { try { return kept?.synced ? parseLrc(kept.synced, kept.seconds * 1000) : null; } catch { return null; } };
 const bounded = (value, min, max, fallback = min) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -177,7 +179,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, seekingLyrics: false, loading: true, error: '',
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, lateSheet: false, seekingLyrics: false, loading: true, error: '',
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -227,10 +229,11 @@ export class KaraokeBackingEngine {
     const mine = marks && this.media && Math.abs(marks.durationMs - this.durationMs) < 1500 ? marks.lines : null;
     const own = song?.lyricCues?.length ? song.lyricCues : null;
     const net = record?.cues?.lines?.length ? record.cues.lines : null;
-    const given = own || net || Object.values(others).find(Boolean)?.lines || [];
+    const kept = own || net ? null : keptLines(song?.fetchedLyrics);
+    const given = own || net || Object.values(others).find(Boolean)?.lines || kept || [];
     const fit = !mine && given.length && activity ? fitLines(given, activity) : null;
     this.fitted = Boolean(mine ? activity : fit && fit.sure > .7);
-    this.timingFrom = mine ? 'marks' : pack ? 'pack' : given === net ? 'net' : given.length ? 'own' : '';
+    this.timingFrom = mine ? 'marks' : pack ? 'pack' : given === net || given === kept ? 'net' : given.length ? 'own' : '';
     const lines = mine ? (activity ? snapLines(mine, activity) : mine) : this.fitted ? fit.lines : given.filter(line => line.text);
     const written = song?.vocalMelody || [], from = mine ? own || [] : given;
     const heardNotes = () => notesWithin(heard?.notes || [], lines);
@@ -440,6 +443,17 @@ export class KaraokeBackingEngine {
     this.readSheet();
     this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
     if (this.usesBand) void this.prepareBand().tune().catch(() => {});
+    this.notify();
+  }
+
+  /** Acaba de llegar la letra de la canción abierta. A quien está cantando no se le cambia: entra en la primera pausa. */
+  sheetChanged() {
+    if (this.playing || this.starting) { this.lateSheet = true; return; }
+    const rate = this.playbackRate;
+    this.lateSheet = false;
+    this.readSheet();
+    this.tempoBpm = this.boundTempo(this.baseTempoBpm * rate);
+    if (this.usesBand && this.band) void this.prepareBand().tune().catch(() => {});
     this.notify();
   }
 
@@ -726,6 +740,7 @@ export class KaraokeBackingEngine {
     this.starting = false;
     this.media?.audio.pause();
     this.band?.pause();
+    if (this.lateSheet) this.sheetChanged();
     if (this.lateLyrics) { this.lateLyrics = false; this.readRecording(); }
     this.notify();
   }

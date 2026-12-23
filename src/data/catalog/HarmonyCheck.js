@@ -8,12 +8,12 @@
  * transposiciones a medias y cifrados inventados.
  */
 import { parseChord, mod12 } from '../../tools/chord/ChordTheory.js';
+import { keyName } from '../../tools/chord/ChordSpelling.js';
 
 const TOKEN = /\[([^\]]+)\]/g;
 // Perfiles de Krumhansl-Kessler (tonalidad mayor y menor).
 const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 // Grados permitidos: [semitonos desde la tónica, calidad].
 const DIATONIC = {
@@ -86,7 +86,13 @@ export function estimateKey(events) {
   const isHome = key => home.some(e => e.chord.rootPc === key.tonic &&
     (e.quality === 'open' || (key.mode === 'minor') === (e.quality === 'min')));
   const best = ranked.find(key => key.score >= ranked[0].score - 0.15 && isHome(key)) || ranked[0];
-  return { ...best, name: NAMES[best.tonic] + (best.mode === 'minor' ? 'm' : '') };
+  return { ...best, name: keyName(best) };
+}
+
+/** El tono de una hoja, deducido de sus acordes; null si no hay bastantes. */
+export function sheetKey(sheet) {
+  const { events } = chordEvents(sheet);
+  return events.length > 1 ? estimateKey(events) : null;
 }
 
 function fits(table, key, event) {

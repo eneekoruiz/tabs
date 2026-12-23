@@ -18,9 +18,11 @@ const WORD = '_';
 /** Si a una canción de la biblioteca le falta la letra. */
 export const lacksLyrics = page => Boolean(page) && !(page.kind & KIND.lyrics);
 
+const hasPlaces = line => line.includes(WORD) && !line.startsWith('{');
+
 /** Los acordes de esa hoja, sin los sitios de las palabras. */
 const onlyChords = sheet => sheet.split('\n').flatMap(line => {
-  if (!line.includes(WORD)) return [line];
+  if (!hasPlaces(line)) return [line];
   const chords = line.replaceAll(WORD, '').replace(/\s+/g, ' ').trim();
   return chords ? [chords] : [];
 }).join('\n');
@@ -29,7 +31,7 @@ const onlyChords = sheet => sheet.split('\n').flatMap(line => {
 function fill(sheet, lines) {
   let next = 0;
   const filled = sheet.split('\n').map(line => {
-    if (!line.includes(WORD)) return line;
+    if (!hasPlaces(line)) return line;
     const words = (lines[next++] || '').split(' ');
     if (line.split(WORD).length - 1 !== words.length) next = Infinity;
     return line.replaceAll(WORD, () => words.shift() || '');
