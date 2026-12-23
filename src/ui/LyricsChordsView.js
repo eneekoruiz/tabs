@@ -13,7 +13,7 @@ import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
 import { SingStage } from './lyrics/SingStage.js';
-import { onlineSongProvider } from '../data/OnlineSongProvider.js';
+import { library } from '../data/Library.js';
 import { assessSong } from '../data/catalog/CatalogQuality.js';
 import { toast } from './Toast.js';
 import { ChordProParser } from './lyrics/ChordProParser.js';
@@ -188,29 +188,16 @@ export class LyricsChordsView extends Component {
       vocalCoachEngine.resetSessionStats();
 
       try {
-        // Fill missing catalog lyrics without replacing imported/user-authored content.
-        const curatedLyrics = onlineSongProvider.getKnownSongLyrics(song.title, song.artist);
-        if (curatedLyrics && !String(song.lyricsChords || '').trim()) {
-          song.lyricsChords = curatedLyrics;
-          song.contentSource = 'repository_unverified';
-        }
-        const hadChordMarkersBeforeLoad = CHORD_MARKER_RE.test(String(song.lyricsChords || ''));
-        if (this.currentSong && (!this.currentSong.lyricsChords || this.currentSong.lyricsChords.trim().length === 0)) {
-          const lyrics = await onlineSongProvider.fetchLyricsAndChords(song.title, song.artist);
+        // Una partitura importada no trae letra: si la canción está en la biblioteca, se usa la suya.
+        if (!String(song.lyricsChords || '').trim()) {
+          await library.open();
+          const known = library.find(song.title, song.artist);
+          const page = known && await library.sheet(known);
           if (this.currentSong !== song) return;
-          song.lyricsChords = lyrics;
-          if (lyrics && !song.contentSource) song.contentSource = 'repository_unverified';
+          if (page) Object.assign(song, { lyricsChords: page.sheet, tempo: song.tempo || known.tempo });
         }
-        const sourceLyrics = String(song.lyricsChords || '');
         this.isGeneratedChordGuide = assessSong(song).generated;
-        // Never place guessed chords into an existing song's lyrics.
         if (this.currentSong) {
-          const { resolveSongMetadata } = await import('../data/catalog/SongMetadataResolver.js');
-          if (this.currentSong !== song) return;
-          const meta = resolveSongMetadata(this.currentSong.title, this.currentSong.artist, this.currentSong.genre);
-          if (meta?.tempo && !Number(this.currentSong.tempo)) this.currentSong.tempo = meta.tempo;
-          if (meta?.difficulty && !this.currentSong.difficulty) this.currentSong.difficulty = meta.difficulty;
-
           const { getSongYouTubeVideoId, getSongKaraokeVideoId } = await import('./lyrics/YouTubeCompanion.js');
           if (this.currentSong !== song) return;
           this.currentSong.youtubeVideoId = getSongYouTubeVideoId(this.currentSong);
@@ -221,8 +208,7 @@ export class LyricsChordsView extends Component {
           if (!this.currentSong.karaokeVideoId && online?.videoId) this.currentSong.karaokeVideoId = online.videoId;
         }
       } catch (e) {
-        console.warn('[LyricsChordsView] Error obteniendo acordes online:', e);
-        toast.show('No se han podido cargar los acordes', 'error');
+        console.warn('[LyricsChordsView] No se ha podido completar la canción:', e);
       }
 
       if (this.currentSong !== song) return;

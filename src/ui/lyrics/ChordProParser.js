@@ -6,6 +6,7 @@
 
 import { escapeHTML } from '../../utils/sanitize.js';
 import { chordDegree } from '../../tools/chord/ChordDegrees.js';
+import { readStanzaLine } from '../../tools/chord/StanzaLine.js';
 
 const CHORD_PATTERN = '[A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\\d|\\+|\\(|\\)|°)*)(?:/[A-G][#b]?)?';
 const SINGLE_CHORD = new RegExp(`^${CHORD_PATTERN}$`);
@@ -135,12 +136,20 @@ export class ChordProParser {
       if (!line) { if (!(stanza?.length === 1 && stanza[0].startsWith('<h2'))) stanza = null; continue; }
       const title = line.match(/^\[([^\[\]]+)\]$/)?.[1].trim();
       if (title && !SINGLE_CHORD.test(title)) { stanza = null; add(`<h2 class="lyrics-section-header">${escapeHTML(title)}</h2>`); continue; }
-      const html = this.lineToHtml(line, options);
+      const groups = readStanzaLine(line);
+      const html = groups ? this.stanzaChordsToHtml(groups, options) : this.lineToHtml(line, options);
       if (html) add(html);
     }
     // Sin acordes, una introducción o un solo se quedan en el título: que se sepa que ahí no se canta.
     if (hideChords) for (const lines of stanzas) if (lines.length === 1 && lines[0].startsWith('<h2')) lines[0] = lines[0].replace('</h2>', ' · instrumental</h2>');
     return `<div class="lyrics-content-body">${stanzas.map(lines => `<div class="lyrics-stanza">${lines.join('')}</div>`).join('')}</div>`;
+  }
+
+  /** Los acordes que lleva la estrofa que viene debajo, en orden. */
+  static stanzaChordsToHtml(groups, { button, hideChords, sound }) {
+    if (hideChords || !groups.length) return '';
+    const parts = groups.map(({ chords, times }) => `<span class="stanza-loop">${chords.map(name => button(sound(name))).join('')}${times > 1 ? `<i aria-label="${times} veces">×${times}</i>` : ''}</span>`);
+    return `<div class="stanza-chords" role="group" aria-label="Acordes de la estrofa">${parts.join('')}</div>`;
   }
 
   /**

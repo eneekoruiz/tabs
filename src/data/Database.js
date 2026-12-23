@@ -2,7 +2,7 @@
  * Local persistence. Opening the database never rewrites or deletes user songs.
  */
 import { events } from '../core/EventBus.js';
-import { assessSong } from './catalog/CatalogQuality.js';
+import { ChordProParser } from '../ui/lyrics/ChordProParser.js';
 
 const DB_NAME = 'TabsAndChordsDB';
 const DB_VERSION = 2;
@@ -32,6 +32,18 @@ function songRecord(input, existing = {}) {
     isFavorite: Boolean(song.isFavorite),
     addedAt: song.addedAt ?? Date.now(),
     lastOpenedAt: song.lastOpenedAt ?? null,
+  };
+}
+
+/** Lo que se enseña de una canción guardada en las listas, sin su letra ni su partitura. */
+export function songMetadata(record) {
+  const { data, lyricsChords, ...metadata } = record;
+  return {
+    ...metadata,
+    chords: ChordProParser.extractUniqueChords(lyricsChords || '').join(' '),
+    hasLyrics: Boolean(lyricsChords?.trim()),
+    hasScore: Boolean(data?.byteLength || data?.size || data?.length),
+    contentSource: metadata.contentSource || (data || lyricsChords ? 'user_supplied' : 'metadata_only'),
   };
 }
 
@@ -184,15 +196,7 @@ export class Database {
       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) return;
-        const { data, lyricsChords, ...metadata } = cursor.value;
-        songs.push({
-          ...metadata,
-          quality: assessSong(cursor.value),
-          hasLyrics: Boolean(lyricsChords?.trim()),
-          hasScore: Boolean(data?.byteLength || data?.size || data?.length),
-          isOfflineReady: Boolean(lyricsChords?.trim() || data?.byteLength || data?.size || data?.length),
-          contentSource: metadata.contentSource || (data || lyricsChords ? 'user_supplied' : 'metadata_only'),
-        });
+        songs.push(songMetadata(cursor.value));
         cursor.continue();
       };
     });

@@ -8,6 +8,7 @@
  */
 import { SECTION_WORD } from '../../data/catalog/HarmonyCheck.js';
 import { parseChord } from '../../tools/chord/ChordTheory.js';
+import { readStanzaLine, writeChordLines } from '../../tools/chord/StanzaLine.js';
 import { ChordProParser } from './ChordProParser.js';
 
 const CHORD_TOKEN = /^([A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|[#b]?\d+|\+|°|\(|\))*(?:\/[A-G][#b]?)?)$/;
@@ -144,7 +145,10 @@ export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
   const body = [];
   let close = null;
   const endSection = () => { if (close) body.push(close); close = null; };
-  for (const raw of String(song.lyricsChords || '').split(/\r?\n/)) {
+  for (const written of String(song.lyricsChords || '').split(/\r?\n/)) {
+    // Los acordes por estrofa son cosa de esta app: fuera van como una línea de acordes.
+    const groups = readStanzaLine(written);
+    const raw = groups ? writeChordLines(groups) : written;
     const line = raw.trim();
     const section = /^\[([^\[\]]+)\]$/.exec(line);
     if (section && !parseChord(section[1])) {
