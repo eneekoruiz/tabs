@@ -111,12 +111,12 @@ test('search title import and printed songbook preserve literal text without inj
     printSongbook({ title: payload, author: payload, songs: [{ title: payload, artist: payload, setlistCapo: payload, tempo: payload,
       lyricsChords: `[Verse]\n[C]Uno <script>window.__printInjection=1</script>\n[G]${payload}` }] });
     await new Promise(resolve => setTimeout(resolve, 300));
-    const root = document.querySelector('#songbookPrint');
+    const root = document.querySelector('#printPage');
     const result = { prints, images: root.querySelectorAll('img').length, scripts: root.querySelectorAll('script').length,
       title: root.querySelector('.songbook-cover h1').textContent, lyrics: root.querySelector('.songbook-song').textContent,
       injected: window.__printInjection ?? window.__importInjection ?? null };
     clearSongbook();
-    return { ...result, left: document.querySelectorAll('#songbookPrint, body.prints-songbook').length };
+    return { ...result, left: document.querySelectorAll('#printPage, body.prints-page').length };
   }, payload);
   expect(printed.prints).toBe(1);
   expect(printed.images).toBe(0);

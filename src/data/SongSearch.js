@@ -129,7 +129,9 @@ export class SongSearch {
 
   /** Lee la biblioteca y las canciones propias. Se puede llamar siempre: solo trabaja la primera vez. */
   open() {
-    this.opening ||= Promise.all([this.catalogue.open(), this.readOwn()]).then(() => { this.isOpen = true; this.arrange(); return this; })
+    // Si el navegador no deja guardar nada, por lo menos está la biblioteca.
+    const own = () => this.readOwn().catch(error => console.warn('[SongSearch] Sin las canciones guardadas:', error));
+    this.opening ||= Promise.all([this.catalogue.open(), own()]).then(() => { this.isOpen = true; this.arrange(); return this; })
       .catch(error => { this.opening = null; throw error; });
     return this.opening;
   }
@@ -174,8 +176,20 @@ export class SongSearch {
   /** Una canción de la biblioteca tal como la tiene la persona: con su copia, si la abrió alguna vez. */
   view(song) {
     const copy = this.copies.get(song.id);
-    return copy ? { ...song, id: copy.id, catalogId: song.id, isFavorite: copy.isFavorite, addedAt: copy.addedAt } : { ...song, catalogId: song.id };
+    return copy ? { ...song, id: copy.id, catalogId: song.id, isFavorite: copy.isFavorite, addedAt: copy.addedAt, hasLyrics: song.hasLyrics || copy.hasLyrics } : { ...song, catalogId: song.id };
   }
+
+  /**
+   * Cómo está ahora una canción que ya se había enseñado en una lista: null si se ha borrado y undefined si no es
+   * de aquí (una melodía suelta, un karaoke).
+   */
+  again(song) {
+    if (song.catalogId) return this.view(this.catalogue.at(song.position));
+    return Number.isInteger(song.id) ? this.added.find(other => other.id === song.id) || null : undefined;
+  }
+
+  /** La que tiene ese número en el dispositivo, sea propia o copia de una de la biblioteca. */
+  saved(id) { return this.own.get(id) || null; }
 
   find(title, artist) {
     const key = songKey(title, artist);
@@ -198,6 +212,16 @@ export class SongSearch {
       return { name, count: from[artist + 1] - from[artist], withChords, popularity };
     });
     return this.artistList;
+  }
+
+  /** Los artistas que se llaman como lo que se busca, o que empiezan así: primero los más conocidos. */
+  matchArtists(query, limit = 2) {
+    const wanted = plain(query); if (!this.isOpen || wanted.length < 2) return [];
+    this.prepare();
+    const points = new Uint8Array(this.catalogue.artists.length); this.artistNames.phrase(wanted, { same: 3, start: 2, begun: 1, inside: 0 }, points);
+    const all = this.artists(); const found = [];
+    points.forEach((value, artist) => { if (value) found.push([value, all[artist]]); });
+    return found.sort(([a, one], [b, other]) => (b === 3) - (a === 3) || other.popularity - one.popularity || b - a).slice(0, limit).map(([, artist]) => artist);
   }
 
   genres() {
@@ -305,14 +329,14 @@ export class SongSearch {
   }
 
   /** Si una canción de la biblioteca cumple los filtros; se le pasa su sitio en el índice. */
-  filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known }) {
+  filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline }) {
     const { catalogue } = this; const genreNumber = genre ? catalogue.genres.indexOf(genre) : 0; const keyNumber = key ? catalogue.keys.indexOf(key) : 0; const artistNumber = artist ? catalogue.artistNumber(artist) : 0;
     const marks = (spanish ? MARK.spanish : 0) | (pack ? MARK[pack] : 0); const liked = favorites ? new Set([...this.copies.values()].filter(copy => copy.isFavorite).map(copy => copy.position)) : null;
     const levels = position => { const value = catalogue.value('levels', position); return instrument === 'ukulele' ? value % 3 : Math.floor(value / 3); };
-    const needsChords = chords || level !== null || known;
+    const needsChords = chords || level !== null || known; const complete = KIND.lyrics | KIND.chords; const brought = offline ? new Set([...this.copies.values()].filter(copy => copy.hasLyrics).map(copy => copy.position)) : null;
     return position => (!needsChords || catalogue.value('kind', position) & KIND.chords) && (!genre || catalogue.value('genre', position) === genreNumber) && (!key || catalogue.value('key', position) === keyNumber)
       && (!artist || catalogue.artistAt[position] === artistNumber) && (!marks || (catalogue.value('marks', position) & marks) === marks) && (level === null || levels(position) <= level)
-      && (!liked || liked.has(position)) && (!known || catalogue.chords[position].split(' ').every(name => known.has(name)));
+      && (!liked || liked.has(position)) && (!measured || catalogue.value('kind', position) & KIND.measured) && (!brought || (catalogue.value('kind', position) & complete) === complete || brought.has(position)) && (!known || catalogue.chords[position].split(' ').every(name => known.has(name)));
   }
 
   /**
@@ -327,12 +351,14 @@ export class SongSearch {
    * @param {boolean} [options.spanish] solo canciones en español
    * @param {string} [options.pack] una de las listas de `MARK`
    * @param {Set<string>} [options.known] solo las que se tocan con estos acordes
+   * @param {boolean} [options.measured] solo las que tienen medido lo que dura cada acorde
+   * @param {boolean} [options.offline] solo las que tienen ya letra y acordes en el dispositivo
    * @returns {{songs: object[], total: number, corrected?: string}}
    */
-  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, limit = 60 } = {}) {
+  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, measured = false, offline = false, limit = 60 } = {}) {
     if (!this.isOpen) return { songs: [], total: 0 };
-    const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known });
-    const own = this.added.filter(song => !pack && !spanish && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
+    const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline });
+    const own = this.added.filter(song => !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
       && (!(chords || level !== null || known) || song.chords) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
     const show = position => this.view(this.catalogue.at(position)); const wanted = plain(query);
     if (!wanted) {

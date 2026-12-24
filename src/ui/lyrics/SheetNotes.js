@@ -27,6 +27,7 @@ export function lyricsNotice(song) {
   const text = {
     searching: 'Buscando la letra…',
     offline: `La letra se descarga la primera vez que abres la canción con internet. Los acordes ya están aquí. ${retry('Buscarla ahora')}`,
+    failed: `No se ha podido traer la letra: el servicio que la tiene no responde. ${retry('Intentarlo otra vez')}`,
     missing: `No he encontrado la letra de esta canción. Se puede tocar con sus acordes. ${retry('Buscar otra vez')}`,
     instrumental: 'Es una canción instrumental.',
   }[lyricsState(song)];

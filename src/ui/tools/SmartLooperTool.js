@@ -1,280 +1,72 @@
 /**
  * @file SmartLooperTool.js
- * @description Modal y herramienta interactiva de Smart Looper y Speed Trainer para práctica de pasajes en bucle.
- * Permite seleccionar compases A-B y activar aceleración automática progresiva (+5% por ciclo).
+ * @description Repetir un trozo de la partitura: de qué compás a qué compás y, si se quiere, cada vuelta más deprisa.
  */
-
-import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
-import { state } from '../../core/State.js';
 import { smartLooperEngine } from '../../audio/SmartLooperEngine.js';
-import { audioEngine } from '../../core/AudioEngineV2.js';
+import { scoreEngine } from '../../score/ScoreEngine.js';
+import { segmented, stepper, toggleRow } from '../Controls.js';
 
-export class SmartLooperTool extends Component {
-  constructor() {
-    super(null);
-    this.engine = smartLooperEngine;
-    this.initEvents();
-  }
+const SPEEDS = [50, 60, 70, 80, 90];
+const TARGETS = [100, 110, 120];
+const options = values => values.map(value => [value, `${value} %`]);
 
-  initEvents() {
-    this.registerUnsub(events.on('looper:open', () => this.open('#looper-modal-container')));
-  }
+export class SmartLooperTool {
+  constructor(engine = smartLooperEngine) { this.engine = engine; }
 
-  open(targetContainerSelector = '#looper-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#looper-modal-container') || document.querySelector('#toolModalHost');
+  /** @param {Element} host @param {{onDone?: Function}} [options] `onDone`, cuando empieza a sonar */
+  open(host, { onDone = () => {} } = {}) {
+    this.host = host; this.onDone = onDone;
+    this.unsub?.(); this.unsub = events.on('looper:cycleCompleted', () => this.sync());
+    const { engine } = this; const count = engine.barCount;
+    if (!count) {
+      host.innerHTML = '<div class="empty" id="modal-smart-looper"><p>Aquí se repiten los compases que se te atascan, cada vuelta un poco más deprisa. Hace falta una partitura de Guitar Pro o MusicXML abierta: puedes añadir las tuyas en «Listas».</p></div>';
+      return;
     }
-    if (!host) return;
-
-    this.currentHost = `#${host.id}`;
-    this.unsubCycle?.();
-
-    host.innerHTML = this.renderModal();
-    this.attachListeners(host);
-  }
-
-  close(host) {
-    this.unsubCycle?.();
-    this.unsubCycle = null;
-    if (host) host.innerHTML = '';
-  }
-
-  renderModal() {
-    const isEnabled = this.engine.isEnabled;
-    const isSpeedTrainer = this.engine.isSpeedTrainerActive;
-    const currentSong = state.get('activeSong');
-    const totalBars = audioEngine.score?.masterBars?.length || 0;
-
-    return `
-      <div class="modal-looper-backdrop" role="dialog" aria-modal="true" aria-labelledby="looperTitle">
-        <div class="modal-looper-card" id="modal-smart-looper">
-          <!-- Cabecera -->
-          <div class="looper-modal-header">
-            <div class="looper-title-group">
-              <div class="looper-badge">PRACTICE INTELLIGENCE · SPEED ESCALATION</div>
-              <h2 id="looperTitle" class="looper-modal-title">🔁 Smart Looper & Speed Trainer</h2>
-              <p class="looper-modal-subtitle">Practica compases difíciles en bucle continuo y sube la velocidad un 5% automáticamente tras cada vuelta.</p>
-            </div>
-            <button class="btn-close-looper" id="btnCloseLooper" aria-label="Cerrar looper">✕</button>
-          </div>
-
-          <!-- Cuerpo -->
-          <div class="looper-modal-body">
-            <!-- Selector de Rango A-B (Compases) -->
-            <div class="looper-section-card">
-              <h3 class="section-card-title">1. Rango de Compases a Repetir (Bucle A-B)</h3>
-              <div class="looper-bars-row">
-                <div class="bar-input-group">
-                  <label for="looperStartBar">Compás Inicial (A):</label>
-                  <div class="stepper-box">
-                    <button class="btn-step-bar" id="btnDecrStartBar">-</button>
-                    <input type="number" id="looperStartBar" min="1" max="${totalBars}" value="${this.engine.startBar}" class="bar-num-input">
-                    <button class="btn-step-bar" id="btnIncrStartBar">+</button>
-                  </div>
-                </div>
-
-                <div class="looper-arrow-sep">➔</div>
-
-                <div class="bar-input-group">
-                  <label for="looperEndBar">Compás Final (B):</label>
-                  <div class="stepper-box">
-                    <button class="btn-step-bar" id="btnDecrEndBar">-</button>
-                    <input type="number" id="looperEndBar" min="1" max="${totalBars}" value="${this.engine.endBar}" class="bar-num-input">
-                    <button class="btn-step-bar" id="btnIncrEndBar">+</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Atajos de Compases Rápidos -->
-              <div class="looper-quick-bars">
-                <span class="quick-bars-label">Selección Rápida:</span>
-                <button class="btn-quick-bars" data-start="1" data-end="4">Compases 1-4</button>
-                <button class="btn-quick-bars" data-start="5" data-end="8">Compases 5-8</button>
-                <button class="btn-quick-bars" data-start="9" data-end="16">Compases 9-16 (Solo)</button>
-                <button class="btn-quick-bars" data-start="17" data-end="${totalBars}">Final (${totalBars})</button>
-              </div>
-            </div>
-
-            <!-- Speed Trainer Switch & Configuración -->
-            <div class="looper-section-card ${isSpeedTrainer ? 'trainer-active' : ''}">
-              <div class="trainer-header-line">
-                <div class="trainer-title-group">
-                  <h3 class="section-card-title">2. Speed Trainer (+5% Automático por Vuelta)</h3>
-                  <p class="trainer-desc">Incremento automático por vuelta. No evalúa los errores al tocar.</p>
-                </div>
-                <label class="toggle-switch">
-                  <input type="checkbox" id="chkEnableSpeedTrainer" aria-label="Aumentar velocidad por vuelta" ${isSpeedTrainer ? 'checked' : ''}>
-                  <span class="toggle-slider"></span>
-                </label>
-              </div>
-
-              <div class="trainer-speeds-grid">
-                <div class="trainer-speed-col">
-                  <label>Velocidad Inicial:</label>
-                  <div class="speed-pill-selector">
-                    <button class="btn-speed-pill ${this.engine.initialSpeed === 0.60 ? 'active' : ''}" data-speed="0.60">60%</button>
-                    <button class="btn-speed-pill ${this.engine.initialSpeed === 0.70 ? 'active' : ''}" data-speed="0.70">70%</button>
-                    <button class="btn-speed-pill ${this.engine.initialSpeed === 0.80 ? 'active' : ''}" data-speed="0.80">80%</button>
-                    <button class="btn-speed-pill ${this.engine.initialSpeed === 0.90 ? 'active' : ''}" data-speed="0.90">90%</button>
-                  </div>
-                </div>
-
-                <div class="trainer-speed-col">
-                  <label>Velocidad Objetivo:</label>
-                  <div class="speed-pill-selector">
-                    <button class="btn-target-pill ${this.engine.targetSpeed === 1.00 ? 'active' : ''}" data-target="1.00">100%</button>
-                    <button class="btn-target-pill ${this.engine.targetSpeed === 1.10 ? 'active' : ''}" data-target="1.10">110%</button>
-                    <button class="btn-target-pill ${this.engine.targetSpeed === 1.20 ? 'active' : ''}" data-target="1.20">120%</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Monitor de Progreso en Vivo -->
-            <div class="looper-status-display">
-              <div class="status-indicator ${isEnabled ? 'running' : 'idle'}"></div>
-              <div class="status-meta">
-                <strong class="status-title">${isEnabled ? '🔥 BUCLE ACTIVO Y SINCRONIZADO' : '⏸️ LOOPER EN ESPERA'}</strong>
-                <span class="status-subtitle" id="lblLooperLiveStatus">
-                  ${isEnabled ? `Vuelta actual: ${this.engine.currentCycle} · Velocidad: ${Math.round(this.engine.currentSpeed * 100)}% BPM` : 'Configura el rango y presiona Activar para iniciar.'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Pie de Acciones -->
-          <div class="looper-modal-footer">
-            <button class="btn-looper-action secondary" id="btnLooperReset">Restablecer Bucle</button>
-            <button class="btn-looper-action primary ${isEnabled ? 'is-active' : ''}" id="btnLooperToggle">
-              ${isEnabled ? '⏹️ Detener Bucle A-B' : totalBars ? '▶️ Activar Bucle & Speed Trainer' : 'Carga una partitura para activar el bucle'}
-            </button>
-          </div>
+    host.innerHTML = `
+      <div class="loop-tool" id="modal-smart-looper">
+        <div class="song-steps">
+          ${stepper({ label: 'Desde el compás', name: 'from', down: ['btnDecrStartBar', 'Empezar un compás antes'], up: ['btnIncrStartBar', 'Empezar un compás después'], value: 'looperStartBar' })}
+          ${stepper({ label: 'Hasta el compás', name: 'to', down: ['btnDecrEndBar', 'Terminar un compás antes'], up: ['btnIncrEndBar', 'Terminar un compás después'], value: 'looperEndBar', hint: `tiene ${count}` })}
         </div>
-      </div>
-    `;
+        ${toggleRow('chkEnableSpeedTrainer', 'Subir la velocidad en cada vuelta', `De ${Math.round(engine.stepIncrease * 100)} en ${Math.round(engine.stepIncrease * 100)} por ciento`, engine.isSpeedTrainerActive)}
+        <div class="loop-speeds">
+          ${segmented('loopSpeed', 'Empezar al', options(SPEEDS), Math.round(engine.initialSpeed * 100))}
+          ${segmented('loopTarget', 'Y llegar al', options(TARGETS), Math.round(engine.targetSpeed * 100))}
+        </div>
+        <p class="field-note" id="lblLooperLiveStatus" role="status"></p>
+        <div class="sheet-foot"><button type="button" class="tc-button is-primary" id="btnLooperToggle"></button></div>
+      </div>`;
+    const on = (id, action) => host.querySelector(`#${id}`).addEventListener('click', action);
+    const range = (first, last) => { engine.setBarRange(first, last); this.sync(); };
+    on('btnDecrStartBar', () => range(engine.startBar - 1, engine.endBar));
+    on('btnIncrStartBar', () => range(engine.startBar + 1, Math.max(engine.endBar, engine.startBar + 1)));
+    on('btnDecrEndBar', () => range(Math.min(engine.startBar, engine.endBar - 1), engine.endBar - 1));
+    on('btnIncrEndBar', () => range(engine.startBar, engine.endBar + 1));
+    on('chkEnableSpeedTrainer', () => { engine.setSpeedTrainerEnabled(!engine.isSpeedTrainerActive); this.sync(); });
+    host.querySelector('.loop-speeds').addEventListener('change', event => {
+      const value = Number(event.target.value) / 100;
+      if (event.target.name === 'loopSpeed') engine.configureSpeedTrainer(value, engine.targetSpeed, engine.stepIncrease); else engine.configureSpeedTrainer(engine.initialSpeed, value, engine.stepIncrease);
+      this.sync();
+    });
+    on('btnLooperToggle', () => {
+      if (engine.toggleLooper()) { scoreEngine.play(); this.onDone(); } else this.sync();
+    });
+    this.sync();
   }
 
-  attachListeners(container) {
-    const card = container.querySelector('#modal-smart-looper');
-    if (!card) return;
-    card.querySelector('#btnLooperToggle').disabled = !audioEngine.score?.masterBars?.length;
-    card.addEventListener('keydown', event => {
-      if (event.key === 'Escape') this.close(container);
-    });
-    card.querySelector('#btnCloseLooper')?.focus();
-    [['btnDecrStartBar', 'Compás inicial anterior'], ['btnIncrStartBar', 'Compás inicial siguiente'], ['btnDecrEndBar', 'Compás final anterior'], ['btnIncrEndBar', 'Compás final siguiente']].forEach(([id, label]) => card.querySelector(`#${id}`)?.setAttribute('aria-label', label));
-
-    // Cerrar
-    card.querySelector('#btnCloseLooper')?.addEventListener('click', () => this.close(container));
-
-    // Steppers de compases
-    const startInp = card.querySelector('#looperStartBar');
-    const endInp = card.querySelector('#looperEndBar');
-
-    card.querySelector('#btnDecrStartBar')?.addEventListener('click', () => {
-      if (startInp) {
-        startInp.value = Math.max(1, parseInt(startInp.value) - 1);
-        this._updateRange();
-      }
-    });
-
-    card.querySelector('#btnIncrStartBar')?.addEventListener('click', () => {
-      if (startInp) {
-        startInp.value = parseInt(startInp.value) + 1;
-        this._updateRange();
-      }
-    });
-
-    card.querySelector('#btnDecrEndBar')?.addEventListener('click', () => {
-      if (endInp) {
-        endInp.value = Math.max(parseInt(startInp?.value || 1), parseInt(endInp.value) - 1);
-        this._updateRange();
-      }
-    });
-
-    card.querySelector('#btnIncrEndBar')?.addEventListener('click', () => {
-      if (endInp) {
-        endInp.value = parseInt(endInp.value) + 1;
-        this._updateRange();
-      }
-    });
-
-    startInp?.addEventListener('change', () => this._updateRange());
-    endInp?.addEventListener('change', () => this._updateRange());
-
-    // Selección rápida de compases
-    card.querySelectorAll('.btn-quick-bars').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const start = parseInt(e.target.dataset.start);
-        const end = parseInt(e.target.dataset.end);
-        if (startInp) startInp.value = start;
-        if (endInp) endInp.value = end;
-        this._updateRange();
-      });
-    });
-
-    // Speed Trainer Toggle
-    card.querySelector('#chkEnableSpeedTrainer')?.addEventListener('change', (e) => {
-      this.engine.setSpeedTrainerEnabled(e.target.checked);
-      card.querySelector('.looper-section-card:nth-child(2)')?.classList.toggle('trainer-active', e.target.checked);
-    });
-
-    // Píldoras de velocidad inicial
-    card.querySelectorAll('.btn-speed-pill').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const sp = parseFloat(e.target.dataset.speed);
-        this.engine.configureSpeedTrainer(sp, this.engine.targetSpeed, this.engine.stepIncrease);
-        card.querySelectorAll('.btn-speed-pill').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.speed) === sp));
-      });
-    });
-
-    // Píldoras de velocidad objetivo
-    card.querySelectorAll('.btn-target-pill').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tgt = parseFloat(e.target.dataset.target);
-        this.engine.configureSpeedTrainer(this.engine.initialSpeed, tgt, this.engine.stepIncrease);
-        card.querySelectorAll('.btn-target-pill').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.target) === tgt));
-      });
-    });
-
-    // Botón principal de Activar / Desactivar
-    const toggleBtn = card.querySelector('#btnLooperToggle');
-    toggleBtn?.addEventListener('click', () => {
-      this._updateRange();
-      this.engine.toggleLooper();
-      this.open(this.currentHost);
-    });
-
-    // Restablecer
-    card.querySelector('#btnLooperReset')?.addEventListener('click', () => {
-      this.engine.toggleLooper(false);
-      this.engine.setBarRange(1, 4);
-      this.engine.configureSpeedTrainer(0.70, 1.00, 0.05);
-      this.open(this.currentHost);
-    });
-
-    // Escuchar actualizaciones de ciclo
-    this.unsubCycle = events.on('looper:cycleCompleted', ({ cycleNumber, currentSpeed, targetSpeed, isTargetReached }) => {
-      const statusEl = card.querySelector('#lblLooperLiveStatus');
-      if (statusEl) {
-        statusEl.textContent = `Vuelta ${cycleNumber} completada · Velocidad actual: ${Math.round(currentSpeed * 100)}% BPM ${isTargetReached ? '(¡Objetivo alcanzado! 🏆)' : ''}`;
-      }
-    });
+  sync() {
+    const { engine, host } = this; const field = id => host.querySelector(`#${id}`); if (!field('btnLooperToggle')) return;
+    field('looperStartBar').textContent = String(engine.startBar); field('looperEndBar').textContent = String(engine.endBar);
+    field('btnDecrStartBar').disabled = engine.startBar <= 1; field('btnIncrStartBar').disabled = engine.startBar >= engine.barCount;
+    field('btnDecrEndBar').disabled = engine.endBar <= 1; field('btnIncrEndBar').disabled = engine.endBar >= engine.barCount;
+    field('chkEnableSpeedTrainer').setAttribute('aria-checked', String(engine.isSpeedTrainerActive));
+    host.querySelector('.loop-speeds').hidden = !engine.isSpeedTrainerActive;
+    field('lblLooperLiveStatus').textContent = engine.isEnabled ? `Vuelta ${engine.currentCycle}, al ${Math.round(engine.currentSpeed * 100)} %${engine.isSpeedTrainerActive && engine.currentSpeed >= engine.targetSpeed ? '. Ya has llegado' : ''}` : '';
+    field('btnLooperToggle').textContent = engine.isEnabled ? 'Dejar de repetir' : 'Repetir';
   }
 
-  _updateRange() {
-    const card = document.querySelector('#modal-smart-looper');
-    if (!card) return;
-    const startInp = card.querySelector('#looperStartBar');
-    const endInp = card.querySelector('#looperEndBar');
-    const s = parseInt(startInp?.value || 1);
-    const e = parseInt(endInp?.value || 4);
-    this.engine.setBarRange(s, e);
-    if (startInp) startInp.value = this.engine.startBar;
-    if (endInp) endInp.value = this.engine.endBar;
-  }
+  close() { this.unsub?.(); this.unsub = null; }
 }
 
 export const smartLooperTool = new SmartLooperTool();

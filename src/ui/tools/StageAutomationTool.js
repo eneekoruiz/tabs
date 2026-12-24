@@ -6,7 +6,6 @@
  */
 
 import { Component } from '../Component.js';
-import { events } from '../../core/EventBus.js';
 import { stageAutomationEngine } from '../../hardware/StageAutomationEngine.js';
 import { toast } from '../Toast.js';
 
@@ -14,18 +13,10 @@ export class StageAutomationTool extends Component {
   constructor() {
     super(null);
     this.engine = stageAutomationEngine;
-    this.initEvents();
   }
 
-  initEvents() {
-    events.on('stageAutomation:open', () => this.open('#stage-automation-modal-container'));
-  }
-
-  open(targetContainerSelector = '#stage-automation-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#stage-automation-modal-container') || document.querySelector('#toolModalHost');
-    }
+  open(targetContainerSelector = '#toolModalHost') {
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = targetContainerSelector;
@@ -174,7 +165,7 @@ export class StageAutomationTool extends Component {
         presetName: label || `Compás ${bar} ${type} #${number}`
       });
 
-      this.open(this.currentHost || '#stage-automation-modal-container');
+      this.open(this.currentHost);
     });
 
     // Probar o Borrar mapeo
@@ -196,7 +187,7 @@ export class StageAutomationTool extends Component {
         const bar = parseInt(e.target.dataset.bar, 10);
         const id = parseFloat(e.target.dataset.id);
         this.engine.removeBarMapping(bar, id);
-        this.open(this.currentHost || '#stage-automation-modal-container');
+        this.open(this.currentHost);
       });
     });
   }

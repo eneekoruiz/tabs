@@ -12,9 +12,27 @@ function isSkippedRadio(element, root) {
     && Boolean(root.querySelector(`input[type="radio"][name="${CSS.escape(element.name)}"]:checked`));
 }
 
-/** Keep keyboard navigation inside a dialog and restore its trigger. */
-export function trapModalFocus(root, { onClose, returnFocus, initialFocus } = {}) {
+/** Las ventanas abiertas, de la primera a la que está encima. */
+const opened = [];
+
+/** Cierra la ventana que está encima. Devuelve false si no hay ninguna. */
+export function closeTopModal() {
+  while (opened.length) {
+    const { root, onClose } = opened.at(-1);
+    if (onClose && root.isConnected && root.getClientRects().length) { onClose(); return true; }
+    opened.pop();
+  }
+  return false;
+}
+
+/**
+ * Keep keyboard navigation inside a dialog and restore its trigger.
+ * `isScreen`: tiene su propia entrada en el historial, así que «atrás» ya la cierra.
+ */
+export function trapModalFocus(root, { onClose, returnFocus, initialFocus, isScreen = false } = {}) {
   const previous = document.activeElement;
+  const modal = { root, onClose };
+  if (!isScreen) opened.push(modal);
   const focusable = () => [...root.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, iframe, [tabindex]:not([tabindex="-1"])')]
     .filter(element => element.getClientRects().length && !element.closest('[hidden], [inert]') && !isFolded(element) && !isSkippedRadio(element, root));
   const onKeyDown = event => {
@@ -36,6 +54,7 @@ export function trapModalFocus(root, { onClose, returnFocus, initialFocus } = {}
   (initialFocus || focusable()[0] || root)?.focus?.({ preventScroll: true });
   return (restore = true) => {
     root.removeEventListener('keydown', onKeyDown);
+    if (opened.includes(modal)) opened.splice(opened.indexOf(modal), 1);
     const target = typeof returnFocus === 'function' ? returnFocus() : returnFocus || previous;
     if (restore && target?.isConnected) target?.focus?.({ preventScroll: true });
   };

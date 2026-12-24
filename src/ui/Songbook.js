@@ -1,12 +1,12 @@
 /**
  * Cancionero para imprimir o guardar en PDF: portada, índice y cada canción con los
  * acordes sobre la letra, en el tono y con la cejilla que usas tú.
- * Se imprime desde la propia página: las ventanas emergentes se bloquean en el móvil.
  */
 import { sheetKey } from '../data/catalog/HarmonyCheck.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { describeKey } from '../tools/chord/ChordDegrees.js';
+import { printPage } from '../utils/printPage.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { ChordProParser } from './lyrics/ChordProParser.js';
 
@@ -65,26 +65,10 @@ export function songbookHTML({ title, songs, author = '', instrument = 'guitar',
       </article>`).join('')}`;
 }
 
-/** Quita el cancionero de la página, para que «Imprimir» vuelva a sacar lo que hay en pantalla. */
-export function clearSongbook() {
-  document.body.classList.remove('prints-songbook');
-  document.getElementById('songbookPrint')?.remove();
-}
-
 export function printSongbook(songbook) {
-  clearSongbook();
-  const node = document.createElement('div');
-  node.id = 'songbookPrint';
-  node.innerHTML = songbookHTML(songbook);
-  document.body.append(node);
-  document.body.classList.add('prints-songbook');
-  // En iOS, print() vuelve antes de dibujar la hoja: se retira al volver a tocar la app.
-  const done = () => { clearSongbook(); for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, done, true); };
-  setTimeout(() => {
-    window.print();
-    for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, done, true);
-  }, 60);
-  return node;
+  const page = document.createElement('div');
+  page.innerHTML = songbookHTML(songbook);
+  return printPage(page);
 }
 
 /** Imprime un repertorio con las canciones en su orden y la cejilla apuntada en cada una. */

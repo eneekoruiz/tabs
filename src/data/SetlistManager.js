@@ -38,17 +38,9 @@ class SetlistManager {
       if (!this.getActiveSetlist()) { toast.show('Abre un repertorio para pasar de un tema a otro', 'info', { id: 'repertorio' }); return; }
       void (direction > 0 ? this.playNextSongInSetlist() : this.playPreviousSongInSetlist());
     }));
-    this.unsubscribeCallbacks.push(events.on('playback:finished', () => this.handleSongFinished()));
     this.unsubscribeCallbacks.push(events.on('song:finished', () => this.handleSongFinished()));
-    this.unsubscribeCallbacks.push(
-      events.on('playback:state', ({ state: playbackState }) => {
-        if (playbackState !== 'stopped') return;
-        const playback = state.get('playback');
-        if (playback.totalTime > 0 && playback.currentTime >= playback.totalTime - 500) {
-          this.handleSongFinished();
-        }
-      })
-    );
+    // Una partitura que ha sonado hasta el final. Repitiendo un trozo termina en cada vuelta: ahí no se pasa de tema.
+    this.unsubscribeCallbacks.push(events.on('score:finished', ({ isLoop }) => { if (!isLoop) this.handleSongFinished(); }));
   }
 
   registerDatabaseEvents() {
@@ -423,12 +415,12 @@ class SetlistManager {
     const warnings = [];
 
     if (previousTuning && currentTuning && previousTuning !== currentTuning) {
-      warnings.push(`Afinación: ${previousTuning} → ${currentTuning}`);
+      warnings.push(`Cambia la afinación: ${currentTuning}`);
     }
     if (previousMeta.capo !== null && currentMeta.capo !== null && previousMeta.capo !== currentMeta.capo) {
-      warnings.push(`Capo: ${previousMeta.capo === 0 ? 'sin capo' : `traste ${previousMeta.capo}`} → ${currentMeta.capo === 0 ? 'sin capo' : `traste ${currentMeta.capo}`}`);
+      warnings.push(currentMeta.capo === 0 ? 'Quita la cejilla' : previousMeta.capo === 0 ? `Pon la cejilla en el traste ${currentMeta.capo}` : `Mueve la cejilla al traste ${currentMeta.capo}`);
     } else if (currentMeta.capo !== null && previousMeta.capo === null && currentMeta.capo > 0) {
-      warnings.push(`Preparar capo en traste ${currentMeta.capo}`);
+      warnings.push(`Pon la cejilla en el traste ${currentMeta.capo}`);
     }
     return warnings;
   }

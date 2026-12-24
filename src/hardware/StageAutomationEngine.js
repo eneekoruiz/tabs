@@ -57,15 +57,15 @@ export class StageAutomationEngine {
   }
 
   initEvents() {
-    events.on('playback:time', ({ currentBar }) => {
-      if (this.isEnabled && currentBar !== this.lastTriggeredBar) {
-        this.lastTriggeredBar = currentBar;
-        this._executeBarAutomation(currentBar);
+    events.on('playback:time', ({ bar }) => {
+      if (this.isEnabled && bar !== this.lastTriggeredBar) {
+        this.lastTriggeredBar = bar;
+        this._executeBarAutomation(bar);
       }
     });
 
     events.on('playback:state', ({ state }) => {
-      if (state === 'stopped') {
+      if (state !== 'playing') {
         this.lastTriggeredBar = -1;
       }
     });

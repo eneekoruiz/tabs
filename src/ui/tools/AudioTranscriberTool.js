@@ -12,6 +12,7 @@ import { events } from '../../core/EventBus.js';
 import { audioTranscriptionEngine } from '../../audio/AudioTranscriptionEngine.js';
 import { chordEngine } from '../../tools/ChordEngine.js';
 import { db } from '../../data/Database.js';
+import { openSong, showSong } from '../OpenSong.js';
 import { toast } from '../Toast.js';
 
 export class AudioTranscriberTool extends Component {
@@ -32,7 +33,6 @@ export class AudioTranscriberTool extends Component {
   }
 
   initEvents() {
-    this.registerUnsub(events.on('transcriber:open', () => this.open('#transcription-modal-container')));
     this.registerUnsub(events.on('transcriber:error', ({ error }) => {
       if (this.isRecording && this.host?.querySelector('#modal-audio-transcriber')) {
         this.isRecording = false;
@@ -42,11 +42,8 @@ export class AudioTranscriberTool extends Component {
     }));
   }
 
-  open(targetContainerSelector = '#transcription-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#transcription-modal-container') || document.querySelector('#toolModalHost');
-    }
+  open(targetContainerSelector = '#toolModalHost') {
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
     this.host = host;
     if (this.animationId) cancelAnimationFrame(this.animationId);
@@ -389,47 +386,21 @@ export class AudioTranscriberTool extends Component {
     }
   }
 
+  /** La canción que sale del análisis. No lleva tempo: del audio solo se sacan los acordes y cuándo cambian. */
+  _song() {
+    const when = new Date().toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return { title: `Acordes de un audio, ${when}`, artist: '', contentSource: 'generated_chord_guide', isGenerated: true, lyricsChords: this.lastTranscription.chordPro, addedAt: Date.now() };
+  }
+
   _loadInSongViewer() {
-    if (!this.lastTranscription?.chords.length) return;
-
-    const newSong = {
-      title: 'Idea Transcrita ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      artist: 'Grabación de Estudio',
-      genre: 'Acústico / Creación',
-      difficulty: 'Fácil',
-      tuning: 'Standard E',
-      contentSource: 'generated_chord_guide',
-      isGenerated: true,
-      tempo: 120,
-      contentSource: 'generated_chord_guide',
-      isGenerated: true,
-      tempo: 120,
-      lyricsChords: this.lastTranscription.chordPro,
-      data: this.lastTranscription.alphaTex,
-      addedAt: Date.now()
-    };
-
-    events.emit('song:loaded', newSong);
-    events.emit('ui:switchTab', 'player');
+    if (this.lastTranscription?.chords.length) showSong(this._song());
   }
 
   async _saveToMyTabs() {
     if (!this.lastTranscription?.chords.length) return;
-
-    const record = {
-      title: 'Idea Transcrita ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      artist: 'Grabación de Estudio',
-      genre: 'Creación',
-      difficulty: 'Fácil',
-      tuning: 'Standard E',
-      lyricsChords: this.lastTranscription.chordPro,
-      data: this.lastTranscription.alphaTex,
-      addedAt: Date.now()
-    };
-
     try {
-      await db.saveSong(record);
-      toast.show('Guardada en Mis Tabs', 'success');
+      const id = await db.saveSong(this._song());
+      toast.show('Guardada en «Añadidas por ti»', 'success', { action: { label: 'Abrir', onClick: () => void openSong({ id }) } });
     } catch {
       toast.show('No se pudo guardar la transcripción. Revisa el espacio disponible.', 'error');
     }

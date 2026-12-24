@@ -74,12 +74,9 @@ export class SmartBandEngine {
 
   initEvents() {
     // Sincronizar tempo y acordes al cargar partitura
-    events.on('score:loaded', ({ score }) => {
-      if (score?.tempo) this.setTempo(score.tempo);
-      this._extractChordsFromSong(score);
-    });
+    events.on('score:loaded', ({ score }) => { if (score.tempo) this.setTempo(score.tempo); });
 
-    events.on('song:loaded', (song) => {
+    events.on('ui:loadLyricsSong', (song) => {
       if (!song) return;
       if (song.tempo) this.setTempo(song.tempo);
       const inlineChords = typeof song.lyricsChords === 'string'
@@ -96,21 +93,6 @@ export class SmartBandEngine {
         this.stop();
       }
     });
-
-    events.on('playback:time', ({ currentTick }) => {
-      // Calcular compás activo si está sincronizado
-    });
-  }
-
-  _extractChordsFromSong(score) {
-    if (!score) return;
-    const chords = [];
-    if (score.masterBars) {
-      // Extraer de compases si existen anotaciones de acordes
-    }
-    if (chords.length > 0) {
-      this.chordProgression = chords;
-    }
   }
 
   setProgression(chordsArray) {

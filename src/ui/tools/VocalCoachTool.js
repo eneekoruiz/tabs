@@ -41,10 +41,7 @@ export class VocalCoachTool {
   }
 
   open(targetContainerSelector = '#toolModalHost') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host) {
-      host = document.querySelector('#vocal-coach-container') || document.querySelector('#toolModalHost');
-    }
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
     host.innerHTML = this.renderModal();
     this.attachListeners(host);

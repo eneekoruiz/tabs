@@ -6,7 +6,6 @@ import { escapeHTML } from '../../utils/sanitize.js';
  */
 
 import { Component } from '../Component.js';
-import { events } from '../../core/EventBus.js';
 import { bandRoomEngine } from '../../net/BandRoomEngine.js';
 import { toast } from '../Toast.js';
 
@@ -14,18 +13,10 @@ export class BandRoomTool extends Component {
   constructor() {
     super(null);
     this.engine = bandRoomEngine;
-    this.initEvents();
-  }
-
-  initEvents() {
-    events.on('bandRoom:open', () => this.open('#bandroom-modal-container'));
   }
 
   open(targetContainerSelector = '#bandroom-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#bandroom-modal-container') || document.querySelector('#toolModalHost');
-    }
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = targetContainerSelector;

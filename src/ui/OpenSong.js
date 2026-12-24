@@ -9,7 +9,6 @@
  */
 import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
-import { audioEngine } from '../core/AudioEngineV2.js';
 import { db } from '../data/Database.js';
 import { library } from '../data/Library.js';
 import { bringLyrics } from '../data/MissingLyrics.js';
@@ -24,13 +23,8 @@ let latest = 0;
 export function showSong(song) {
   latest += 1;
   state.set('activeSong', song);
-  const title = document.getElementById('songInfoTitle');
-  const artist = document.getElementById('songInfoArtist');
-  if (title) title.textContent = song.title;
-  if (artist) artist.textContent = song.artist ? `— ${song.artist}` : '';
   events.emit('ui:switchTab', 'player');
   events.emit('ui:loadLyricsSong', song);
-  if (song.data) audioEngine.loadScoreToAlphaTab(song.data);
 }
 
 const TUNINGS = { '-1': 'medio tono abajo', '-2': 'un tono abajo' };
@@ -72,7 +66,10 @@ async function find({ id, catalogId, title, artist } = {}) {
   const page = await library.sheet(original).catch(error => { if (saved?.lyricsChords) return null; throw error; });
   if (!page) return { song: saved, page: null };
   const song = freshCopy(original, page, saved);
-  if (!saved || !FRESH.every(field => same(saved[field], song[field]))) song.id = await db.saveSong(song);
+  if (!saved || !FRESH.every(field => same(saved[field], song[field]))) {
+    // Sin sitio o sin almacenamiento, la canción se abre igual; solo se queda sin guardar.
+    song.id = await db.saveSong(song).catch(error => { console.warn('[OpenSong] Sin guardar:', error); return saved?.id; });
+  }
   return { song, page };
 }
 

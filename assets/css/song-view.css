@@ -697,7 +697,7 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
 
 /* ---------- En papel ---------- */
 
-#songbookPrint { display: none; }
+#printPage { display: none; }
 
 @media print {
   @page { margin: 16mm 15mm; }
@@ -734,8 +734,8 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
   .chord-badge, .used-chord-pill, .song-chord-visual-card { color: #8f2a14 !important; }
 
   /* Cancionero: una portada, un índice y una canción por hoja. */
-  body.prints-songbook > * { display: none !important; }
-  body.prints-songbook > #songbookPrint { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
+  body.prints-page > * { display: none !important; }
+  body.prints-page > #printPage { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
   .songbook-cover { margin: 42mm 0 14mm; }
   .songbook-cover h1 { margin-bottom: 6mm; font: 600 34pt/1.1 var(--tc-serif); letter-spacing: -.02em; text-wrap: balance; }
   .songbook-cover p { font-size: 12pt; }

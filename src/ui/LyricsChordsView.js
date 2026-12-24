@@ -6,6 +6,7 @@
 
 import { Component } from './Component.js';
 import { events } from '../core/EventBus.js';
+import { appHistory } from './AppHistory.js';
 import { state } from '../core/State.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { pitchDetector } from '../audio/PitchDetector.js';
@@ -32,6 +33,8 @@ import { escapeHTML } from '../utils/sanitize.js';
 import { Sheet } from './Sheet.js';
 import { glyph } from './Glyphs.js';
 import { SongMenu } from './lyrics/SongMenu.js';
+import { ScorePlayer } from './ScorePlayer.js';
+import { toggleFavorite } from './OpenSong.js';
 import { PinchZoom } from './lyrics/PinchZoom.js';
 import { StrumPractice } from './lyrics/StrumPractice.js';
 import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
@@ -60,6 +63,7 @@ export class LyricsChordsView extends Component {
     this.hideChordsMode = false;
     this.isStageMode = false;
     this.songMenu = new SongMenu(this);
+    this.scorePlayer = new ScorePlayer('#scorePlayer');
     this.strumPractice = new StrumPractice();
     this.isLiveListening = false;
     this.wakeLock = null;
@@ -141,7 +145,7 @@ export class LyricsChordsView extends Component {
     this.registerUnsub(() => document.removeEventListener('fullscreenchange', onFullscreen));
     const onHidden = () => {
       this.savePracticeSession();
-      if (document.hidden) { this.sing.rest(); this.songMetronome.stop(); this.autoScroller.stop(); }
+      if (document.hidden) { this.sing.rest(); this.songMetronome.stop(); this.autoScroller.stop(); this.scorePlayer.pause(); }
       else void this.keepAwake();
     };
     document.addEventListener('visibilitychange', onHidden);
@@ -175,6 +179,7 @@ export class LyricsChordsView extends Component {
       this.savePracticeSession();
       clearTimeout(this._sessionSaveTimer);
       this.stopSinging();
+      this.scorePlayer.forget();
       this.currentSong = song;
       this.transposeSemitones = 0;
       this.capoFret = this.defaultCapo();
@@ -228,23 +233,18 @@ export class LyricsChordsView extends Component {
         if (recovered?.karaokePositionMs > 0 && recovered.karaokeBase === this.backing.base) this.sing.seek(recovered.karaokePositionMs);
       });
       this.backing.setTranspose(this.transposeSemitones);
-      this.setViewMode('lyrics');
+      this.setViewMode(this.firstView(song, recovered));
       this.autoScroller.writeScrollTop(this.autoScroller.readScrollMetrics(), Number.isFinite(recovered?.scrollTop) ? recovered.scrollTop : 0);
       this.syncContextualState();
     };
-
-    this.registerUnsub(events.on('score:loaded', ({ score, isDemo }) => {
-      if (isDemo) return;
-      const activeSong = state.get('activeSong');
-      if (activeSong) handleSongLoad(activeSong);
-    }));
 
     this.registerUnsub(events.on('ui:loadLyricsSong', handleSongLoad));
     this.registerUnsub(events.on('ui:switchTab', tab => {
       if (tab === 'player') {
         queueMicrotask(() => this.keepAwake());
-        if (this.performanceMode === 'sing' && this.currentSong && !this.sing.mounted) this.render();
+        if (this.currentSong && (this.performanceMode === 'sing' ? !this.sing.mounted : this.showsScore)) this.render();
       } else {
+        this.scorePlayer.hide();
         this.letSleep();
         this.chordPopover.close({ restoreFocus: false });
         this.savePracticeSession();
@@ -253,7 +253,9 @@ export class LyricsChordsView extends Component {
         this.autoScroller.stop();
       }
     }));
-    this.registerUnsub(events.on('song:loaded', handleSongLoad));
+    // «Atrás» en el atril sale del atril, no de la canción.
+    const leaveStage = () => (appHistory.here.tab === 'player' && this.isStageMode ? (this.exitStageMode(), true) : false);
+    appHistory.guards.add(leaveStage); this.registerUnsub(() => appHistory.guards.delete(leaveStage));
     this.registerUnsub(events.on('song:lyrics', song => { if (song === this.currentSong) this.sheetChanged(); }));
     this.registerUnsub(events.on('settings:accidentalsChanged', () => {
       this.refresh();
@@ -323,6 +325,16 @@ export class LyricsChordsView extends Component {
     document.addEventListener('mousemove', wake, { passive: true });
     this.registerUnsub(() => document.removeEventListener('mousemove', wake));
 
+  }
+
+  /** Lo que se ve es la partitura y no la letra. */
+  get showsScore() { return this.viewMode === 'score' && this.performanceMode === 'play' && Boolean(this.currentSong?.data); }
+
+  /** Una partitura se abre como partitura, salvo que la última vez se dejara en la letra. */
+  firstView(song, recovered) {
+    if (!song.data) return 'lyrics';
+    const last = recovered?.viewMode || this.lastView;
+    return last === 'lyrics' && song.lyricsChords ? 'lyrics' : 'score';
   }
 
   /** Ha llegado la letra de la canción abierta, o se sabe que no la hay. */
@@ -559,18 +571,14 @@ export class LyricsChordsView extends Component {
     if (mode === 'score' && !this.currentSong?.data) return;
     this.viewMode = mode;
     this.queuePracticeAutosave();
-    const alphatabEl = document.getElementById('alphatab');
-    const lyricsContent = this.container.querySelector('#lyricsBodyContent');
-    if (this.viewMode === 'score') {
-      if (alphatabEl) alphatabEl.style.display = 'block';
-      if (lyricsContent) lyricsContent.style.display = 'none';
-      // Forzar a AlphaTab a recalcular su tamaño al volverse visible
-      window.dispatchEvent(new Event('resize'));
-    } else {
-      if (alphatabEl) alphatabEl.style.display = 'none';
-      if (lyricsContent) lyricsContent.style.display = 'block';
-    }
+    if (mode === 'score') { this.autoScroller.stop(); this.songMetronome.stop(); }
     this.render();
+  }
+
+  async toggleFavorite() {
+    const song = this.currentSong; if (!song?.id) return;
+    song.isFavorite = await toggleFavorite({ id: song.id });
+    this.songMenu.sync();
   }
 
   setFontSizeScale(delta) {
@@ -598,6 +606,7 @@ export class LyricsChordsView extends Component {
   restorePracticeSession(song) {
     // Cada canción tiene su velocidad: la nueva no hereda la de la anterior.
     this.autoScroller.setRate(1);
+    this.lastView = '';
     try {
       const raw = localStorage.getItem(this.getPracticeSessionKey(song));
       if (!raw) return;
@@ -610,6 +619,7 @@ export class LyricsChordsView extends Component {
       if (['anglo', 'latin', 'degrees'].includes(saved.notation)) this.notationSystem = saved.notation;
       if (Number.isFinite(Number(saved.fontSize))) this.fontSizeScale = Math.max(80, Math.min(180, Number(saved.fontSize)));
       if (Number.isFinite(saved.scrollRate)) this.autoScroller.setRate(saved.scrollRate);
+      this.lastView = saved.viewMode;
       chordEngine.setInstrument(this.currentInstrument);
     } catch (_) {
       // A damaged preference must never prevent a song from opening.
@@ -681,7 +691,7 @@ export class LyricsChordsView extends Component {
   render() {
     if (!this.container) return;
     this.sing.unmount();
-    const singing = this.performanceMode === 'sing';
+    const singing = this.performanceMode === 'sing'; const scoring = this.showsScore;
     this._drawnRecording = this.audioRecorder.isRecording;
     this._drawnTake = this.audioRecorder.recordedUrl;
 
@@ -696,7 +706,7 @@ export class LyricsChordsView extends Component {
     const songKey = this.songKey(rawLyrics);
     const uniqueChords = ChordProParser.extractUniqueChords(rawLyrics, this.transposeSemitones, this.capoFret, mapChord, songKey);
     const keyLabel = songKey ? describeKey(songKey, { notation: this.notationSystem === 'latin' ? 'latin' : 'anglo', semitones: this.transposeSemitones }) : '';
-    const parsedHtml = singing ? '' : ChordProParser.parseToHtml(rawLyrics, {
+    const parsedHtml = singing || scoring ? '' : ChordProParser.parseToHtml(rawLyrics, {
       semitones: this.transposeSemitones,
       capoFret: this.capoFret,
       notation: this.notationSystem,
@@ -728,17 +738,17 @@ ${this.isStageMode ? `
                 <p class="lyrics-song-meta-line">${this.metaLine()}</p>
               </div>
               <div class="song-head-tools">
-                <button id="btnToggleScoreView" class="song-head-btn song-head-score ${this.viewMode === 'score' ? 'active' : ''}" type="button" ${this.currentSong?.data ? '' : 'hidden disabled'} aria-pressed="${this.viewMode === 'score'}" aria-label="${this.viewMode === 'score' ? 'Volver a letra y acordes' : 'Ver la partitura'}">${glyph('score', 22)}</button>
                 <button id="btnMoreOptions" class="song-head-btn" type="button" aria-label="Ajustes y herramientas de la canción" aria-haspopup="dialog" aria-expanded="${this.songMenu.isOpen}">${glyph('more', 22)}</button>
               </div>
             </div>
 
-            <div class="song-head-modes">
-              <button id="btnPlaySingToggle" class="tc-mode-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" aria-label="Modo cantar">
+            <div class="song-head-modes" ${scoring && !rawLyrics.trim() ? 'hidden' : ''}>
+              ${this.currentSong?.data && !singing ? `<button id="btnToggleScoreView" class="btn-open-playalong" type="button">${glyph(scoring ? 'file' : 'score', 20)}${scoring ? 'Letra y acordes' : 'Partitura'}</button>` : ''}
+              ${scoring ? '' : `<button id="btnPlaySingToggle" class="tc-mode-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" aria-label="Modo cantar">
                 <span class="btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
                 <span class="btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
-              </button>
-              ${!singing && hasPlayableChords(this.currentSong) ? `
+              </button>`}
+              ${!singing && !scoring && hasPlayableChords(this.currentSong) ? `
               <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
                 <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
                 Play Along
@@ -761,9 +771,9 @@ ${this.isStageMode ? `
             </section>
           ` : ''}
 
-          ${!singing && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
+          ${!singing && !scoring && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
 
-        <div id="lyricsBodyContent" style="display: ${this.viewMode === 'score' || singing ? 'none' : 'block'};">${singing ? '' : `
+        <div id="lyricsBodyContent" ${scoring || singing ? 'hidden' : ''}>${scoring || singing ? '' : `
           ${lyricsNotice(this.currentSong)}
           ${parsedHtml}
           <footer class="song-foot" ${this.isStageMode ? 'hidden' : ''}>
@@ -781,8 +791,13 @@ ${this.isStageMode ? `
     this.bindChordStrip(uniqueChords);
 
     const nav = document.getElementById('bottom-nav-container');
-    if (nav) nav.style.display = singing && document.getElementById('score-viewport')?.classList.contains('active-view') ? 'none' : '';
+    const onScreen = Boolean(document.getElementById('score-viewport')?.classList.contains('active-view'));
+    if (nav) nav.style.display = (singing || scoring) && onScreen ? 'none' : '';
     this.container.classList.toggle('is-singing', singing);
+    // La partitura necesita su sitio a la vista antes de dibujarse.
+    document.getElementById('score-viewport')?.classList.toggle('shows-score', scoring);
+    document.getElementById('alphatab')?.toggleAttribute('hidden', !scoring);
+    if (scoring && onScreen) this.scorePlayer.show(this.currentSong); else this.scorePlayer.hide();
     if (singing) { this.autoScroller.stop(); this.sing.mount(this.container); }
   }
 
@@ -792,7 +807,7 @@ ${this.isStageMode ? `
       // auto-scroll siga moviendo el viewport mientras se navega atrás.
       this.autoScroller.stop();
       this.songMetronome?.stop('navigation');
-      const leave = () => { this.stopSinging(); events.emit('ui:switchTab', 'explore'); };
+      const leave = () => { this.stopSinging(); appHistory.back(); };
       if (this.sing.heardEnough && this.sing.mounted && !this.sing.summaryShown) {
         this.sing.rest();
         void this.sing.showSummary({ onClose: leave });
@@ -833,12 +848,10 @@ ${this.isStageMode ? `
     });
 
 
-    // --- Toggle Directo Partitura / Letra (Activar / Desactivar) ---
-    const handleScoreToggle = () => {
-      const nextMode = this.viewMode === 'score' ? 'lyrics' : 'score';
-      this.setViewMode(nextMode);
-    };
-    this.container.querySelector('#btnToggleScoreView')?.addEventListener('click', handleScoreToggle);
+    this.container.querySelector('#btnToggleScoreView')?.addEventListener('click', () => {
+      this.setViewMode(this.viewMode === 'score' ? 'lyrics' : 'score');
+      this.container.querySelector('#btnToggleScoreView')?.focus({ preventScroll: true });
+    });
 
     this.container.querySelector('#btnToggleYouTube')?.addEventListener('click', () => this.openVideoSheet());
 
@@ -849,12 +862,14 @@ ${this.isStageMode ? `
     });
 
     this.strumPractice.mount(this.container);
-    this.container.querySelector('[data-lyrics-retry]')?.addEventListener('click', () => retryLyrics(this.currentSong));
+    this.container.querySelector('[data-lyrics-retry]')?.addEventListener('click', () => void retryLyrics(this.currentSong));
 
     this.container.querySelector('#btnStageFontDecr')?.addEventListener('click', () => this.setFontSizeScale(-10));
     this.container.querySelector('#btnStageFontIncr')?.addEventListener('click', () => this.setFontSizeScale(10));
 
-    this.container.querySelector('#btnMoreOptions')?.addEventListener('click', () => this.songMenu.open());
+    this.container.querySelector('#btnMoreOptions')?.addEventListener('click', () => {
+      if (this.showsScore) this.scorePlayer.openMenu(() => this.container.querySelector('#btnMoreOptions')); else this.songMenu.open();
+    });
     this.container.querySelector('#btnStageLight')?.addEventListener('click', () => this.toggleStageLight());
     
     // Tocar un acorde, en la letra o en la tira, enseña cómo se pone; un diagrama ya visible suena.
@@ -926,7 +941,7 @@ ${this.isStageMode ? `
   }
 
   openShortcutsGuide() {
-    const keys = [['← →', 'Pasar página'], ['Re Pág / Av Pág', 'Pasar página'], ['Espacio', 'Scroll en marcha o en pausa'], ['↑ ↓', 'Scroll más deprisa o más despacio; parado, pasar página'], ['Inicio', 'Volver al principio'], ['M', 'Metrónomo'], ['G', 'Modo atril'], ['A', 'Afinador'], ['Esc', 'Cerrar lo que esté abierto']];
+    const keys = [['← →', 'Pasar página'], ['Re Pág / Av Pág', 'Pasar página'], ['Espacio', 'Scroll en marcha o en pausa'], ['↑ ↓', 'Scroll más deprisa o más despacio; parado, pasar página'], ['Inicio', 'Volver al principio'], ['M', 'Metrónomo'], ['G', 'Modo atril'], ['N', 'Tema siguiente del repertorio'], ['A', 'Afinador'], ['/', 'Buscar otra canción'], ['Esc', 'Cerrar lo que esté abierto']];
     this.shortcutsSheet = new Sheet({
       id: 'shortcutsGuideOverlay', closeId: 'btnCloseShortcutsGuide', closeLabel: 'Cerrar atajos', title: 'Pedales y atajos',
       subtitle: 'Un pedal Bluetooth que mande teclas funciona igual.', returnFocus: () => this.container?.querySelector('#btnMoreOptions'),

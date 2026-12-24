@@ -9,9 +9,17 @@ import { completeSheet, lacksLyrics } from './SongLyrics.js';
 import { findLyrics } from './SyncedLyrics.js';
 
 const states = new WeakMap();
-const waiting = new Map(); // canción → su hoja, a la espera de conexión
+/** De cada canción a la que le falta la letra, su hoja en la biblioteca: para volver a pedirla. */
+const pages = new WeakMap();
+/** La última que se abrió y sigue esperando a tener conexión. */
+let waiting = null;
 
-/** Cómo va la letra de una canción abierta: '' (no falta), 'searching', 'offline', 'missing', 'instrumental' o 'found'. */
+const isOffline = () => globalThis.navigator?.onLine === false;
+
+/**
+ * Cómo va la letra de una canción abierta: '' (no le falta), 'searching', 'offline' (no hay conexión), 'failed'
+ * (no responde quien la tiene), 'missing' (no la tiene), 'instrumental' o 'found'.
+ */
 export const lyricsState = song => (song && states.get(song)) || '';
 
 function tell(song, state) {
@@ -27,8 +35,9 @@ function tell(song, state) {
 export async function bringLyrics(song, page, { find = findLyrics, store = db } = {}) {
   if (!song || !lacksLyrics(page) || states.get(song) === 'searching') return;
   if (song.fetchedLyrics) { if (song.fetchedLyrics.instrumental) tell(song, 'instrumental'); return; }
-  waiting.delete(song);
-  if (globalThis.navigator?.onLine === false) { waiting.set(song, page); tell(song, 'offline'); return; }
+  pages.set(song, page);
+  if (isOffline()) { waiting = song; tell(song, 'offline'); return; }
+  if (waiting === song) waiting = null;
   tell(song, 'searching');
   try {
     const found = await find({ title: song.title, artist: song.artist, seconds: page.seconds, lyrics: page.lyrics });
@@ -39,18 +48,17 @@ export async function bringLyrics(song, page, { find = findLyrics, store = db } 
     tell(song, found.instrumental ? 'instrumental' : 'found');
   } catch (error) {
     console.warn('[MissingLyrics]', error);
-    if (song.fetchedLyrics && !song.fetchedLyrics.instrumental) { tell(song, 'found'); return; }
-    waiting.set(song, page); tell(song, 'offline');
+    // La letra ha llegado y lo que ha fallado es guardarla: por lo menos, se ve.
+    if (song.fetchedLyrics) { tell(song, song.fetchedLyrics.instrumental ? 'instrumental' : 'found'); return; }
+    waiting = song;
+    tell(song, isOffline() ? 'offline' : 'failed');
   }
 }
 
 /** Vuelve a pedir la letra de una canción que se quedó sin ella. */
-export function retryLyrics(song) {
-  const page = waiting.get(song);
-  if (page) void bringLyrics(song, page);
-}
+export const retryLyrics = (song, options) => bringLyrics(song, pages.get(song), options);
 
 /** Al volver la conexión, la de la última que se abrió. */
 export function retryWhenOnline() {
-  globalThis.addEventListener?.('online', () => { const [song] = [...waiting.keys()].slice(-1); if (song) retryLyrics(song); });
+  globalThis.addEventListener?.('online', () => { if (waiting) void retryLyrics(waiting); });
 }

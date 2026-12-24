@@ -20,19 +20,15 @@ export class PedalboardTool extends Component {
   }
 
   initEvents() {
-    this.registerUnsub(events.on('pedalboard:open', () => this.open('#pedalboard-modal-container')));
-    this.registerUnsub(events.on('song:loaded', (song) => {
+    this.registerUnsub(events.on('ui:loadLyricsSong', (song) => {
       if (this.engine) {
         this.engine.detectToneForSong(song);
       }
     }));
   }
 
-  open(targetContainerSelector = '#pedalboard-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#pedalboard-modal-container') || document.querySelector('#toolModalHost');
-    }
+  open(targetContainerSelector = '#toolModalHost') {
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = `#${host.id}`;
@@ -331,7 +327,7 @@ export class PedalboardTool extends Component {
       btn.addEventListener('click', (e) => {
         const preset = e.currentTarget.dataset.preset;
         this.engine.applyPreset(preset);
-        this.open(this.currentHost || '#pedalboard-modal-container');
+        this.open(this.currentHost);
       });
     });
 
