@@ -2,28 +2,28 @@
  * @file ToolsView.js
  * @description Herramientas: la portada con todas y, encima, la que se abre en su propia pantalla. Al salir de
  * ella (con «atrás», cambiando de pestaña o abriendo una canción) se para el micrófono y lo que esté sonando.
+ *
+ * Cada herramienta es un módulo de `tools/`, que se carga al abrirla, con un `tool` que tiene dos funciones:
+ * `open(host, { onDone, place, go })`, que la pinta dentro de `host` y llama a `onDone` si termina ella sola, y
+ * `close()`, que lo para todo. Las que tienen pantallas propias, como el piano, las abren con `go(place)`. La cabecera, con su nombre y «volver», la pone esta pantalla.
  */
 import { events } from '../core/EventBus.js';
 import { appHistory } from './AppHistory.js';
 import { PlacedView } from './PlacedView.js';
 import { glyph } from './Glyphs.js';
-import { chordEngine } from '../tools/ChordEngine.js';
 import { Sheet } from './Sheet.js';
-import { foldControls } from './ProgressiveDisclosure.js';
-import { MetronomeTool } from './tools/MetronomeTool.js';
-import { TunerTool } from './tools/TunerTool.js';
-import { ChordDictionaryTool } from './tools/ChordDictionaryTool.js';
-import { EarTrainerTool } from './tools/EarTrainerTool.js';
-import { CapoCalculatorTool } from './tools/CapoCalculatorTool.js';
-import { CircleOfFifthsTool } from './tools/CircleOfFifthsTool.js';
-import { VocalCoachTool } from './tools/VocalCoachTool.js';
-import { AudioTranscriberTool } from './tools/AudioTranscriberTool.js';
-import { PracticeAnalyticsTool } from './tools/PracticeAnalyticsTool.js';
-import { stemSeparatorTool } from './tools/StemSeparatorTool.js';
-import { pedalboardTool } from './tools/PedalboardTool.js';
-import { smartLooperTool } from './tools/SmartLooperTool.js';
-import { smartBandTool } from './tools/SmartBandTool.js';
-import { stageAutomationTool } from './tools/StageAutomationTool.js';
+import { toast } from './Toast.js';
+
+const classic = name => async () => (await import('./tools/ClassicTools.js')).classicTool(name);
+const MODULES = {
+  piano: () => import('./tools/PianoTool.js'),
+  looper: () => import('./tools/SmartLooperTool.js'),
+  analytics: () => import('./tools/PracticeAnalyticsTool.js'),
+  ...Object.fromEntries(['metronome', 'tuner', 'dictionary', 'vocal', 'smart_band', 'ear', 'capo', 'circle', 'transcriber', 'stems', 'pedalboard', 'stage'].map(name => [name, classic(name)])),
+};
+
+/** Aprender a tocar no es una utilidad más: va la primera y a todo lo ancho. */
+const PIANO_ART = '<svg viewBox="0 0 96 64" class="tc-tool-art" aria-hidden="true"><g fill="var(--tc-blue)"><rect x="19" y="4" width="10" height="16" rx="2.500"/><rect x="43" y="10" width="10" height="20" rx="2.500"/></g><rect x="67" y="2" width="10" height="24" rx="2.500" fill="var(--tc-pencil)"/><g fill="none" stroke="currentColor" stroke-width="2"><path d="M6 36h84v25H6z" stroke-linejoin="round"/><path d="M18 36v25M30 36v25M42 36v25M54 36v25M66 36v25M78 36v25"/></g><g fill="currentColor"><path d="M14.500 36h7v14h-7zM26.500 36h7v14h-7zM50.500 36h7v14h-7zM62.500 36h7v14h-7zM74.500 36h7v14h-7z"/></g></svg>';
 
 /** Las cuatro de diario, con un dibujo de lo que hacen. */
 const MAIN = [
@@ -54,379 +54,82 @@ const GROUPS = [
   ]],
 ];
 
-const TITLES = new Map([...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
+const TITLES = new Map([['piano', 'Aprender piano'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
 
 export class ToolsView extends PlacedView {
   constructor(container) {
     super(container, 'tools');
-    this.audioCtx = null;
-    this.activeToolModal = null;
-
-    const getAudioCtx = () => this.getAudioContext();
-
-    Object.assign(this, { stageAutomationTool, smartBandTool, stemSeparatorTool, pedalboardTool, smartLooperTool });
-    this.transcriberTool = new AudioTranscriberTool(getAudioCtx);
-    this.analyticsTool = new PracticeAnalyticsTool();
-    this.vocalCoachTool = new VocalCoachTool(getAudioCtx);
-    this.metronomeTool = new MetronomeTool(getAudioCtx);
-    this.tunerTool = new TunerTool(getAudioCtx);
-    this.chordDictTool = new ChordDictionaryTool();
-    this.earTrainerTool = new EarTrainerTool();
-    this.capoCalcTool = new CapoCalculatorTool();
-    this.circleTool = new CircleOfFifthsTool();
-
+    /** La que está abierta: `{ name, host, tool }`; `tool` falta mientras se carga. */
+    this.active = null;
     this.render();
-    this.registerUnsub(events.on('ui:openTool', tool => this.open(tool)));
-    this._escapeHandler = event => {
-      if (event.key === 'Escape' && this.activeToolModal && !this.sheet && !event.defaultPrevented) { event.preventDefault(); this.exit(); }
+    this.registerUnsub(events.on('ui:openTool', wanted => (typeof wanted === 'string' ? this.open(wanted) : this.open(wanted.tool, wanted))));
+    const leaveWithEscape = event => {
+      if (event.key === 'Escape' && this.active && !this.sheet && !event.defaultPrevented) { event.preventDefault(); this.exit(); }
     };
-    document.addEventListener('keydown', this._escapeHandler);
-    this.registerUnsub(() => document.removeEventListener('keydown', this._escapeHandler));
+    document.addEventListener('keydown', leaveWithEscape);
+    this.registerUnsub(() => document.removeEventListener('keydown', leaveWithEscape));
   }
 
-  destroy() {
-    this.closeModal();
-    this.audioCtx?.close().catch(() => {});
-    super.destroy();
-  }
-
-  getAudioContext() {
-    if (!this.audioCtx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this.audioCtx = new AudioCtx();
-    }
-    if (this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
-    }
-    return this.audioCtx;
-  }
+  destroy() { this.stop(); super.destroy(); }
 
   /**
    * En la pestaña de herramientas, cada una es una pantalla; desde una canción se abre encima, sin salir de ella.
-   * @param {string} tool
+   * @param {string} name @param {object} [place] por dónde abrirla
    */
-  open(tool) {
-    if (tool === 'analytics') this.analyticsTool.open();
-    else if (appHistory.here.tab === this.tab) this.go({ tool });
-    else {
-      this.closeModal();
-      const sheet = new Sheet({ id: 'toolSheet', className: 'tool-sheet', title: TITLES.get(tool), onClose: () => { if (this.sheet === sheet) { this.sheet = null; this.closeModal(); } } });
-      this.sheet = sheet; sheet.body.innerHTML = '<div id="toolModalHost"></div>'; this.root = sheet.body;
-      this.openToolModal(tool);
-    }
+  open(name, place = { tool: name }) {
+    if (!MODULES[name]) return;
+    // «Mi progreso» ya es una ventana.
+    if (name === 'analytics') { void this.start(name, null); return; }
+    // El piano ocupa la pantalla entera: también desde una canción, y «atrás» vuelve a ella.
+    if (name === 'piano' || appHistory.here.tab === this.tab) { this.go(place); return; }
+    this.stop();
+    const sheet = new Sheet({ id: 'toolSheet', className: 'tool-sheet', title: TITLES.get(name), onClose: () => { if (this.sheet === sheet) { this.sheet = null; this.stop(); } } });
+    this.sheet = sheet;
+    void this.start(name, sheet.body);
   }
 
-  /** El botón de cerrar de la propia herramienta. */
+  /** Cuando la herramienta termina ella sola o se pulsa Escape. */
   exit() { if (this.sheet) this.sheet.close(); else appHistory.back(); }
 
-  openPage({ tool }) {
-    this.closeModal();
-    this.page.innerHTML = `${this.head(TITLES.get(tool) || 'Herramienta')}<div id="toolModalHost"></div>`;
-    this.root = this.page;
-    this.openToolModal(tool);
+  openPage(place) {
+    const { tool: name } = place; this.stop();
+    this.page.innerHTML = `${this.head(TITLES.get(name) || 'Herramienta')}<div class="tool-host"></div>`;
+    void this.start(name, this.page.lastElementChild, place);
   }
 
-  closePage() { this.closeModal(); super.closePage(); }
+  closePage() { this.stop(); super.closePage(); }
 
   /** Con otra pestaña delante no se queda nada sonando ni escuchando; al volver se abre otra vez. */
-  leave() { if (this.activeToolModal && !this.sheet) { this.closePage(); this.key = 'cerrada'; } }
+  leave() { if (this.active && !this.sheet) { this.closePage(); this.key = 'cerrada'; } }
 
-  /** Pinta la herramienta en `#toolModalHost`; también cuando una de ellas cambia de opciones y se vuelve a pintar. */
-  openToolModal(toolName) {
-    const modalHost = this.root.querySelector('#toolModalHost');
-    this._inlineObserver?.disconnect();
-    this._inlineObserver = null;
-    if (this._toolCloseHandler) modalHost.removeEventListener('click', this._toolCloseHandler);
-    const previousFocusId = modalHost.contains(document.activeElement) ? document.activeElement.id : null;
-    this.activeToolModal = toolName;
-    modalHost.classList.add('inline-tool-host');
-
-    switch (toolName) {
-      case 'stage':
-        this.stageAutomationTool.open('#toolModalHost');
-        break;
-      case 'smart_band':
-        this.smartBandTool.open('#toolModalHost');
-        break;
-      case 'stems':
-        this.stemSeparatorTool.open('#toolModalHost');
-        break;
-      case 'pedalboard':
-        this.pedalboardTool.open('#toolModalHost');
-        break;
-      case 'looper':
-        this.smartLooperTool.open(modalHost, { onDone: () => this.exit() });
-        break;
-      case 'transcriber':
-        this.transcriberTool.open('#toolModalHost');
-        break;
-      case 'vocal':
-        modalHost.innerHTML = this.vocalCoachTool.renderModal();
-        this.vocalCoachTool.attachListeners(this.root);
-        break;
-      case 'metronome':
-        modalHost.innerHTML = this.metronomeTool.renderModal();
-        this.bindMetronomeEvents();
-        break;
-      case 'tuner':
-        modalHost.innerHTML = this.tunerTool.renderModal();
-        this.bindTunerEvents();
-        break;
-      case 'dictionary':
-        modalHost.innerHTML = this.chordDictTool.renderModal();
-        this.bindDictEvents();
-        break;
-      case 'ear':
-        modalHost.innerHTML = this.earTrainerTool.renderModal();
-        this.bindEarEvents();
-        this.earTrainerTool.startTest(this.root);
-        break;
-      case 'capo':
-        modalHost.innerHTML = this.capoCalcTool.renderModal();
-        this.bindCapoEvents();
-        break;
-      case 'circle':
-        modalHost.innerHTML = this.circleTool.renderModal();
-        this.bindCircleEvents();
-        break;
-      default:
-        modalHost.innerHTML = '';
-        this.activeToolModal = null;
-    }
-
-    this._toolCloseHandler = event => {
-      if (event.target.closest('#btnCloseToolModal, .btn-close-modal, [id^="btnClose"]')) this.exit();
-    };
-    modalHost.addEventListener('click', this._toolCloseHandler);
-    if (!modalHost.firstElementChild) return;
-    this._prepareInlineTool(modalHost, toolName);
-    this._inlineObserver = new MutationObserver(() => this._prepareInlineTool(modalHost, toolName));
-    this._inlineObserver.observe(modalHost, { childList: true, subtree: true });
-    if (previousFocusId) modalHost.querySelector('#' + CSS.escape(previousFocusId))?.focus({ preventScroll: true });
-  }
-
-  _prepareInlineTool(host, name) {
-    host.querySelectorAll('[aria-modal], [role="dialog"]').forEach(node => {
-      node.removeAttribute('aria-modal');
-      if (node.getAttribute('role') === 'dialog') node.setAttribute('role', 'region');
-    });
-    const panel = host.firstElementChild;
-    if (!panel) return;
-    panel.setAttribute('role', 'region'); panel.setAttribute('aria-label', TITLES.get(name));
-    if (host.querySelector('#toolAdvanced')) return;
-    if (name === 'smart_band') {
-      const grid = host.querySelector('.styles-grid');
-      if (grid && !host.querySelector('#essentialBandStyle')) {
-        const label = document.createElement('label'); label.className='dict-essential-selects'; label.textContent='Estilo';
-        const select=document.createElement('select'); select.id='essentialBandStyle'; select.setAttribute('aria-label','Estilo de acompañamiento');
-        grid.querySelectorAll('[data-style]').forEach(button=>{
-          const option=document.createElement('option'); option.value=button.dataset.style; option.textContent=button.querySelector('strong')?.textContent || button.textContent.trim(); option.selected=button.classList.contains('active'); select.append(option);
-        });
-        select.addEventListener('change',()=> { host.querySelector('[data-style="'+CSS.escape(select.value)+'"]')?.click(); queueMicrotask(()=>host.querySelector('#essentialBandStyle')?.focus()); });
-        label.append(select); grid.before(label);
-      }
-    }
-    const options = {
-      metronome:['.tool-panoramic-side','.tool-panoramic-layout','Compás, subdivisión y sonido',this.metronomeTool],
-      tuner:['.tool-panoramic-side','.tool-panoramic-layout','Guía y ajustes',this.tunerTool],
-      dictionary:['.dict-group','.tool-panoramic-layout','Botones de notas y tipos',this.chordDictTool],
-      vocal:['.metrics-card, .vocal-coach-advice-box, .vocal-target-selector-bar, .vocal-mode-pills','.vocal-coach-container-card','Ejercicios y más mediciones',this.vocalCoachTool],
-      ear:['.tool-panoramic-side','.tool-panoramic-layout','Guía para reconocer acordes',this.earTrainerTool],
-      capo:['.tool-panoramic-side','.tool-panoramic-layout','Tabla de transposición',this.capoCalcTool],
-      circle:['.tool-panoramic-side','.tool-panoramic-layout','Guía de armonía',this.circleTool],
-      pedalboard:['.pedals-rack-container','.modal-pedalboard-card','Ajustar cada efecto',this.pedalboardTool],
-      smart_band:['.quick-progressions-row, .band-channel-box, .styles-grid','.smartband-modal-body','Progresiones y mezcla',this.smartBandTool],
-      stems:['.stems-quick-presets','.stems-modal-body','Preajustes de las bandas',this.stemSeparatorTool]
-    };
-    const config = options[name];
-    if (config) {
-      const [selector,parent,label,owner] = config;
-      foldControls(host, [...host.querySelectorAll(selector)], {id:'toolAdvanced',label,owner,parent:host.querySelector(parent)||panel});
+  async start(name, host, place = { tool: name }) {
+    const active = { name, host }; if (host) this.active = active;
+    try {
+      const { tool } = await MODULES[name]();
+      if (host && this.active !== active) return; // Mientras se cargaba se ha cerrado o se ha abierto otra.
+      active.tool = tool;
+      tool.open(host, { onDone: () => this.exit(), title: TITLES.get(name), place, go: next => this.go({ ...next, tool: name }) });
+    } catch (error) {
+      console.error(`[Herramientas] ${name}:`, error);
+      if (!host) { toast.show('No se ha podido abrir. Prueba otra vez con conexión.', 'error'); return; }
+      if (this.active !== active) return;
+      host.innerHTML = '<div class="empty" role="alert"><p>Esta herramienta no se ha podido abrir. Si es la primera vez que la usas, hace falta conexión.</p><button type="button" class="tc-button">Volver a intentarlo</button></div>';
+      host.querySelector('button').addEventListener('click', () => void this.start(name, host, place));
     }
   }
 
   /** Para lo que esté sonando o escuchando y vacía el sitio. */
-  closeModal() {
-    this._inlineObserver?.disconnect(); this._inlineObserver = null;
-    const modalHost = this.root?.querySelector('#toolModalHost');
-    if (this.activeToolModal === 'vocal') {
-      this.vocalCoachTool.close(modalHost);
-    } else if (this.activeToolModal === 'stage') {
-      this.stageAutomationTool.close(modalHost);
-    } else if (this.activeToolModal === 'smart_band') {
-      this.smartBandTool.close(modalHost);
-    } else if (this.activeToolModal === 'stems') {
-      this.stemSeparatorTool.close(modalHost);
-    } else if (this.activeToolModal === 'pedalboard') {
-      this.pedalboardTool.close(modalHost);
-    } else if (this.activeToolModal === 'looper') {
-      this.smartLooperTool.close();
-    } else if (this.activeToolModal === 'transcriber') {
-      this.transcriberTool.close(modalHost);
-    } else if (this.activeToolModal === 'metronome') {
-      this.metronomeTool.stop(this.root);
-    } else if (this.activeToolModal === 'tuner') {
-      this.tunerTool.stopMicrophone(this.root);
-      this.tunerTool.stopTone();
-    } else if (this.activeToolModal === 'ear') {
-      this.earTrainerTool.close();
-    }
-    this.activeToolModal = null;
-    if (modalHost) modalHost.innerHTML = '';
-  }
-
-  bindMetronomeEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    host.querySelector('#btnToggleMetronome')?.addEventListener('click', () => {
-      this.metronomeTool.toggle(this.root);
-    });
-
-    host.querySelector('#btnTapTempo')?.addEventListener('click', () => {
-      this.metronomeTool.handleTapTempo(this.root);
-    });
-
-    host.querySelectorAll('.btn-bpm-step').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const delta = parseInt(btn.dataset.delta, 10);
-        this.metronomeTool.setBpm(this.metronomeTool.bpm + delta, this.root);
-      });
-    });
-
-    host.querySelector('#rngMetronomeBpm')?.addEventListener('input', (e) => {
-      this.metronomeTool.setBpm(parseInt(e.target.value, 10), this.root);
-    });
-
-    host.querySelectorAll('.metro-pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const param = btn.dataset.param;
-        const val = btn.dataset.val;
-        if (param) this.metronomeTool[param] = val;
-        this.openToolModal('metronome');
-      });
-    });
-  }
-
-  bindTunerEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    host.querySelector('#btnToggleMicTuner')?.addEventListener('click', () => {
-      this.tunerTool.toggleMicrophone(this.root);
-    });
-
-    host.querySelectorAll('.tuner-mode-tab-btn').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (button.dataset.mode === 'manual') this.tunerTool.stopMicrophone(this.root);
-        else this.tunerTool.stopTone();
-        this.tunerTool.mode = button.dataset.mode || 'auto';
-        this.openToolModal('tuner');
-      });
-    });
-
-    host.querySelector('#selTuningPreset')?.addEventListener('change', (e) => {
-      this.tunerTool.selectedTuning = e.target.value;
-      this.openToolModal('tuner');
-    });
-
-    host.querySelectorAll('.tuner-string-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const freq = parseFloat(card.dataset.freq);
-        const note = card.dataset.note;
-        this.tunerTool.playPitch(freq, note);
-      });
-    });
-  }
-
-  bindDictEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    for (const [id, property] of [['selDictRoot','root'], ['selDictQuality','quality']]) host.querySelector('#' + id)?.addEventListener('change', event => { this.chordDictTool[property] = event.target.value; this.openToolModal('dictionary'); });
-
-    host.querySelectorAll('.dict-inst-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.chordDictTool.instrument = btn.dataset.inst;
-        this.openToolModal('dictionary');
-      });
-    });
-
-    host.querySelectorAll('.btn-dict-accidental').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const pref = btn.dataset.accidental;
-        localStorage.setItem('app_accidental_preference', pref);
-        events.emit('settings:accidentalsChanged', pref);
-        this.openToolModal('dictionary');
-      });
-    });
-
-    host.querySelectorAll('.dict-pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const type = btn.dataset.type;
-        const val = btn.dataset.val;
-        if (type === 'root') this.chordDictTool.root = val;
-        if (type === 'quality') this.chordDictTool.quality = val;
-        this.openToolModal('dictionary');
-      });
-    });
-
-    host.querySelector('#btnDictAudition')?.addEventListener('click', (e) => {
-      const chord = e.currentTarget.dataset.chord;
-      chordEngine.auditionChord(chord, this.chordDictTool.instrument);
-    });
-  }
-
-  bindEarEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    host.querySelectorAll('.ear-diff-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.earTrainerTool.difficulty = btn.dataset.diff;
-        this.openToolModal('ear');
-      });
-    });
-
-    host.querySelector('#btnPlayEarChord')?.addEventListener('click', () => {
-      this.earTrainerTool.playCurrentChord(this.root);
-    });
-  }
-
-  bindCapoEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    host.querySelectorAll('.dict-pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const type = btn.dataset.type;
-        const val = btn.dataset.val;
-        if (type === 'targetKey') this.capoCalcTool.targetKey = val;
-        if (type === 'openShape') this.capoCalcTool.openShape = val;
-        this.capoCalcTool.updateUI(this.root);
-        this.openToolModal('capo');
-      });
-    });
-  }
-
-  bindCircleEvents() {
-    const host = this.root.querySelector('#toolModalHost');
-    if (!host) return;
-
-    host.querySelectorAll('.circle-key-sector, .circle-minor-sector').forEach(sector => {
-      sector.addEventListener('click', () => {
-        const key = sector.dataset.key;
-        if (key) {
-          this.circleTool.key = key;
-          this.circleTool.updateUI(this.root);
-        }
-      });
-    });
+  stop() {
+    const active = this.active; this.active = null;
+    if (!active) return;
+    try { active.tool?.close(); } catch (error) { console.error(`[Herramientas] Al cerrar ${active.name}:`, error); }
+    active.host.innerHTML = '';
   }
 
   render() {
     this.home.innerHTML = `
       <header class="songs-head"><h1 tabindex="-1">Herramientas</h1></header>
+      <button type="button" class="main-tool is-piano" data-tool="piano">${PIANO_ART}<span><strong>Aprender piano</strong><small>Un profesor que te escucha y va a tu paso, con tus canciones</small></span></button>
       <div class="main-tools">${MAIN.map(([id, name, art]) => `<button type="button" class="main-tool" data-tool="${id}">${art}<strong>${name}</strong></button>`).join('')}</div>
       ${GROUPS.map(([title, tools]) => `
         <section class="tool-group"><h2>${title}</h2>

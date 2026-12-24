@@ -13,6 +13,8 @@ for (const width of [375, 768, 1440]) {
       await page.evaluate(async () => {
         const { ToolsView } = await import('/src/ui/ToolsView.js');
         window.lifecycleTools = new ToolsView('#lifecycle-tools');
+        const { classicTool } = await import('/src/ui/tools/ClassicTools.js');
+        window.lifecycleTuner = (await classicTool('tuner')).tool.tool; window.lifecycleMetronome = (await classicTool('metronome')).tool.tool;
         const { appHistory } = await import('/src/ui/AppHistory.js');
         appHistory.go('tools');
         window.lifecycleStreams = [];
@@ -36,7 +38,7 @@ for (const width of [375, 768, 1440]) {
     test.afterEach(async ({ page }) => {
       expect(await page.evaluate(() => window.lifecycleErrors)).toEqual([]);
       await page.evaluate(() => {
-        window.lifecycleTools.closeModal();
+        window.lifecycleTools.stop();
         window.lifecycleAudioSource?.oscillator.stop();
         window.lifecycleAudioSource?.context.close();
         window.lifecycleTools.destroy();
@@ -57,8 +59,8 @@ for (const width of [375, 768, 1440]) {
           track: window.lifecycleStreams[0].getAudioTracks()[0].readyState,
           running: pitchDetector.isRunning,
           frame: pitchDetector.animationFrameId,
-          listening: window.lifecycleTools.tunerTool.isListening,
-          subscription: window.lifecycleTools.tunerTool.unsubPitch,
+          listening: window.lifecycleTuner.isListening,
+          subscription: window.lifecycleTuner.unsubPitch,
         };
       })).toEqual({ track: 'ended', running: false, frame: null, listening: false, subscription: null });
       await expect(trigger).toBeFocused();
@@ -73,7 +75,7 @@ for (const width of [375, 768, 1440]) {
       await page.locator('#btnToggleMetronome').click();
       await expect(page.locator('#btnToggleMetronome')).toHaveClass(/active/);
       await page.evaluate(() => window.lifecycleTools.open('dictionary'));
-      expect(await page.evaluate(() => window.lifecycleTools.metronomeTool.isRunning)).toBe(false);
+      expect(await page.evaluate(() => window.lifecycleMetronome.isRunning)).toBe(false);
       await expect(page.locator('.dict-svg-viewport svg')).toBeVisible();
     });
 
@@ -84,9 +86,9 @@ for (const width of [375, 768, 1440]) {
       await page.locator('.tuner-mode-tab-btn[data-mode="manual"]').click();
       expect(await page.evaluate(() => window.lifecycleStreams[0].getAudioTracks()[0].readyState)).toBe('ended');
       await page.locator('.tuner-string-card').first().click();
-      expect(await page.evaluate(() => Boolean(window.lifecycleTools.tunerTool.activeOsc))).toBe(true);
+      expect(await page.evaluate(() => Boolean(window.lifecycleTuner.activeOsc))).toBe(true);
       await page.keyboard.press('Escape');
-      expect(await page.evaluate(() => window.lifecycleTools.tunerTool.activeOsc)).toBeNull();
+      expect(await page.evaluate(() => window.lifecycleTuner.activeOsc)).toBeNull();
       await expect(page.locator('#toolModalOverlay')).toHaveCount(0);
     });
 

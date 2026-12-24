@@ -1,0 +1,84 @@
+/**
+ * @file PianoJudge.js
+ * @description Escucha lo que se toca y lo compara con lo que había que tocar. Tiene dos formas de llevar el tiempo:
+ * esperando en cada nota hasta que suene la buena, o siguiendo el ritmo sin parar.
+ */
+import { stepsOf } from './PianoPiece.js';
+
+/** Segundos, de reloj, que una nota puede ir antes o después y seguir contando; y con cuántos va a tiempo. */
+export const REACH = .24;
+export const ON_TIME = .1;
+
+export class PianoJudge {
+  /** @param {object[]} notes las que hay que tocar @param {{waits?: boolean, speed?: number}} [options] */
+  constructor(notes, { waits = true, speed = 1 } = {}) {
+    this.waits = waits; this.speed = speed;
+    this.steps = stepsOf(notes).map((step, index) => ({ ...step, index, wrong: [], missed: [], offs: [], left: new Set(step.notes) }));
+    this.next = 0; this.extra = 0;
+  }
+
+  get isDone() { return this.next >= this.steps.length; }
+  /** Lo que se espera ahora mismo. */
+  get step() { return this.steps[this.next] || null; }
+
+  /** Hasta dónde puede avanzar la música: esperando, no pasa de la nota que falta. */
+  limit(at) { return this.waits && this.step ? Math.min(at, this.step.at) : at; }
+
+  /** Al pasar el tiempo se dan por falladas las notas que se han quedado atrás. */
+  advance(at) {
+    const lost = []; if (this.waits) return lost;
+    while (this.step && at > this.step.at + REACH * this.speed) {
+      for (const note of this.step.left) { this.step.missed.push(note); lost.push(note); }
+      this.step.left.clear(); this.next += 1;
+    }
+    return lost;
+  }
+
+  /**
+   * Se ha tocado una tecla.
+   * @param {number} midi @param {number} at por dónde va la música
+   * @param {{anyOctave?: boolean}} [options] vale la misma nota en otra octava: hay teclados cortos y micrófonos que dudan
+   * @returns {{kind: 'hit'|'wrong'|'free', note?: object, off?: number, stepDone?: boolean}}
+   */
+  press(midi, at, { anyOctave = false } = {}) {
+    const { step } = this; if (!step) return { kind: 'free' };
+    const find = list => [...list].find(note => note.midi === midi) || (anyOctave ? [...list].find(note => note.midi % 12 === midi % 12) : null);
+    if (this.waits) {
+      const note = find(step.left);
+      if (note) { step.left.delete(note); const stepDone = !step.left.size; if (stepDone) this.next += 1; return { kind: 'hit', note, off: 0, stepDone }; }
+      // Repetir una nota del mismo acorde que ya estaba bien no es un fallo.
+      if (find(step.notes)) return { kind: 'free' };
+      step.wrong.push(midi); return { kind: 'wrong', near: step };
+    }
+    const reach = REACH * this.speed; let best = null;
+    for (let i = this.next; i < this.steps.length && this.steps[i].at - at <= reach; i += 1) {
+      const note = find(this.steps[i].left);
+      if (note && Math.abs(at - this.steps[i].at) <= reach && (!best || Math.abs(at - this.steps[i].at) < Math.abs(at - best.step.at))) best = { note, step: this.steps[i] };
+    }
+    if (best) {
+      const off = (at - best.step.at) / this.speed; best.step.left.delete(best.note); best.step.offs.push(off);
+      while (this.step && !this.step.left.size) this.next += 1;
+      return { kind: 'hit', note: best.note, off, stepDone: !best.step.left.size };
+    }
+    this.extra += 1;
+    const near = this.steps.slice(Math.max(0, this.next - 1), this.next + 2).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
+    if (near && Math.abs(near.at - at) < reach * 2) near.wrong.push(midi);
+    return { kind: 'wrong', near };
+  }
+
+  /** Al terminar: de 0 a 1, cuántas notas han salido a la primera y cuántas a tiempo, y dónde se ha fallado. */
+  result() {
+    for (const step of this.steps) { for (const note of step.left) step.missed.push(note); step.left.clear(); }
+    const total = this.steps.reduce((sum, step) => sum + step.notes.length, 0);
+    const offs = this.steps.flatMap(step => step.offs); const mean = offs.length ? offs.reduce((a, b) => a + b, 0) / offs.length : 0;
+    const clean = this.waits
+      ? this.steps.reduce((sum, step) => sum + (step.wrong.length || step.missed.length ? 0 : step.notes.length), 0)
+      : this.steps.reduce((sum, step) => sum + step.notes.length - step.missed.length, 0) - Math.min(this.extra, total) * .5;
+    return {
+      notes: total ? Math.max(0, clean / total) : 0,
+      rhythm: this.waits ? null : offs.length ? offs.filter(off => Math.abs(off) <= ON_TIME).length / total : 0,
+      drift: this.waits ? 0 : mean,
+      steps: this.steps.map(({ at, notes, wrong, missed, offs: own }) => ({ at, notes, wrong, missed, late: own.some(off => off > ON_TIME), early: own.some(off => off < -ON_TIME) })),
+    };
+  }
+}

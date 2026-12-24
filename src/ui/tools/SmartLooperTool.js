@@ -69,5 +69,4 @@ export class SmartLooperTool {
   close() { this.unsub?.(); this.unsub = null; }
 }
 
-export const smartLooperTool = new SmartLooperTool();
-export default smartLooperTool;
+export const tool = new SmartLooperTool();

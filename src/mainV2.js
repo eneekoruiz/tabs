@@ -6,9 +6,11 @@
 import { events } from './core/EventBus.js';
 import { songs } from './data/SongSearch.js';
 import { retryWhenOnline } from './data/MissingLyrics.js';
+import { offlinePacks } from './data/OfflinePacks.js';
 import { installAudioSession } from './audio/AudioSession.js';
 import { appHistory } from './ui/AppHistory.js';
 import { applyTheme } from './ui/Theme.js';
+import { watchForUpdates } from './ui/AppUpdates.js';
 import { BottomNav } from './ui/BottomNav.js';
 import { SongsView } from './ui/songs/SongsView.js';
 import { ListsView } from './ui/lists/ListsView.js';
@@ -37,25 +39,41 @@ function acceptDroppedFiles() {
   });
 }
 
+/** Pone una pantalla. Si falla, las demás tienen que seguir funcionando. */
+function put(container, build) {
+  try { return build(container); } catch (error) {
+    console.error(`[Arranque] ${container}:`, error);
+    const place = document.querySelector(container);
+    if (place) place.innerHTML = '<div class="empty" role="alert"><p>Esta pantalla no se ha podido abrir. Cierra la app y vuelve a entrar.</p></div>';
+    return null;
+  }
+}
+
+/** Guarda la app para poder abrirla sin conexión y, sin prisa, todo lo demás. */
+async function keepOffline() {
+  if (!offlinePacks.isSupported) return;
+  try { watchForUpdates(await offlinePacks.start()); setTimeout(() => void offlinePacks.keepUp(), 3000); } catch (error) { console.warn('[Arranque] Sin conexión no se podrá abrir:', error); }
+}
+
 function start() {
   applyTheme();
   installAudioSession();
   appHistory.start();
   // La barra va la primera: se puede cambiar de pestaña mientras se carga lo demás.
-  new BottomNav('#bottom-nav-container').setActiveTab('explore');
-  const home = new SongsView('#explore-view-container');
-  new ListsView('#library-container');
-  new ToolsView('#tools-view-container');
-  new SettingsView('#settings-view-container').render();
-  new LyricsChordsView('#lyrics-chords-container').render();
-  new RehearsalDock();
+  put('#bottom-nav-container', container => new BottomNav(container).setActiveTab('explore'));
+  const home = put('#explore-view-container', container => new SongsView(container));
+  put('#library-container', container => new ListsView(container));
+  put('#tools-view-container', container => new ToolsView(container));
+  put('#settings-view-container', container => new SettingsView(container).render());
+  put('#lyrics-chords-container', container => new LyricsChordsView(container).render());
+  put('#setlistRehearsalDock', () => new RehearsalDock());
   events.on('song:open', target => void openSong(target));
   events.on('setlist:add', openAddToSetlist);
   stopDoubleTapZoom();
   acceptDroppedFiles();
   retryWhenOnline();
-  songs.open().then(() => whenIdle(() => songs.prepare()), error => { console.error('[Arranque]', error); home.failed(); });
-  whenIdle(() => navigator.serviceWorker?.register('./sw.js').catch(error => console.warn('[Arranque] Sin conexión no se podrá abrir:', error)));
+  songs.open().then(() => whenIdle(() => songs.prepare()), error => { console.error('[Arranque]', error); home?.failed(); });
+  whenIdle(keepOffline);
 }
 
 start();

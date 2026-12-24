@@ -1,18 +1,23 @@
-import { cp, mkdir, rm, stat } from 'node:fs/promises';
+/**
+ * Lo que se publica, en `dist/`: solo los archivos que la app usa, y `sw.js` con su lista dentro. Las pruebas, los
+ * scripts y los documentos se quedan en el repositorio. No hace falta instalar nada para ejecutarlo.
+ */
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { offlineFiles, workerWithFiles } from './offline/files.mjs';
 
-const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const outputDir = join(projectRoot, 'dist');
-const runtimeEntries = ['index.html', 'manifest.json', 'sw.js', 'assets', 'src'];
+const root = fileURLToPath(new URL('..', import.meta.url));
+const output = join(root, 'dist');
 
-await rm(outputDir, { recursive: true, force: true });
-await mkdir(outputDir, { recursive: true });
-
-for (const entry of runtimeEntries) {
-  const source = join(projectRoot, entry);
-  await stat(source);
-  await cp(source, join(outputDir, entry), { recursive: true });
+const { files, problems } = await offlineFiles(root);
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exit(1);
 }
-
-console.log(`Static bundle ready: ${outputDir}`);
+await rm(output, { recursive: true, force: true });
+for (const folder of new Set(files.map(({ path }) => dirname(join(output, path))))) await mkdir(folder, { recursive: true });
+await Promise.all(files.map(({ path }) => copyFile(join(root, path), join(output, path))));
+await writeFile(join(output, 'sw.js'), await workerWithFiles(root, files));
+await copyFile(join(root, 'favicon.ico'), join(output, 'favicon.ico'));
+console.log(`${files.length + 2} archivos en ${output}, ${Math.round(files.reduce((sum, { bytes }) => sum + bytes, 0) / 1e6)} MB`);

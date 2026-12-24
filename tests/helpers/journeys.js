@@ -7,12 +7,35 @@ export async function waitForSong(page) {
   await expect(page.locator('.lyrics-song-title')).not.toHaveText('Selecciona una canción');
 }
 
+/** Abre la app y espera a que se pueda usar: el cancionero está en pantalla. */
+export async function openApp(page, { internet = false, path = '/' } = {}) {
+  if (!internet) await blockInternet(page);
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#explore-view-container .song-row').first()).toBeVisible({ timeout: 30_000 });
+}
+
+/** Abre una canción que no está en el cancionero, con los datos que haga falta probar. */
+export async function showSong(page, song) {
+  await page.evaluate(async data => { (await import('/src/ui/OpenSong.js')).showSong(data); }, { id: 'prueba', title: 'Canción de prueba', artist: 'Tradicional', tempo: 100, ...song });
+  await waitForSong(page);
+}
+
+/** Va a una pestaña de la barra de abajo: explore (Canciones), library (Listas), tools o settings. */
+export async function openTab(page, tab) {
+  await page.locator(`#bottom-nav-container [data-tab="${tab}"]`).click();
+}
+
+/** La app no depende de internet: sin esto, lo que se ve dependería de si la máquina que prueba lo tiene. */
+export async function blockInternet(page) {
+  await page.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol.startsWith('http'), route => route.abort());
+}
+
 /** Busca una canción y la abre como lo haría cualquiera: escribir y tocar el primer resultado. */
 export async function openSong(page, query, title = query) {
   await page.locator('#exploreSearchInput').fill(query);
-  const card = page.locator('.song-row', { hasText: title instanceof RegExp ? title : new RegExp(title, 'i') }).locator('.song-row-open').first();
-  await expect(card).toBeVisible({ timeout: 10_000 });
-  await card.click();
+  const row = page.locator('#explore-view-container .song-row', { hasText: title instanceof RegExp ? title : new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).locator('.song-row-open').first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
   await waitForSong(page);
 }
 
@@ -61,9 +84,14 @@ export async function openSongOptions(page, { advanced = false } = {}) {
   }
 }
 
-/** Abre una herramienta desde su pestaña. */
+/** Abre una herramienta desde su pestaña y espera a que esté pintada. Devuelve el sitio donde está. */
 export async function openTool(page, name) {
+  await openTab(page, 'tools');
   await page.locator(`#tools-view-container [data-tool="${name}"]`).click();
+  // «Mi progreso» sale en una ventana; las demás, en su pantalla.
+  const host = name === 'analytics' ? page.locator('.tc-sheet-overlay') : page.locator('#tools-view-container .tool-host');
+  await expect(host.locator('> *').first()).toBeVisible({ timeout: 15_000 });
+  return host;
 }
 
 /**

@@ -20,7 +20,7 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   webServer: {
-    command: `node ./node_modules/serve/build/main.js . -l tcp://127.0.0.1:${port} --no-clipboard --no-request-logging`,
+    command: `node scripts/serve.mjs ${port}`,
     url: baseURL,
     reuseExistingServer: Boolean(process.env.PLAYWRIGHT_BASE_URL),
     timeout: 120000,

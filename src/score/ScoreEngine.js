@@ -55,6 +55,14 @@ export async function readScore(data, settings) {
   return typeof content === 'string' ? ScoreLoader.loadAlphaTex(content, settings || new Settings()) : ScoreLoader.loadScoreFromBytes(content, settings || new Settings());
 }
 
+/** Una partitura ya leída, como archivo MIDI. @returns {Uint8Array} */
+export function midiOf(score, settings = new globalThis.alphaTab.Settings()) {
+  const { midi } = globalThis.alphaTab;
+  const file = new midi.MidiFile(); file.format = midi.MidiFileFormat.SingleTrackMultiChannel;
+  new midi.MidiFileGenerator(score, settings, new midi.AlphaSynthMidiFileHandler(file, true)).generate();
+  return file.toBinary();
+}
+
 export class ScoreEngine {
   constructor() {
     this.api = null;
@@ -249,12 +257,7 @@ export class ScoreEngine {
   // ---------- Fuera de la app ----------
 
   /** La partitura entera como archivo MIDI, con sus notas, sus pistas y sus cambios de tempo. */
-  toMidi() {
-    const { midi } = globalThis.alphaTab;
-    const file = new midi.MidiFile(); file.format = midi.MidiFileFormat.SingleTrackMultiChannel;
-    new midi.MidiFileGenerator(this.score, this.api.settings, new midi.AlphaSynthMidiFileHandler(file, true)).generate();
-    return new Blob([file.toBinary()], { type: 'audio/midi' });
-  }
+  toMidi() { return new Blob([midiOf(this.score, this.api.settings)], { type: 'audio/midi' }); }
 
   /**
    * Lo que se ve en pantalla se dibuja según se pasa: para el papel se dibuja entera, aparte y en negro.
