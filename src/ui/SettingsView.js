@@ -9,6 +9,7 @@ import { backupSyncEngine } from '../data/BackupSyncEngine.js';
 import { formatMinutes, practiceTrackerService } from '../data/PracticeTrackerService.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { segmented, toggleRow } from './Controls.js';
+import { OfflinePanel } from './OfflinePanel.js';
 import { openCredits } from './CreditsSheet.js';
 import { THEMES, saveTheme, storedTheme } from './Theme.js';
 
@@ -54,6 +55,10 @@ export class SettingsView extends Component {
             <input id="inpSettingsName" type="text" maxlength="60" autocomplete="name" value="${escapeHTML(read('user_name', ''))}">
           </label>
         </section>
+        <section class="settings-group" aria-labelledby="settingsOffline" id="settingsOfflineGroup">
+          <h2 id="settingsOffline">Sin conexión</h2>
+          <div id="offlinePanel"></div>
+        </section>
         <section class="settings-group" aria-labelledby="settingsPractice">
           <h2 id="settingsPractice">Práctica</h2>
           <button type="button" class="settings-link" id="btnOpenAnalyticsFromSettings">
@@ -67,6 +72,7 @@ export class SettingsView extends Component {
           </button>
         </section>
       </div>`;
+    this.offline?.destroy(); this.offline = new OfflinePanel(this.container.querySelector('#offlinePanel'));
   }
 
   onChange(field) {

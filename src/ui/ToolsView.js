@@ -4,8 +4,8 @@
  * ella (con «atrás», cambiando de pestaña o abriendo una canción) se para el micrófono y lo que esté sonando.
  *
  * Cada herramienta es un módulo de `tools/`, que se carga al abrirla, con un `tool` que tiene dos funciones:
- * `open(host, { onDone })`, que la pinta dentro de `host` y llama a `onDone` si termina ella sola, y `close()`,
- * que lo para todo. La cabecera, con su nombre y «volver», la pone esta pantalla.
+ * `open(host, { onDone, place, go })`, que la pinta dentro de `host` y llama a `onDone` si termina ella sola, y
+ * `close()`, que lo para todo. Las que tienen pantallas propias, como el piano, las abren con `go(place)`. La cabecera, con su nombre y «volver», la pone esta pantalla.
  */
 import { events } from '../core/EventBus.js';
 import { appHistory } from './AppHistory.js';
@@ -14,22 +14,16 @@ import { glyph } from './Glyphs.js';
 import { Sheet } from './Sheet.js';
 import { toast } from './Toast.js';
 
+const classic = name => async () => (await import('./tools/ClassicTools.js')).classicTool(name);
 const MODULES = {
-  metronome: () => import('./tools/MetronomeTool.js'),
-  tuner: () => import('./tools/TunerTool.js'),
-  dictionary: () => import('./tools/ChordDictionaryTool.js'),
-  vocal: () => import('./tools/VocalCoachTool.js'),
-  smart_band: () => import('./tools/SmartBandTool.js'),
-  ear: () => import('./tools/EarTrainerTool.js'),
+  piano: () => import('./tools/PianoTool.js'),
   looper: () => import('./tools/SmartLooperTool.js'),
   analytics: () => import('./tools/PracticeAnalyticsTool.js'),
-  capo: () => import('./tools/CapoCalculatorTool.js'),
-  circle: () => import('./tools/CircleOfFifthsTool.js'),
-  transcriber: () => import('./tools/AudioTranscriberTool.js'),
-  stems: () => import('./tools/StemSeparatorTool.js'),
-  pedalboard: () => import('./tools/PedalboardTool.js'),
-  stage: () => import('./tools/StageAutomationTool.js'),
+  ...Object.fromEntries(['metronome', 'tuner', 'dictionary', 'vocal', 'smart_band', 'ear', 'capo', 'circle', 'transcriber', 'stems', 'pedalboard', 'stage'].map(name => [name, classic(name)])),
 };
+
+/** Aprender a tocar no es una utilidad más: va la primera y a todo lo ancho. */
+const PIANO_ART = '<svg viewBox="0 0 96 64" class="tc-tool-art" aria-hidden="true"><g fill="var(--tc-blue)"><rect x="19" y="4" width="10" height="16" rx="2.500"/><rect x="43" y="10" width="10" height="20" rx="2.500"/></g><rect x="67" y="2" width="10" height="24" rx="2.500" fill="var(--tc-pencil)"/><g fill="none" stroke="currentColor" stroke-width="2"><path d="M6 36h84v25H6z" stroke-linejoin="round"/><path d="M18 36v25M30 36v25M42 36v25M54 36v25M66 36v25M78 36v25"/></g><g fill="currentColor"><path d="M14.500 36h7v14h-7zM26.500 36h7v14h-7zM50.500 36h7v14h-7zM62.500 36h7v14h-7zM74.500 36h7v14h-7z"/></g></svg>';
 
 /** Las cuatro de diario, con un dibujo de lo que hacen. */
 const MAIN = [
@@ -60,7 +54,7 @@ const GROUPS = [
   ]],
 ];
 
-const TITLES = new Map([...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
+const TITLES = new Map([['piano', 'Aprender piano'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
 
 export class ToolsView extends PlacedView {
   constructor(container) {
@@ -68,7 +62,7 @@ export class ToolsView extends PlacedView {
     /** La que está abierta: `{ name, host, tool }`; `tool` falta mientras se carga. */
     this.active = null;
     this.render();
-    this.registerUnsub(events.on('ui:openTool', name => this.open(name)));
+    this.registerUnsub(events.on('ui:openTool', wanted => (typeof wanted === 'string' ? this.open(wanted) : this.open(wanted.tool, wanted))));
     const leaveWithEscape = event => {
       if (event.key === 'Escape' && this.active && !this.sheet && !event.defaultPrevented) { event.preventDefault(); this.exit(); }
     };
@@ -80,13 +74,14 @@ export class ToolsView extends PlacedView {
 
   /**
    * En la pestaña de herramientas, cada una es una pantalla; desde una canción se abre encima, sin salir de ella.
-   * @param {string} name
+   * @param {string} name @param {object} [place] por dónde abrirla
    */
-  open(name) {
+  open(name, place = { tool: name }) {
     if (!MODULES[name]) return;
     // «Mi progreso» ya es una ventana.
     if (name === 'analytics') { void this.start(name, null); return; }
-    if (appHistory.here.tab === this.tab) { this.go({ tool: name }); return; }
+    // El piano ocupa la pantalla entera: también desde una canción, y «atrás» vuelve a ella.
+    if (name === 'piano' || appHistory.here.tab === this.tab) { this.go(place); return; }
     this.stop();
     const sheet = new Sheet({ id: 'toolSheet', className: 'tool-sheet', title: TITLES.get(name), onClose: () => { if (this.sheet === sheet) { this.sheet = null; this.stop(); } } });
     this.sheet = sheet;
@@ -96,10 +91,10 @@ export class ToolsView extends PlacedView {
   /** Cuando la herramienta termina ella sola o se pulsa Escape. */
   exit() { if (this.sheet) this.sheet.close(); else appHistory.back(); }
 
-  openPage({ tool: name }) {
-    this.stop();
+  openPage(place) {
+    const { tool: name } = place; this.stop();
     this.page.innerHTML = `${this.head(TITLES.get(name) || 'Herramienta')}<div class="tool-host"></div>`;
-    void this.start(name, this.page.lastElementChild);
+    void this.start(name, this.page.lastElementChild, place);
   }
 
   closePage() { this.stop(); super.closePage(); }
@@ -107,19 +102,19 @@ export class ToolsView extends PlacedView {
   /** Con otra pestaña delante no se queda nada sonando ni escuchando; al volver se abre otra vez. */
   leave() { if (this.active && !this.sheet) { this.closePage(); this.key = 'cerrada'; } }
 
-  async start(name, host) {
+  async start(name, host, place = { tool: name }) {
     const active = { name, host }; if (host) this.active = active;
     try {
       const { tool } = await MODULES[name]();
       if (host && this.active !== active) return; // Mientras se cargaba se ha cerrado o se ha abierto otra.
       active.tool = tool;
-      tool.open(host, { onDone: () => this.exit() });
+      tool.open(host, { onDone: () => this.exit(), title: TITLES.get(name), place, go: next => this.go({ ...next, tool: name }) });
     } catch (error) {
       console.error(`[Herramientas] ${name}:`, error);
       if (!host) { toast.show('No se ha podido abrir. Prueba otra vez con conexión.', 'error'); return; }
       if (this.active !== active) return;
       host.innerHTML = '<div class="empty" role="alert"><p>Esta herramienta no se ha podido abrir. Si es la primera vez que la usas, hace falta conexión.</p><button type="button" class="tc-button">Volver a intentarlo</button></div>';
-      host.querySelector('button').addEventListener('click', () => void this.start(name, host));
+      host.querySelector('button').addEventListener('click', () => void this.start(name, host, place));
     }
   }
 
@@ -134,6 +129,7 @@ export class ToolsView extends PlacedView {
   render() {
     this.home.innerHTML = `
       <header class="songs-head"><h1 tabindex="-1">Herramientas</h1></header>
+      <button type="button" class="main-tool is-piano" data-tool="piano">${PIANO_ART}<span><strong>Aprender piano</strong><small>Un profesor que te escucha y va a tu paso, con tus canciones</small></span></button>
       <div class="main-tools">${MAIN.map(([id, name, art]) => `<button type="button" class="main-tool" data-tool="${id}">${art}<strong>${name}</strong></button>`).join('')}</div>
       ${GROUPS.map(([title, tools]) => `
         <section class="tool-group"><h2>${title}</h2>

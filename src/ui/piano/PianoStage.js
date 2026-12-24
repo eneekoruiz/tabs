@@ -1,0 +1,263 @@
+/**
+ * @file PianoStage.js
+ * @description La pantalla en que se toca: las notas que caen, el teclado y, entre ejercicio y ejercicio, lo que dice
+ * el profesor. Con él se sigue su plan; a tu aire se elige la mano, la velocidad y el trozo.
+ */
+import { events } from '../../core/EventBus.js';
+import { midiController } from '../../audio/MidiController.js';
+import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
+import { PianoCoach, passed } from '../../piano/PianoCoach.js';
+import { DELAY, PianoEar } from '../../piano/PianoEar.js';
+import { PianoJudge } from '../../piano/PianoJudge.js';
+import { keysFor, noteName, notesIn } from '../../piano/PianoPiece.js';
+import { progressOf, saveProgress } from '../../piano/PianoProgress.js';
+import { pianoSound } from '../../piano/PianoSound.js';
+import { escapeHTML } from '../../utils/sanitize.js';
+import { segmented, toggleRow } from '../Controls.js';
+import { glyph } from '../Glyphs.js';
+import { trapModalFocus } from '../ModalFocus.js';
+import { PianoKeys } from './PianoKeys.js';
+import { PianoRoll } from './PianoRoll.js';
+
+const HANDS = { R: 'Mano derecha', L: 'Mano izquierda', RL: 'Las dos manos' };
+const SPEEDS = [40, 55, 70, 85, 100];
+const HINT_AFTER = 6;
+const percent = value => `${Math.round(value * 100)} %`;
+
+export class PianoStage {
+  /** @param {object} piece @param {{mode: 'coach'|'free'|'listen', input: 'touch'|'mic'|'midi', place?: object, names?: string, onClose: Function}} options */
+  constructor(piece, { mode, input, place = null, names = 'latin', onClose }) {
+    Object.assign(this, { piece, mode, input, place, names, onClose }); this.marks = new Map(); this.isRunning = false; this.releases = new Map();
+    this.free = { hands: piece.hands.join(''), speed: 70, waits: true, phrase: 'all' };
+    const root = document.createElement('section'); root.className = 'piano-stage'; root.id = 'pianoStage'; root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', `Tocar ${piece.title}`);
+    root.innerHTML = `
+      <header class="piano-top">
+        <button type="button" class="icon-button" data-do="close" aria-label="Salir">${glyph('close', 22)}</button>
+        <div><h2></h2><p></p></div>
+        <button type="button" class="icon-button" data-do="pause" aria-label="Pausa" hidden>${glyph('pause', 24)}</button>
+      </header>
+      <ol class="piano-map" aria-label="Frases de la pieza"></ol>
+      <div class="piano-roll"><canvas aria-hidden="true"></canvas><p class="piano-hint" role="status"></p><div class="piano-card" hidden></div></div>
+      <div class="piano-keys" role="group" aria-label="Teclado. También con las letras de la A a la Ñ"></div>`;
+    this.root = root; this.title = root.querySelector('h2'); this.about = root.querySelector('.piano-top p'); this.card = root.querySelector('.piano-card'); this.hint = root.querySelector('.piano-hint'); this.pauseButton = root.querySelector('[data-do="pause"]'); this.mapList = root.querySelector('.piano-map');
+    document.body.append(root);
+    this.silenced = [...document.body.children].filter(node => node !== root && !node.inert && !node.matches('script, style, link, #toast-container')); this.silenced.forEach(node => { node.inert = true; });
+    this.roll = new PianoRoll(root.querySelector('canvas'), { names });
+    this.keys = new PianoKeys(root.querySelector('.piano-keys'), { names, onPress: midi => this.played(midi, 'touch'), onRelease: midi => this.released(midi) });
+    this.releaseFocus = trapModalFocus(root, { onClose: () => this.leave(), initialFocus: root, isScreen: true });
+    root.addEventListener('click', event => { const button = event.target.closest('[data-do]'); if (button) this.act(button.dataset.do); });
+    root.addEventListener('change', event => this.changed(event.target));
+    this.onKey = event => {
+      if (event.type === 'keydown' && event.key === ' ' && !event.target.closest('button, input')) { event.preventDefault(); this.act(this.isRunning ? 'pause' : 'start'); return; }
+      if (this.isRunning && this.input === 'touch' && this.keys.letter(event, event.type === 'keydown', this.judge?.step?.notes.at(-1).midi)) event.preventDefault();
+    };
+    root.addEventListener('keydown', this.onKey); root.addEventListener('keyup', this.onKey);
+    this.onHidden = () => { if (document.hidden && this.isRunning) this.pause(); }; document.addEventListener('visibilitychange', this.onHidden);
+    this.unsubs = [events.on('midi:noteOn', ({ note, velocity }) => { if (this.input === 'midi') this.played(note, 'midi', velocity); }), events.on('midi:noteOff', ({ note }) => this.released(note))];
+    this.ear = new PianoEar({ expected: () => this.expected(), onNote: midi => this.played(midi, 'mic'), onWrong: midi => this.played(midi, 'mic') });
+    // El audio y el micrófono tienen que pedirse dentro del toque que ha abierto esta pantalla.
+    pianoSound.wake(); this.ready = this.prepare();
+    if (mode === 'coach') { const before = progressOf(piece.id) || {}; this.coach = new PianoCoach(piece, { mastered: before.mastered, weak: before.weak, names }); this.offer(); }
+    else if (mode === 'listen') this.listen({ from: 0, to: piece.length + .01, hands: 'RL', speed: 1, title: piece.title });
+    else this.offerFree();
+  }
+
+  async prepare() {
+    const sound = pianoSound.load().catch(error => console.warn('[Piano] Sin las grabaciones:', error));
+    if (this.mode !== 'listen' && this.input === 'mic') {
+      try { await this.ear.open(pianoSound.context); } catch (error) { this.input = 'touch'; this.problem = `${describeMicrophoneProblem(error)} Mientras, puedes tocar en la pantalla.`; this.say(this.problem); }
+    }
+    if (this.mode !== 'listen' && this.input === 'midi') {
+      const isOpen = await midiController.initialize();
+      if (!isOpen || !midiController.inputs.length) { this.input = 'touch'; this.problem = 'No veo ningún teclado MIDI. Enchúfalo y vuelve a entrar; mientras, puedes tocar en la pantalla.'; this.say(this.problem); }
+    }
+    await sound;
+  }
+
+  say(text) { this.hint.textContent = text; }
+
+  // ---------- Entre ejercicio y ejercicio ----------
+
+  setCard(html) { this.card.innerHTML = html && `${html}<p class="piano-turn">Con el móvil tumbado las teclas salen más anchas.</p>`; this.card.hidden = !html; this.root.classList.toggle('has-card', Boolean(html)); if (html) this.card.querySelector('.is-primary')?.focus({ preventScroll: true }); }
+
+  /** El profesor propone el ejercicio que toca; `told`, lo que dice del anterior. */
+  offer(told = null) {
+    const { coach } = this; const { exercise } = coach; this.showMap();
+    if (!exercise) { this.finale(told); return; }
+    this.current = exercise; this.preview(exercise);
+    const how = [HANDS[exercise.hands], exercise.waits ? 'la música te espera' : `a ritmo, al ${percent(exercise.speed)}`].join(' · ');
+    this.setCard(`
+      ${told ? this.toldHTML(told) : ''}
+      <div class="piano-next"><h3>${escapeHTML(exercise.title)}</h3><p>${escapeHTML(exercise.why)}</p><small>${how}</small></div>
+      <div class="piano-buttons"><button type="button" class="tc-button is-primary" data-do="start">${told ? 'Seguir' : 'Empezar'}</button><button type="button" class="tc-button" data-do="example">Oírlo antes</button></div>
+      <button type="button" class="piano-skip" data-do="skip">Saltar este</button>`);
+  }
+
+  toldHTML({ title, text, result, isGood }) {
+    const scores = [['Notas', result.notes], ...(result.rhythm === null ? [] : [['Ritmo', result.rhythm]])];
+    return `<div class="piano-told ${isGood ? 'is-good' : ''}" role="status"><h3>${escapeHTML(title)}</h3><p>${escapeHTML(text)}</p><dl>${scores.map(([name, value]) => `<div><dt>${name}</dt><dd>${percent(value)}</dd></div>`).join('')}</dl></div>`;
+  }
+
+  finale(told) {
+    const { done, total } = this.coach.save(); const left = total - done;
+    this.title.textContent = this.piece.title; this.about.textContent = 'Clase terminada';
+    this.setCard(`${told ? this.toldHTML(told) : ''}
+      <div class="piano-next"><h3>${left ? `Te sabes ${done} de ${total} frases` : 'Pieza aprendida'}</h3><p>${left ? 'Las que faltan se quedan apuntadas: otro día empezaremos por ellas.' : 'Vuelve mañana y tócala una vez: así se queda.'}</p></div>
+      <div class="piano-buttons"><button type="button" class="tc-button is-primary" data-do="close">Terminar</button><button type="button" class="tc-button" data-do="restart">Otra vez entera</button></div>`);
+  }
+
+  offerFree(told = null) {
+    const { free, piece } = this; this.current = this.freeExercise(); this.preview(this.current); this.showMap();
+    const phrases = piece.phrases.length;
+    this.setCard(`${told ? this.toldHTML(told) : ''}
+      ${piece.hands.length > 1 ? segmented('pianoHands', 'Qué mano tocas', [['RL', 'Las dos'], ['R', 'Derecha'], ['L', 'Izquierda']], free.hands) : ''}
+      ${segmented('pianoSpeed', 'Velocidad', SPEEDS.map(speed => [speed, `${speed} %`]), free.speed)}
+      ${phrases > 1 ? `<label class="piano-choose">Qué trozo<select name="pianoPhrase"><option value="all">La pieza entera</option>${piece.phrases.map((_, i) => `<option value="${i}" ${String(i) === String(free.phrase) ? 'selected' : ''}>Frase ${i + 1}</option>`).join('')}</select></label>` : ''}
+      ${toggleRow('pianoWaits', 'Esperarme en cada nota', 'La música no sigue hasta que tocas la buena', free.waits)}
+      <div class="piano-buttons"><button type="button" class="tc-button is-primary" data-do="start">Tocar</button><button type="button" class="tc-button" data-do="example">Oírlo antes</button></div>`);
+    this.card.querySelector('#pianoWaits').addEventListener('click', event => { free.waits = !free.waits; event.currentTarget.setAttribute('aria-checked', String(free.waits)); this.current = this.freeExercise(); });
+  }
+
+  freeExercise() {
+    const { free, piece } = this; const phrase = piece.phrases[free.phrase]; const range = phrase || { from: 0, to: piece.length + .01 };
+    const hands = notesIn(piece, range, free.hands).length ? free.hands : piece.hands.join('');
+    return { from: range.from, to: range.to, hands, waits: free.waits, speed: free.speed / 100, title: phrase ? `Frase ${phrase.index + 1}` : piece.title, phrase: phrase?.index ?? -1 };
+  }
+
+  changed({ name, value }) {
+    const { free } = this; if (!name?.startsWith('piano')) return;
+    if (name === 'pianoHands') free.hands = value; if (name === 'pianoSpeed') free.speed = Number(value); if (name === 'pianoPhrase') free.phrase = value;
+    this.current = this.freeExercise(); this.preview(this.current); this.showMap();
+  }
+
+  showMap() {
+    const words = { known: 'aprendida', now: 'ahora', weak: 'para repasar', new: 'por aprender' };
+    const map = this.coach ? this.coach.map : this.piece.phrases.map((_, i) => (i === this.current?.phrase ? 'now' : 'new'));
+    this.mapList.hidden = map.length < 2 || this.mode === 'listen';
+    this.mapList.innerHTML = map.map((state, i) => `<li data-state="${state}"><span class="sr-only">Frase ${i + 1}, ${words[state]}</span></li>`).join('');
+  }
+
+  /** Coloca el teclado y las notas del ejercicio, paradas. */
+  preview(exercise) {
+    const own = notesIn(this.piece, exercise, exercise.hands); this.mine = new Set(own); this.shown = notesIn(this.piece, exercise);
+    this.marks.clear(); this.keys.show(keysFor(own)); this.at = exercise.from; this.title.textContent = exercise.title; this.about.textContent = this.piece.title === exercise.title ? this.piece.artist : this.piece.title; this.draw(exercise.speed);
+    this.root.classList.toggle('is-cramped', this.keys.whites.length > 0 && this.roll.width / this.keys.whites.length < 17);
+  }
+
+  // ---------- Tocar ----------
+
+  act(what) {
+    pianoSound.wake();
+    if (what === 'close') this.leave();
+    if (what === 'start') void this.start(this.current);
+    if (what === 'example') this.listen(this.current);
+    if (what === 'pause') this.pause();
+    if (what === 'resume') this.resume();
+    if (what === 'skip') { this.coach.skip(); this.offer(); }
+    if (what === 'options') this.back();
+    if (what === 'restart') { this.coach = new PianoCoach(this.piece, { ...this.coach.save(), names: this.names }); this.offer(); }
+  }
+
+  back() { this.halt(); if (this.mode === 'coach') this.offer(); else if (this.mode === 'free') this.offerFree(); else this.leave(); }
+
+  async start(exercise) {
+    if (!exercise || this.isStarting) return;
+    this.isStarting = true; this.say(this.problem || 'Preparando el piano…'); await this.ready; this.isStarting = false; if (this.isGone) return;
+    this.preview(exercise); this.setCard(''); this.judge = new PianoJudge([...this.mine], exercise); this.isExample = false; this.run(exercise);
+    this.say(this.problem || (exercise.waits ? '' : 'Entra cuando la primera nota llegue al teclado')); this.problem = '';
+  }
+
+  /** El piano toca solo, para saber cómo suena. */
+  listen(exercise) {
+    void this.ready.then(() => {
+      if (this.isGone) return;
+      this.current = exercise; this.preview(exercise); if (this.mode === 'listen') this.keys.show(keysFor([...this.mine]));
+      this.setCard(''); this.judge = null; this.isExample = true; this.run({ ...exercise, waits: false, speed: this.mode === 'listen' ? 1 : Math.max(.7, exercise.speed) }); this.say('Escucha');
+    });
+  }
+
+  run(exercise) {
+    this.running = exercise; const { beatsPerBar, tempo } = this.piece; this.beat = tempo ? 60 / tempo : .6;
+    // Dos segundos largos para poner las manos; a ritmo, contando los pulsos de un compás.
+    const lead = exercise.waits || this.isExample ? .9 : Math.max(1.8, Math.min(8, Math.ceil(beatsPerBar || 4)) * this.beat);
+    this.at = exercise.from - lead * (exercise.waits || this.isExample ? exercise.speed : 1); this.clicked = Math.ceil((this.at - exercise.from) / this.beat - .01) - 1;
+    this.waiting = this.shown.filter(note => this.isExample || !this.mine.has(note)); this.rushTo = null; this.idle = 0; this.endedAt = null;
+    this.ear.isDeaf = this.isExample; this.keys.point(this.judge?.waits ? this.judge.step.notes : []); this.resume();
+  }
+
+  resume() { this.setCard(''); this.isRunning = true; this.pauseButton.hidden = false; this.last = performance.now(); cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(now => this.tick(now)); this.root.focus({ preventScroll: true }); }
+
+  pause() {
+    if (!this.isRunning) return;
+    this.isRunning = false; cancelAnimationFrame(this.frame); this.pauseButton.hidden = true; pianoSound.hush();
+    this.setCard(`<div class="piano-next"><h3>En pausa</h3></div><div class="piano-buttons"><button type="button" class="tc-button is-primary" data-do="resume">Seguir</button><button type="button" class="tc-button" data-do="${this.isExample && this.mode === 'listen' ? 'close' : 'options'}">${this.mode === 'listen' ? 'Salir' : 'Dejarlo'}</button></div>`);
+  }
+
+  halt() { this.isRunning = false; cancelAnimationFrame(this.frame); this.pauseButton.hidden = true; pianoSound.hush(); this.keys.point([]); this.say(''); }
+
+  tick(now) {
+    if (!this.isRunning) return;
+    const passedSeconds = Math.min(.1, (now - this.last) / 1000); this.last = now; const { judge, running } = this;
+    const isRushing = this.rushTo !== null && this.at < this.rushTo; let next = this.at + passedSeconds * running.speed * (isRushing ? 6 : 1);
+    if (isRushing && next >= this.rushTo) { next = this.rushTo; this.rushTo = null; }
+    this.at = judge ? judge.limit(next) : next;
+    if (!running.waits && !this.isExample && this.piece.tempo) { const beat = Math.floor((this.at - running.from) / this.beat + 1e-6); if (beat > this.clicked) { this.clicked = beat; const per = Math.max(1, Math.round(this.piece.beatsPerBar || 4)); if (beat < 0 || this.at < running.to) pianoSound.click((beat % per + per) % per === 0); } }
+    // La otra mano suena sola, menos con el micrófono: oiría sus notas como si fueran tuyas.
+    while (this.waiting.length && this.waiting[0].at <= this.at + .005) { const note = this.waiting.shift(); if (this.isExample || this.input !== 'mic') pianoSound.note(note.midi, { length: note.length / running.speed, velocity: this.isExample ? 84 : 58 }); if (this.isExample) this.keys.flash(note.midi, note.hand); }
+    if (judge) {
+      const lost = judge.advance(this.at); lost.forEach(note => this.marks.set(note.id, 'miss'));
+      if (judge.waits && judge.step && this.at >= judge.step.at) { this.idle += passedSeconds; if (this.idle > HINT_AFTER) { this.idle = -1e9; const both = running.hands === 'RL'; this.say(`Toca ${judge.step.notes.filter(note => judge.step.left.has(note)).map(note => `${noteName(note.midi, this.names)}${both ? ` con la ${note.hand === 'L' ? 'izquierda' : 'derecha'}` : ''}`).join(' y ')}`); } }
+    }
+    this.draw(running.speed);
+    const isOver = judge?.waits ? judge.isDone : this.at >= running.to && (!judge || judge.isDone || this.at > running.to + .3);
+    if (isOver) { this.endedAt ??= now; if (now - this.endedAt > (this.isExample ? 350 : 650)) { this.over(); return; } }
+    this.frame = requestAnimationFrame(time => this.tick(time));
+  }
+
+  draw(speed) { this.roll.draw({ at: this.at, speed, notes: this.shown, mine: this.mine, marks: this.marks, bars: this.piece.bars.filter(bar => bar >= this.current.from - .01 && bar <= this.current.to + .01), places: this.keys.places }); }
+
+  /** Las notas que tiene sentido que suenen ahora: las del micrófono se buscan entre estas. */
+  expected() {
+    const { judge } = this; if (!this.isRunning || !judge || judge.isDone) return [];
+    if (judge.waits) return [...judge.step.left].map(note => note.midi);
+    return judge.steps.filter(step => Math.abs(step.at - this.at) < .32 * this.running.speed).flatMap(step => [...step.left].map(note => note.midi));
+  }
+
+  played(midi, from, velocity = 84) {
+    if (from === 'touch' && this.input === 'mic') return;
+    if (from !== 'mic') { this.releases.get(midi)?.(); this.releases.set(midi, pianoSound.note(midi, { velocity })); }
+    if (!this.isRunning || !this.judge) return;
+    const heardAt = this.at - (from === 'mic' ? DELAY * this.running.speed : 0); const { judge } = this; const { step } = judge;
+    // Antes de la primera nota se puede probar el teclado sin que cuente.
+    if (!judge.waits && heardAt < this.running.from - .3 * this.running.speed) return;
+    const answer = judge.press(midi, heardAt, { anyOctave: from !== 'touch' });
+    if (answer.kind === 'hit') {
+      this.marks.set(answer.note.id, 'hit'); this.keys.flash(answer.note.midi, 'hit'); this.idle = 0; if (judge.waits) this.say('');
+      if (judge.waits && answer.stepDone) { this.rushTo = Math.max(this.at, step.at); this.keys.point(judge.step?.notes || []); }
+      // De un acorde grande, al micrófono se le puede escapar una nota: con las demás basta.
+      else if (from === 'mic' && judge.waits && step.notes.length > 2 && step.left.size === 1) setTimeout(() => { if (this.judge === judge && judge.step === step && step.left.size === 1) this.played([...step.left][0].midi, 'mic'); }, 450);
+    } else if (answer.kind === 'wrong') { this.keys.flash(midi, 'wrong'); if (judge.waits) this.idle = Math.max(this.idle, HINT_AFTER - 2); }
+  }
+
+  released(midi) { this.releases.get(midi)?.(); this.releases.delete(midi); }
+
+  over() {
+    const { judge } = this; const wasExample = this.isExample; this.halt();
+    if (wasExample) { if (this.mode === 'coach') this.offer(); else if (this.mode === 'free') this.offerFree(); else this.leave(); return; }
+    const result = judge.result(); const before = progressOf(this.piece.id) || {};
+    if (this.mode === 'free') {
+      const helper = new PianoCoach(this.piece, { names: this.names }); const isGood = passed(result);
+      saveProgress(this.piece, this.place, before); this.offerFree({ title: isGood ? 'Bien' : 'Casi', text: helper.explain(result, this.current) || (isGood ? 'Todo en su sitio.' : ''), result, isGood }); return;
+    }
+    const told = this.coach.finish(result); const saved = this.coach.save(); saveProgress(this.piece, this.place, { ...saved, lessons: (before.lessons || 0) + 1 });
+    this.offer({ ...told, text: told.text || (told.passed ? 'Todo en su sitio.' : ''), result, isGood: told.passed });
+  }
+
+  leave() { this.close(); this.onClose(); }
+
+  close() {
+    if (this.isGone) return; this.isGone = true; this.halt(); this.ear.close(); if (this.input === 'midi') midiController.destroy();
+    this.unsubs.forEach(unsub => unsub()); this.keys.destroy(); this.roll.destroy(); document.removeEventListener('visibilitychange', this.onHidden);
+    this.silenced.forEach(node => { node.inert = false; }); this.releaseFocus(true); this.root.remove();
+  }
+}

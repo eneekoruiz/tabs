@@ -121,7 +121,7 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
       practiceTrackerService.add(12 * 60, { title: 'Blackbird', artist: 'The Beatles' });
       practiceTrackerService.add(5 * 60, { title: 'Let It Be', artist: 'The Beatles' });
       const { events } = await import('/src/core/EventBus.js');
-      events.emit('analytics:open');
+      events.emit('ui:openTool', 'analytics');
     });
     await expect(sheet.locator('.practice-figures dd').first()).toHaveText('17 min');
     const days = sheet.locator('.practice-day');

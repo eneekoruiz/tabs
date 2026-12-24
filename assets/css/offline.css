@@ -1,1 +1,12 @@
 /* Lo que está guardado sin conexión: sus marcas, la ventana de cada canción y el resumen de Ajustes. */
+
+.offline-packs { margin: 6px 0 0; padding: 0; list-style: none; }
+.offline-packs li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--tc-line); }
+.offline-packs li > span { flex: 1; min-width: 0; }
+.offline-packs :is(strong, small, em, b) { display: block; line-height: 1.35; }
+.offline-packs strong { font-weight: 600; }
+.offline-packs small { color: var(--tc-ink-3); font-size: .89rem; }
+.offline-packs em { margin-top: 2px; color: var(--tc-ink-2); font-size: .89rem; font-style: normal; font-variant-numeric: tabular-nums; }
+.offline-packs [data-state="saved"] em { color: var(--status-success); }
+.offline-packs b { margin-top: 4px; color: var(--status-danger); font-size: .89rem; font-weight: 500; }
+.offline-packs .tc-button { flex: none; }

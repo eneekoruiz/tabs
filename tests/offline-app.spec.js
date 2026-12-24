@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { blockInternet, openSinging, openSong, playSinging } from './helpers/journeys.js';
+import { blockInternet, openSinging, openSong, openTool, playSinging } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'allow' });
 test.describe.configure({ timeout: 60_000 });
@@ -21,6 +21,25 @@ test.describe('La app sin conexión', () => {
     await openSinging(page);
     await playSinging(page);
     await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs), { timeout: 15_000 }).toBeGreaterThan(500);
+  });
+
+  test('en Ajustes se ve lo que hay guardado, y el piano se aprende sin internet', async ({ page, context }) => {
+    await blockInternet(page);
+    await page.goto('/');
+    for (const id of ['app', 'cancionero', 'banda', 'voz', 'melodias', 'partituras']) await saved(page, id);
+    await page.locator('#bottom-nav-container [data-tab="settings"]').click();
+    const panel = page.locator('#offlinePanel');
+    await expect(panel.locator('#offlineSummary')).toContainText('Todo listo');
+    await expect(panel.locator('[data-row="cancionero"]')).toHaveAttribute('data-state', 'saved');
+    await expect(panel.getByRole('button', { name: 'Guardar Karaoke grabado' })).toBeVisible();
+    await expect(panel.getByRole('button')).toHaveCount(1);
+
+    await context.setOffline(true);
+    await page.reload();
+    const host = await openTool(page, 'piano');
+    await host.locator('[data-lesson="oda-a-la-alegria"]').click();
+    await page.locator('[data-mode="listen"]').click();
+    await expect(page.locator('.piano-hint')).toHaveText('Escucha', { timeout: 20_000 });
   });
 
   test('se abre sin conexión aunque se entrara un momento, con el cancionero a medias', async ({ page, context }) => {
