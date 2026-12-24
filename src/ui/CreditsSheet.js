@@ -24,6 +24,21 @@ export const CREDITS = Object.freeze([
     ['Batería', 'Groove MIDI Dataset, de Google Magenta', BY4, 'https://magenta.tensorflow.org/datasets/groove'],
     ['Guitarra', 'GuitarSet, de Q. Xi, R. M. Bittner, J. Pauwels, X. Ye y J. P. Bello', BY4, 'https://zenodo.org/records/3371780'],
   ]],
+  ['Los acordes', 'De cada colección solo se toman los nombres de los acordes y lo que dura cada uno, nunca la melodía ni la letra. Están pasados al formato de la app y contrastados entre sí; al pie de cada canción pone de cuál salen los suyos.', [
+    ['La mayoría de las canciones', 'Chordonomicon, de S. Kantarelis, I. Liolitsas, K. Thomas, V. Lyberatos, E. Dervakos y G. Stamou', 'CC BY-NC 4.0', 'https://huggingface.co/datasets/ailsntua/Chordonomicon'],
+    ['Lo que dura cada acorde', 'Lakh MIDI Dataset, de Colin Raffel («Learning-Based Methods for Comparing Sequences», tesis doctoral, 2016)', BY4, 'https://colinraffel.com/projects/lmd/'],
+    ['Canciones medidas y contraste', 'Hooktheory TheoryTab, reunido por C. Donahue, J. Thickstun y P. Liang. Lo que sale de aquí se comparte con su misma licencia', 'CC BY-NC-SA 3.0', 'https://github.com/chrisdonahue/sheetsage'],
+    ['Análisis hechos a mano', 'ChoCo, de J. de Berardinis, A. Meroño Peñuela, A. Poltronieri y V. Presutti, con los de McGill Billboard, Isophonics, Rolling Stone y uspop2002', BY4, 'https://github.com/smashub/choco'],
+    ['Otras canciones en inglés', 'melodyGPT-song-chords, de lluccardoner', 'MIT', 'https://huggingface.co/datasets/lluccardoner/melodyGPT-song-chords-text-1'],
+    ['Villancicos', 'Contrastados con The Open Hymnal Project', 'Dominio público', 'https://openhymnal.org/'],
+  ]],
+  ['Los datos de cada canción', 'Título, género, tempo, duración y lo conocida que es, para ordenar las búsquedas y las listas.', [
+    ['Canciones de 73 países', 'spotifymusic_73countries, de VictorHu0602', 'Apache 2.0', 'https://huggingface.co/datasets/VictorHu0602/spotifymusic_73countries'],
+    ['Géneros y tempos', 'spotify-tracks-dataset, de Maharshi Pandya', 'BSD', 'https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset'],
+    ['Títulos y duraciones', 'almost-a-million-spotify-tracks, de Exgeds', BY4, 'https://huggingface.co/datasets/Exgeds/almost-a-million-spotify-tracks'],
+    ['Canciones de 1921 a 2020', 'Spotify Dataset, de Yamaç Eren Ay', 'CDLA-Sharing 1.0', 'https://www.kaggle.com/datasets/yamaerenay/spotify-dataset-19212020-600k-tracks'],
+    ['Nombres de los artistas', 'Wikidata, hecho por su comunidad', CC0, 'https://www.wikidata.org/'],
+  ]],
   ['Cantar', '', [
     ['Letras con sus tiempos', 'LRCLIB, hecho por su comunidad', '', 'https://lrclib.net/'],
     ['Grabaciones para cantar y sus melodías', 'UltraStar Deluxe. La licencia de cada canción sale al cantarla', 'Creative Commons', 'https://github.com/UltraStar-Deluxe/songs'],
