@@ -58,6 +58,14 @@ La app los muestra también en **Ajustes → Créditos** (`src/ui/CreditsSheet.j
 | Batería de rock y bombo | [MuldjordKit](https://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html), Lars Muldjord | CC BY 4.0 |
 | Ritmos de batería | [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google Magenta | CC BY 4.0 |
 | Rasgueos y arpegios | [GuitarSet](https://zenodo.org/records/3371780), Xi, Bittner, Pauwels, Ye y Bello | CC BY 4.0 |
+| Acordes de la mayoría de las canciones | [Chordonomicon](https://huggingface.co/datasets/ailsntua/Chordonomicon) ([artículo](https://arxiv.org/abs/2410.22046)), Kantarelis, Liolitsas, Thomas, Lyberatos, Dervakos y Stamou | CC BY-NC 4.0 |
+| Duración de los acordes | [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), Colin Raffel, «Learning-Based Methods for Comparing Sequences, with Applications to Audio-to-MIDI Alignment and Matching», tesis doctoral, 2016 | CC BY 4.0 |
+| Canciones medidas y contraste | [Hooktheory TheoryTab](https://github.com/chrisdonahue/sheetsage), reunido por Donahue, Thickstun y Liang ([artículo](https://arxiv.org/abs/2212.01884)) | CC BY-NC-SA 3.0 |
+| Análisis de acordes hechos a mano | [ChoCo](https://github.com/smashub/choco), de Berardinis, Meroño Peñuela, Poltronieri y Presutti, con los de McGill Billboard, Isophonics, Rolling Stone y uspop2002 | CC BY 4.0 |
+| Otras canciones en inglés | [melodyGPT-song-chords](https://huggingface.co/datasets/lluccardoner/melodyGPT-song-chords-text-1), lluccardoner | MIT |
+| Villancicos | Contrastados con [The Open Hymnal Project](https://openhymnal.org/) | dominio público |
+| Título, género, tempo, duración y popularidad | [spotifymusic_73countries](https://huggingface.co/datasets/VictorHu0602/spotifymusic_73countries) (Apache 2.0), [spotify-tracks-dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset) (BSD), [almost-a-million-spotify-tracks](https://huggingface.co/datasets/Exgeds/almost-a-million-spotify-tracks) (CC BY 4.0), [Spotify Dataset 1921-2020](https://www.kaggle.com/datasets/yamaerenay/spotify-dataset-19212020-600k-tracks) ([CDLA-Sharing 1.0](https://cdla.dev/sharing-1-0/)) | las indicadas |
+| Nombres de los artistas | [Wikidata](https://www.wikidata.org/) | CC0 |
 | Red que separa la voz | [Spleeter](https://github.com/deezer/spleeter), Deezer | código MIT |
 | Codificador MP3 | [Shine](https://github.com/toots/shine) (`scripts/voice/shine.tar.gz`, tal como se compila aquí) | LGPL 2.0 o posterior |
 | Letras con tiempos | [LRCLIB](https://lrclib.net/), se piden al cantar y se guardan solo en el dispositivo | — |
@@ -65,3 +73,5 @@ La app los muestra también en **Ajustes → Créditos** (`src/ui/CreditsSheet.j
 | Detección de tono | [Pitchy](https://github.com/ianprime0509/pitchy), Ian Johnson | MIT |
 | Tablaturas | [alphaTab](https://www.alphatab.net/), Daniel Kuschny y colaboradores | MPL 2.0 |
 | Tipografía de los títulos | [Fraunces](https://github.com/undercasetype/Fraunces), The Fraunces Project Authors | OFL 1.1 |
+
+De las colecciones de acordes solo se toman los nombres de los acordes y su duración, nunca la melodía, el arreglo ni la letra; se han pasado al formato de la app y contrastado entre sí. **Chordonomicon y Hooktheory no permiten un uso comercial**, y Hooktheory (CC BY-NC-SA 3.0) y Spotify Dataset 1921-2020 (CDLA-Sharing 1.0) piden compartir lo derivado con su misma licencia: `assets/data/library` se comparte en esas condiciones y la app no puede venderse con ella dentro.
