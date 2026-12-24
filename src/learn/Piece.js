@@ -1,10 +1,14 @@
 /**
- * @file PianoPiece.js
- * @description Una pieza para aprender al piano: sus notas, con la mano que las toca, y las frases en que se
- * parte. Puede salir de una lección, de los acordes de una canción, de una melodía o de un archivo MIDI. Los
- * tiempos van en segundos a la velocidad original. Son funciones puras.
+ * @file Piece.js
+ * @description Una pieza para aprender: sus notas y las frases en que se parte. Puede ser para piano (con la mano
+ * que toca cada una), para cantar o para guitarra y ukelele (cada «nota» es un rasgueo). Sale de una lección, de los
+ * acordes de una canción, de una melodía o de un archivo. Los tiempos van en segundos a la velocidad original. Son
+ * funciones puras.
  */
-import { parseChord } from '../tools/chord/ChordTheory.js';
+import { suggestPattern } from '../playalong/PlayAlongModel.js';
+import { suggestCapo } from '../tools/chord/CapoAdvisor.js';
+import { ChordSvgRenderer } from '../tools/chord/ChordSvgRenderer.js';
+import { chordPitches, parseChord, transposeChordName } from '../tools/chord/ChordTheory.js';
 
 export const LOWEST = 21;
 export const HIGHEST = 108;
@@ -53,13 +57,13 @@ function finish(piece) {
     .map((note, id) => ({ ...note, id }));
   if (!notes.length) throw new Error('No hay notas que tocar.');
   const length = Math.max(...notes.map(note => note.at + note.length));
-  const made = { bars: [], tempo: null, beatsPerBar: null, artist: '', ...piece, notes, length };
+  const made = { kind: 'piano', bars: [], tempo: null, beatsPerBar: null, artist: '', lines: [], backing: [], ...piece, notes, length };
   made.hands = ['R', 'L'].filter(hand => notes.some(note => note.hand === hand));
   made.phrases = phrasesOf(made);
   return made;
 }
 
-/** @param {object} lesson una de `PianoLessons.js` */
+/** @param {object} lesson una de `Lessons.js` */
 export function fromLesson(lesson) {
   const beat = 60 / lesson.tempo; const right = readHand(lesson.right); const left = lesson.left ? readHand(lesson.left) : null;
   const put = (hand, list) => list.map(({ at, length, midi }) => ({ at: at * beat, length: length * beat, midi, hand }));
@@ -86,23 +90,117 @@ export function voiceChord(name, before = null) {
   return { left: [48 + (chord.bassPc ?? chord.rootPc)], right: best.notes };
 }
 
-/**
- * Los acordes de una canción, con lo que dura cada uno en ella.
- * @param {object} song @param {object} model el de `measuredModel(song)`
- */
-export function fromChords(song, model) {
-  const bar = model.meter.cellsPerBar * model.cellSeconds; const notes = []; let before = null;
-  for (const { index, slots } of model.bars) for (const { chord, startCell, endCell } of slots) {
-    const voiced = chord ? voiceChord(chord, before) : null; if (!voiced) continue;
-    before = voiced.right;
-    const at = index * bar + startCell * model.cellSeconds; const length = (endCell - startCell) * model.cellSeconds;
-    for (const hand of ['left', 'right']) for (const midi of voiced[hand]) notes.push({ at, length, midi, hand: hand === 'left' ? 'L' : 'R', chord });
+/** Los cambios de acorde de una canción, con su momento. `each`: también al empezar cada compás. */
+function changesOf(model, { each = true } = {}) {
+  const cell = model.cellSeconds; const perBar = model.meter.cellsPerBar; const found = [];
+  for (const { index, slots } of model.bars) for (const { chord, startCell, endCell, held } of slots) {
+    if (!chord || !parseChord(chord)) continue;
+    const last = found.at(-1); const from = index * perBar + startCell; const cells = endCell - startCell;
+    if (!each && last && held && last.chord === chord && last.from + last.cells === from) { last.cells += cells; continue; }
+    found.push({ chord, from, cells, at: from * cell, length: cells * cell, inBar: startCell });
   }
-  return finish({ id: `chords:${song.title}|${song.artist || ''}`, title: song.title, artist: song.artist || '', tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar), notes });
+  return found;
 }
 
-/** Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en la derecha, en el centro del teclado. */
-export function fromMelody({ id, title, artist, notes: melody }) {
+/** Lo que tienen en común todas las piezas que salen de la hoja de una canción. */
+function frameOf(song, model, kind, level) {
+  const bar = model.meter.cellsPerBar * model.cellSeconds;
+  return {
+    id: `${kind === 'piano' ? 'chords' : kind}:${song.title}|${song.artist || ''}${level === 'normal' ? '' : `:${level}`}`, kind, level, title: song.title, artist: song.artist || '',
+    tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar),
+    lines: model.lyricLines.map(({ text, startBar, endBar }) => ({ text, at: startBar * bar, to: endBar * bar })),
+  };
+}
+
+/** Los acordes tocados por el piano, para acompañar a quien canta o rasguea. */
+function backingOf(model) {
+  let before = null;
+  return changesOf(model).flatMap(({ chord, at, length }) => { const voiced = voiceChord(chord, before); before = voiced.right; return [...voiced.left, ...voiced.right].map(midi => ({ at, length, midi })); });
+}
+
+/** Golpes de la derecha en un compás, en corcheas: lo bastante movido para que suene a canción. */
+const COMPING = { simple: [0, 3, 6], triple: [0, 2, 4], compound: [0, 2, 3, 5] };
+
+/**
+ * Los acordes de una canción al piano. Fácil: una mano y acordes de tres notas. Normal: el bajo en la izquierda y el
+ * acorde entero en la derecha. Difícil: la izquierda en arpegio y la derecha con ritmo.
+ * @param {object} song @param {object} model el de `measuredModel(song)` @param {'easy'|'normal'|'hard'} [level]
+ */
+export function fromChords(song, model, level = 'normal') {
+  const notes = []; let before = null; const { cellSeconds: cell, meter } = model;
+  for (const { chord: written, at, length, cells, inBar } of changesOf(model)) {
+    const chord = level === 'easy' ? ChordSvgRenderer.simplifyChord(written) : written; const { left, right } = voiceChord(chord, before); before = right;
+    const put = (hand, midi, from, lasts) => notes.push({ at: from, length: lasts, midi, hand, chord });
+    if (level !== 'easy') { if (level === 'normal') put('L', left[0], at, length); }
+    if (level !== 'hard') { right.forEach(midi => put('R', midi, at, length)); continue; }
+    const { intervals, bassPc } = parseChord(chord); const root = left[0] - 12; const fifth = bassPc === null && intervals.includes(7) ? 7 : 12;
+    // A mucha velocidad, corcheas en la izquierda no hay quien las toque.
+    const step = cell < .19 ? 2 : 1; const shape = [0, fifth, 12, fifth];
+    for (let i = 0; i < cells; i += step) put('L', root + shape[(i / step) % 4], at + i * cell, step * cell);
+    const hits = (COMPING[meter.family] || COMPING.simple).map(hit => hit - inBar).filter(hit => hit > 0 && hit < cells); hits.unshift(0);
+    hits.forEach((hit, i) => { const next = hits[i + 1] ?? cells; right.forEach(midi => put('R', midi, at + hit * cell, (next - hit) * cell)); });
+  }
+  return finish({ ...frameOf(song, model, 'piano', level), notes, fewestBars: level === 'hard' ? 2 : 1 });
+}
+
+/** Tocar o cantar con la guitarra: los acordes van numerados desde aquí para poder tratarlos como notas. */
+const FIRST_CHORD = 24;
+
+/**
+ * Los acordes de una canción con la guitarra o el ukelele. Fácil: acordes sencillos, con la cejilla que mejor viene, y
+ * un golpe por compás. Normal: los acordes de la canción, un golpe en cada cambio. Difícil: con su rasgueo.
+ * @param {'guitar'|'ukulele'} instrument
+ */
+export function fromStrums(song, model, instrument, level = 'normal') {
+  const changes = changesOf(model).map(change => ({ ...change, chord: level === 'easy' ? ChordSvgRenderer.simplifyChord(change.chord) : change.chord }));
+  if (!changes.length) throw new Error('No hay notas que tocar.');
+  const names = [...new Set(changes.map(({ chord }) => chord))];
+  const fret = level === 'easy' ? suggestCapo(changes.map(({ chord }) => chord), { instrument })?.fret || 0 : instrument === 'guitar' ? Math.max(0, Math.min(7, Number(song.capo) || 0)) : 0;
+  const chords = names.map(sounding => { const shape = transposeChordName(sounding, -fret); const [voicing] = ChordSvgRenderer.getVoicings(shape, instrument); return { sounding, shape, pitches: voicing ? chordPitches(voicing, instrument).map(midi => midi + fret).sort((a, b) => a - b) : parseChord(sounding).pitches.map(pitch => 60 + pitch) }; });
+  const pattern = suggestPattern(model.meter, model.tempo, song).cells; const { cellSeconds: cell } = model; const notes = [];
+  for (const { chord, at, length, cells, inBar } of changes) {
+    const midi = FIRST_CHORD + names.indexOf(chord) % 84; const put = (from, lasts, stroke) => notes.push({ at: from, length: lasts, midi, hand: 'R', chord, label: chords[names.indexOf(chord)].shape, stroke });
+    if (level !== 'hard') { put(at, length, 'D'); continue; }
+    const hits = [0]; for (let i = 1; i < cells; i += 1) if (/[DUBT]/.test(pattern[(inBar + i) % pattern.length] || '.')) hits.push(i);
+    hits.forEach((hit, i) => put(at + hit * cell, ((hits[i + 1] ?? cells) - hit) * cell, pattern[(inBar + hit) % pattern.length] === 'U' ? 'U' : 'D'));
+  }
+  return finish({ ...frameOf(song, model, instrument, level), notes, chords, capo: fret, backing: backingOf(model), fewestBars: 2 });
+}
+
+/**
+ * Una segunda voz para las canciones de las que no se conoce la melodía: notas largas, siempre del acorde que suena
+ * y lo más cerca posible de la anterior.
+ */
+export function fromHarmony(song, model) {
+  let last = 64; const notes = [];
+  for (const { chord, at, length } of changesOf(model)) {
+    const { pitches } = parseChord(chord); let best = null;
+    for (let midi = 57; midi <= 72; midi += 1) if (pitches.slice(0, 3).includes(midi % 12)) { const cost = Math.abs(midi - last) + Math.abs(midi - 64) * .15; if (!best || cost < best.cost) best = { midi, cost }; }
+    last = best.midi; notes.push({ at, length: length * .92, midi: last, hand: 'R', chord });
+  }
+  const frame = frameOf(song, model, 'voice', 'normal');
+  return finish({ ...frame, id: `harmony:${song.title}|${song.artist || ''}`, notes, backing: backingOf(model) });
+}
+
+/** La misma pieza con menos notas: la más aguda de la derecha y la más grave de la izquierda, sin carreras. */
+export function simplify(piece, { closest = .24 } = {}) {
+  const notes = [];
+  for (const hand of piece.hands) {
+    let last = null;
+    for (const step of stepsOf(piece.notes.filter(note => note.hand === hand))) {
+      const note = hand === 'R' ? step.notes.at(-1) : step.notes[0];
+      if (last && note.at - last.at < closest) { last.length = Math.max(last.length, note.at + note.length - last.at); continue; }
+      last = { ...note }; notes.push(last);
+    }
+  }
+  return finish({ ...piece, id: `${piece.id}:easy`, level: 'easy', notes });
+}
+
+/**
+ * Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en el centro del teclado.
+ * @param {{kind?: 'piano'|'voice'}} [options]
+ */
+export function fromMelody({ id, title, artist, notes: melody }, { kind = 'piano' } = {}) {
   const sung = melody.filter(note => !note.isInterlude); if (!sung.length) throw new Error('No hay notas que tocar.');
   const start = sung[0].startTime; const middle = [...sung].sort((a, b) => a.midi - b.midi)[sung.length >> 1].midi;
   const shift = 12 * Math.round((67 - middle) / 12);
@@ -113,7 +211,7 @@ export function fromMelody({ id, title, artist, notes: melody }) {
     end = note.startTime + note.duration;
     return { at: (note.startTime - start - skipped) / 1000, length: note.duration / 1000, midi: note.midi + shift, hand: 'R' };
   });
-  return finish({ id: `melody:${id}`, title, artist, notes });
+  return finish({ id: `${kind === 'voice' ? 'sung' : 'melody'}:${id}`, kind, title, artist, notes });
 }
 
 /** Qué pistas son de piano y qué mano toca cada una. */
@@ -162,13 +260,13 @@ export function stepsOf(notes) {
 const FEW = 3; const ENOUGH = 6; const MANY = 14;
 
 /** Parte la pieza en trozos que se puedan aprender de una sentada: por compases si se conocen; si no, por las pausas. */
-export function phrasesOf({ notes, bars, length }) {
+export function phrasesOf({ notes, bars, length, fewestBars = 1 }) {
   const steps = stepsOf(notes); const cuts = [0];
   if (bars.length > 1) {
     let inside = 0; let taken = 0;
     bars.forEach((start, i) => {
       const end = bars[i + 1] ?? Infinity; const count = steps.filter(step => step.at >= start - .01 && step.at < end - .01).length;
-      if (taken && (inside >= ENOUGH || taken >= 4 || inside + count > MANY)) { cuts.push(start); inside = 0; taken = 0; }
+      if (taken >= fewestBars && (inside >= ENOUGH || taken >= 4 || inside + count > MANY)) { cuts.push(start); inside = 0; taken = 0; }
       inside += count; taken += 1;
     });
   } else {
@@ -193,7 +291,7 @@ export function phrasesOf({ notes, bars, length }) {
 export const notesIn = (piece, { from, to }, hands = 'RL') => piece.notes.filter(note => note.at >= from - .01 && note.at < to - .01 && hands.includes(note.hand));
 
 /** Dos frases con la misma huella se tocan igual: solo hay que aprenderse una. */
-export const printOf = (piece, phrase) => notesIn(piece, phrase).map(note => `${Math.round((note.at - phrase.from) * 12)}:${note.midi}${note.hand}`).join(' ');
+export const printOf = (piece, phrase) => notesIn(piece, phrase).map(note => `${Math.round((note.at - phrase.from) * 12)}:${note.midi}${note.hand}${note.stroke === 'U' ? 'u' : ''}`).join(' ');
 
 /** El trozo de teclado que hace falta: empieza en Do o en Fa, acaba en Mi o en Si, y tiene diez blancas como poco. */
 export function keysFor(notes) {

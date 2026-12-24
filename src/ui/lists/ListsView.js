@@ -17,6 +17,7 @@ import { escapeHTML } from '../../utils/sanitize.js';
 import { openAddSong } from '../songs/AddSong.js';
 import { optionsButton, SongList } from '../songs/SongList.js';
 import { openAddToSetlist, openNewSetlist } from './SetlistSheets.js';
+import { KeepBar } from './KeepBar.js';
 import { SetlistPage } from './SetlistPage.js';
 import { countAndTime } from './setlistText.js';
 
@@ -95,7 +96,9 @@ export class ListsView extends PlacedView {
     this.page.innerHTML = `
       ${this.head(name, all.length ? `${number(all.length)} ${all.length === 1 ? 'canción' : 'canciones'}` : '', place.list === 'own' ? `<button type="button" class="icon-button" data-add aria-haspopup="dialog" aria-label="Añadir una canción">${glyph('plus', 24)}</button>` : '')}
       ${all.length > MANY ? `<div class="search-field is-plain">${glyph('search', 22)}<input type="search" id="libSearchInput" aria-label="Buscar en ${name}" placeholder="Buscar en ${name}" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false"></div>` : ''}
+      <div data-keep-bar></div>
       <div class="found-list"></div>`;
+    if (all.length) this.keep = new KeepBar(this.page.querySelector('[data-keep-bar]'), place.list, () => LISTS[place.list].songs());
     this.list = new SongList(this.page.querySelector('.found-list'), place.list === 'own' ? { side: optionsButton(song => this.openOptions(song)) } : {});
     if (this.isEmpty) {
       this.list.empty(empty);
@@ -115,6 +118,7 @@ export class ListsView extends PlacedView {
   }
 
   closePage() {
+    this.keep?.destroy(); this.keep = null;
     this.list?.destroy(); this.list = null; this.setlist?.destroy(); this.setlist = null; this.waiting = false; this.isEmpty = false;
     super.closePage();
   }

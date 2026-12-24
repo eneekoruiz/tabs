@@ -1,4 +1,5 @@
 import { parseVocalReference } from '../audio/VocalReference.js';
+import { readPacked } from './Packed.js';
 const normalize = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let pendingIndex;
 export async function getPublicVocalReferences() {
@@ -16,9 +17,7 @@ export async function findPublicVocalReferences(song) {
 }
 export async function loadPublicVocalReference(ref) {
   if (!/^[a-f0-9]{40}$/.test(ref.id)) throw new Error('Referencia desconocida.');
-  const response = await fetch(new URL('../../assets/data/vocal-references/' + ref.id + '.json', import.meta.url));
-  if (!response.ok) throw new Error('No se pudo cargar esta melodía.');
-  const text = await response.text(), parsed = parseVocalReference(text);
+  const text = JSON.stringify(await readPacked(new URL('../../assets/data/vocal-references/' + ref.id + '.json', import.meta.url)).catch(() => { throw new Error('No se pudo cargar esta melodía.'); })), parsed = parseVocalReference(text);
   if (normalize(parsed.title) !== normalize(ref.title) || normalize(parsed.artist) !== normalize(ref.artist)) throw new Error('La identidad de la melodía no coincide.');
   return new File([text], ref.title + '-reference.json', { type: 'application/json' });
 }

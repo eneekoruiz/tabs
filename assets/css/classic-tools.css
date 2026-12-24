@@ -1,0 +1,84 @@
+/*
+ * Las herramientas de `ClassicTools.js` con el aspecto del resto: sin tarjeta dentro de tarjeta, con los mismos botones
+ * y las mismas casillas. Va con !important porque sus hojas antiguas también lo usan.
+ */
+
+.inline-tool-host { --field: 1.5px solid var(--tc-ink); color: var(--tc-ink); }
+.inline-tool-host [hidden] { display: none !important; }
+
+/* ---------- La caja ---------- */
+
+.inline-tool-host :is(.tool-modal-overlay, .vocal-coach-modal-overlay, .transcriber-modal-overlay, .modal-stems-backdrop, .modal-smartband-backdrop, .modal-pedalboard-backdrop, .modal-stage-backdrop) { position: static !important; display: block !important; width: auto !important; height: auto !important; padding: 0 !important; background: none !important; opacity: 1 !important; animation: none !important; backdrop-filter: none !important; }
+
+.inline-tool-host :is(.tool-modal-dialog, .vocal-coach-container-card, .transcriber-modal-card, .modal-stems-card, .modal-smartband-card, .modal-pedalboard-card, .modal-stage-card) { width: 100% !important; max-width: 720px !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--tc-ink) !important; animation: none !important; }
+
+.inline-tool-host :is(.tool-panoramic-layout, .tool-panoramic-main, .tool-panoramic-side, .stems-modal-body, .smartband-modal-body, .stage-body, .smartband-section-card, .stage-section-card, .auto-tuner-card, .tuner-main-box, .tuner-side-info-card, .capo-selector-box, .dict-control-panel, .dict-preview-card, .ear-guide-card, .metronome-side-controls, .metronome-stepper-row, .capo-table-wrapper, .smartband-mixer-row, .band-tempo-box, .band-channel-box, .pedalboard-input-bar, .pedalboard-presets-bar, .vocal-control-bar, .vocal-target-selector-bar, .vocal-coach-advice-box, .dict-svg-viewport, .smart-tone-status-pill, .ear-score-badge, .stems-console-wrapper, .stems-transport-bar) { min-width: 0; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; }
+
+.inline-tool-host :is(.tool-panoramic-layout, .stems-modal-body, .smartband-modal-body, .stage-body) { display: block !important; padding: 0 !important; overflow: visible !important; }
+.inline-tool-host :is(.tool-panoramic-main, .tool-panoramic-side, .smartband-section-card, .stage-section-card, .auto-tuner-card, .pedalboard-input-bar, .band-tempo-box, .band-channel-box) { padding: 10px 0 !important; }
+
+/* ---------- Letra ---------- */
+
+.inline-tool-host :is(h2, h3, h4, .section-title) { margin: 0 0 8px !important; color: var(--tc-ink) !important; font: 600 1.16rem/1.3 var(--tc-serif) !important; letter-spacing: -.01em !important; text-transform: none !important; }
+.inline-tool-host :is(.metro-param-label, .hud-label, .target-label, .quick-lbl, .presets-label, .meter-label, .channel-name, .tempo-name, .capo-result-badge, .metric-name, .advice-title, .knob-label, label) { color: var(--tc-ink-2) !important; font: 500 .92rem/1.4 var(--tc-sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.inline-tool-host :is(p, li, .string-badge-num, .string-freq-label, .chord-sub, .tuner-freq-badge, .hud-freq-sub, .cents-labels, .meter-scale-labels, .metronome-bpm-label) { color: var(--tc-ink-2) !important; font-family: var(--tc-sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.inline-tool-host :is(.metronome-bpm-big, .tuner-note-huge, .hud-main-note, .dict-chord-title-big, .capo-result-fret-big) { color: var(--tc-ink) !important; font-family: var(--tc-serif) !important; font-weight: 600 !important; letter-spacing: -.02em !important; text-shadow: none !important; }
+.inline-tool-host .metronome-tempo-name { color: var(--tc-ink-2) !important; font: 500 1rem/1.4 var(--tc-sans) !important; }
+.inline-tool-host :is(.tool-badge-studio, .advice-avatar, .style-icon, .stem-icon, .stems-upload-icon, .ear-play-icon, .mic-icon, .smart-tone-icon, .song-ref-badge, .mic-dot, .rec-pulsing-dot, .tuner-ref-freq-pill) { display: none !important; }
+
+/* ---------- Botones ---------- */
+
+.inline-tool-host button:not(.pedal-footswitch, .tuner-string-card, .circle-key-sector), .inline-tool-host :is(.btn-transcriber-upload, .chord-chip) {
+  display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 44px !important; min-height: 44px !important; padding: 6px 14px !important;
+  border: var(--field) !important; border-radius: 10px !important; background: none !important; box-shadow: none !important; color: var(--tc-ink) !important;
+  font: 600 .96rem/1.25 var(--tc-sans) !important; letter-spacing: 0 !important; text-align: center; text-transform: none !important; text-shadow: none !important; white-space: normal !important; transform: none !important; animation: none !important;
+}
+.inline-tool-host button:not(.pedal-footswitch, .tuner-string-card) * { color: inherit !important; }
+.inline-tool-host :is(.btn-metronome-main, .btn-toggle-mic-main, .btn-dict-audition, .btn-vocal-mic-toggle, .btn-play-ear-chord, .btn-transcriber-rec, .btn-transcribe-load, .btn-stems-select-file, .btn-stems-play-pause, .btn-smartband-play, #btnToggleSmartBand, .btn-pedalboard-toggle-input, .btn-stage-action.primary),
+.inline-tool-host button:not(.pedal-footswitch, .tuner-string-card):is(.active, [aria-pressed="true"], [aria-selected="true"]), .inline-tool-host .chord-chip.active { background: var(--tc-ink) !important; color: var(--tc-card) !important; }
+.inline-tool-host button:disabled { opacity: .5; }
+.inline-tool-host :is(.metronome-action-cluster, .vocal-control-bar, .transcriber-action-bar, .stems-upload-actions, .transcription-export-bar, .metro-pill-grid, .dict-pill-grid, .dict-inst-selector, .vocal-mode-pills, .target-notes-row, .ear-difficulty-selector, .quick-progressions-row, .pedalboard-presets-bar, .chords-chips-row, .midi-select-row, .tuner-mode-switcher) { display: flex !important; flex-flow: row wrap !important; gap: 8px !important; align-items: center; margin: 6px 0 14px !important; padding: 0 !important; overflow: visible !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+.inline-tool-host :is(.metronome-action-cluster, .vocal-control-bar, .transcriber-action-bar, .stems-upload-actions, .tuner-mode-switcher, .dict-inst-selector, .ear-difficulty-selector) > * { flex: 1 1 auto; }
+.inline-tool-host .quick-lbl, .inline-tool-host .presets-label { flex-basis: 100%; }
+.inline-tool-host .chord-chip { flex-direction: column; gap: 0 !important; }
+.inline-tool-host .chord-chip * { color: inherit !important; font-family: var(--tc-sans) !important; }
+
+/* ---------- Casillas y deslizadores ---------- */
+
+.inline-tool-host :is(select, input[type="number"], input[type="text"]) { width: 100%; min-width: 0 !important; max-width: 100% !important; min-height: 46px !important; padding: 0 12px !important; border: var(--field) !important; border-radius: 10px !important; background: var(--tc-card) !important; box-shadow: none !important; color: var(--tc-ink) !important; font: 400 1rem/1.3 var(--tc-sans) !important; }
+.inline-tool-host input[type="range"] { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--tc-ink); }
+.inline-tool-host .dict-essential-selects { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px !important; }
+.inline-tool-host label.dict-essential-selects { display: block !important; }
+
+/* ---------- Cada una ---------- */
+
+.inline-tool-host .metronome-visual-bpm-box { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.inline-tool-host .metronome-stepper-row { display: flex !important; gap: 6px !important; align-items: center; }
+.inline-tool-host .metronome-stepper-row button { padding: 0 8px !important; }
+.inline-tool-host .auto-tuner-card { width: 100% !important; max-width: none !important; }
+.inline-tool-host .tuner-status-pill { border: 0 !important; background: none !important; color: var(--tc-ink-2) !important; font: 500 .96rem/1.4 var(--tc-sans) !important; }
+.inline-tool-host .tuner-string-card { min-height: 56px; border: 0 !important; border-bottom: 1px solid var(--tc-line-strong) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--tc-ink) !important; }
+.inline-tool-host .string-note-big { color: var(--tc-ink) !important; font: 600 1.5rem/1.2 var(--tc-serif) !important; }
+.inline-tool-host .string-action-btn { border: 0 !important; background: none !important; color: var(--tc-ink) !important; font: 600 .92rem/1.3 var(--tc-sans) !important; }
+.inline-tool-host .dict-svg-viewport { display: flex; justify-content: center; }
+.inline-tool-host .capo-result-card { margin-top: 8px; padding: 16px 18px !important; border: var(--field) !important; border-radius: 10px !important; background: var(--tc-card) !important; box-shadow: none !important; text-align: left !important; }
+.inline-tool-host .capo-result-card :is(.capo-result-badge, .capo-result-fret-big) { display: block !important; padding: 0 !important; background: none !important; border: 0 !important; }
+.inline-tool-host .ear-score-strip { display: flex !important; flex-wrap: wrap; gap: 6px 22px !important; align-items: center; padding: 0 !important; border: 0 !important; background: none !important; }
+.inline-tool-host .ear-score-badge { display: flex !important; gap: 6px !important; align-items: baseline; padding: 0 !important; }
+.inline-tool-host .ear-difficulty-selector { flex: 1 1 100%; }
+.inline-tool-host .btn-play-ear-chord { width: 100% !important; min-height: 60px !important; }
+.inline-tool-host .ear-status-box { min-height: 0 !important; margin: 8px 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--tc-ink-2) !important; font: 400 .96rem/1.4 var(--tc-sans) !important; }
+.inline-tool-host .ear-answers-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+.inline-tool-host .ear-answers-grid button { width: 100% !important; min-height: 64px !important; flex-direction: column; gap: 2px !important; }
+.inline-tool-host .stems-upload-zone { padding: 22px 16px !important; border: 1.5px dashed var(--tc-line-strong) !important; border-radius: 10px !important; background: none !important; box-shadow: none !important; }
+.inline-tool-host :is(.pitch-lane-viewport, .transcriber-wave-viewport) { margin: 0 0 12px !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; }
+.inline-tool-host .vocal-hud-card { padding: 10px 0 !important; border: 0 !important; border-top: 1px solid var(--tc-line) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.inline-tool-host .stage-add-form { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px 12px !important; align-items: end; }
+.inline-tool-host .stage-add-form button { grid-column: 1 / -1; }
+.inline-tool-host .mappings-table-wrapper { overflow-x: auto; }
+.inline-tool-host .tempo-header { display: flex; justify-content: space-between; }
+.inline-tool-host .tempo-val { color: var(--tc-ink) !important; font: 600 1.1rem/1.4 var(--tc-serif) !important; }
+.inline-tool-host .app-disclosure { margin: 14px 0 0 !important; border: 0 !important; border-top: 1px solid var(--tc-line-strong) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.inline-tool-host .app-disclosure > summary { min-height: 48px; padding: 12px 0 !important; color: var(--tc-ink) !important; font: 600 1rem/1.4 var(--tc-sans) !important; }
+.inline-tool-host .chord-chip.active * { color: var(--tc-card) !important; }
+.inline-tool-host .smartband-modal-body .band-tempo-box { background: none !important; }

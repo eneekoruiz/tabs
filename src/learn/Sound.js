@@ -1,24 +1,24 @@
-/** El piano grabado de la banda, para tocarlo desde la pantalla, oír un ejemplo o acompañar con la otra mano. */
+/** Los instrumentos grabados de la banda, para tocar desde la pantalla, oír un ejemplo o llevar el acompañamiento. */
 import { BandKit, loadBandData } from '../audio/band/BandKit.js';
 import { toolAudio } from '../audio/ToolAudio.js';
 
-export class PianoSound {
+export class LearnSound {
   constructor() { this.voices = new Set(); this.kit = null; }
 
   /** Dentro del toque: Safari solo deja sonar lo que empieza en uno. */
   wake() { this.context = toolAudio(); return this.context; }
 
   /** Las grabaciones se bajan una vez. Sin ellas se puede tocar igual, con un sonido más simple. */
-  load() {
-    this.loading ||= (async () => { const kit = new BandKit(this.context, await loadBandData()); await kit.load(['piano']); this.kit = kit; })().catch(error => { this.loading = null; throw error; });
-    return this.loading;
+  async load(names = ['piano']) {
+    this.making ||= loadBandData().then(data => new BandKit(this.context, data)).catch(error => { this.making = null; throw error; });
+    const kit = await this.making; await kit.load(names); this.kit = kit;
   }
 
   /** @param {number} midi @param {{length?: number, velocity?: number}} [options] @returns {() => void} la suelta */
-  note(midi, { length = 0, velocity = 84 } = {}) {
+  note(midi, { length = 0, velocity = 84, instrument = 'piano', after = 0 } = {}) {
     const { context } = this; if (!context) return () => {};
-    const now = context.currentTime; const gain = context.createGain(); gain.connect(context.destination);
-    const loud = (velocity / 100) ** 1.4; const zone = this.kit?.note('piano', midi, velocity); let source;
+    const now = context.currentTime + after; const gain = context.createGain(); gain.connect(context.destination);
+    const loud = (velocity / 100) ** 1.4; const zone = this.kit?.note(instrument, midi, velocity); let source;
     if (zone) {
       source = context.createBufferSource(); source.buffer = zone.buffer; source.playbackRate.value = zone.rate;
       gain.gain.setValueAtTime(loud * .9, now); source.connect(gain); source.start(now, zone.offset, zone.duration);
@@ -28,9 +28,14 @@ export class PianoSound {
       source.connect(gain); source.start(now); source.stop(now + 1.7);
     }
     const voice = { source, gain }; this.voices.add(voice); source.onended = () => { this.voices.delete(voice); gain.disconnect(); };
-    const release = (at = context.currentTime) => { try { gain.gain.setTargetAtTime(0, at, .09); source.stop(at + .6); } catch { /* ya había terminado */ } };
+    const release = (at = Math.max(now, context.currentTime)) => { try { gain.gain.setTargetAtTime(0, at, .09); source.stop(at + .6); } catch { /* ya había terminado */ } };
     if (length) release(now + length);
     return () => release();
+  }
+
+  /** Un rasgueo: las cuerdas, una detrás de otra, hacia abajo o hacia arriba. */
+  strum(pitches, { length = 1.2, stroke = 'D', velocity = 84, instrument = 'steel' } = {}) {
+    (stroke === 'U' ? [...pitches].reverse().slice(0, 4) : pitches).forEach((midi, i) => this.note(midi, { length, velocity: stroke === 'U' ? velocity - 14 : velocity, instrument, after: i * .011 }));
   }
 
   click(isStrong) {
@@ -43,4 +48,4 @@ export class PianoSound {
   hush() { for (const { source, gain } of this.voices) try { gain.gain.setTargetAtTime(0, this.context.currentTime, .03); source.stop(this.context.currentTime + .2); } catch { /* ya había terminado */ } this.voices.clear(); }
 }
 
-export const pianoSound = new PianoSound();
+export const learnSound = new LearnSound();

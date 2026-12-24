@@ -47,7 +47,7 @@ jobs:
           npm run test:song
           npm run test:band
           npm run test:voice
-          npm run test:piano
+          npm run test:learn
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium

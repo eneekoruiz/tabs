@@ -36,7 +36,7 @@ test.describe('La app sin conexión', () => {
 
     await context.setOffline(true);
     await page.reload();
-    const host = await openTool(page, 'piano');
+    const host = await openTool(page, 'learn');
     await host.locator('[data-lesson="oda-a-la-alegria"]').click();
     await page.locator('[data-mode="listen"]').click();
     await expect(page.locator('.piano-hint')).toHaveText('Escucha', { timeout: 20_000 });
@@ -44,7 +44,7 @@ test.describe('La app sin conexión', () => {
 
   test('se abre sin conexión aunque se entrara un momento, con el cancionero a medias', async ({ page, context }) => {
     await blockInternet(page);
-    await page.route('**/assets/data/library/0*.json*', route => route.abort());
+    await page.route('**/assets/data/library/0*.bin*', route => route.abort());
     await page.goto('/');
     await saved(page, 'app');
     await context.setOffline(true);
@@ -56,13 +56,13 @@ test.describe('La app sin conexión', () => {
 
   test('si se corta la descarga, sigue donde lo dejó sin volver a bajar lo que ya tiene', async ({ page, context }) => {
     const asked = []; let isCut = true;
-    context.on('request', request => { const { pathname } = new URL(request.url()); if (request.serviceWorker() && /\/library\/\d+\.json$/.test(pathname)) asked.push(pathname); });
-    await context.route(/\/library\/\d+\.json/, route => (isCut && asked.length > 60 ? route.abort() : route.continue()));
+    context.on('request', request => { const { pathname } = new URL(request.url()); if (request.serviceWorker() && /\/library\/\d+\.bin$/.test(pathname)) asked.push(pathname); });
+    await context.route(/\/library\/\d+\.bin/, route => (isCut && asked.length > 60 ? route.abort() : route.continue()));
     await blockInternet(page);
     await page.goto('/');
     await expect.poll(async () => { const { saved: has, bytes } = (await packs(page)).cancionero; return has > 0 && has < bytes && asked.length > 60; }, { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(500);
-    const before = await page.evaluate(async () => (await (await caches.open('tabs-chords')).keys()).map(({ url }) => new URL(url).pathname).filter(path => /\/library\/\d+\.json$/.test(path)));
+    const before = await page.evaluate(async () => (await (await caches.open('tabs-chords')).keys()).map(({ url }) => new URL(url).pathname).filter(path => /\/library\/\d+\.bin$/.test(path)));
     isCut = false; asked.length = 0;
     await page.reload();
     await saved(page, 'cancionero');
@@ -70,7 +70,7 @@ test.describe('La app sin conexión', () => {
   });
 
   test('lo que se guardó con la versión anterior no se vuelve a bajar', async ({ page, context }) => {
-    const songs = []; context.on('request', request => { if (request.serviceWorker() && /\/library\/\d+\.json/.test(request.url())) songs.push(request.url()); });
+    const songs = []; context.on('request', request => { if (request.serviceWorker() && /\/library\/\d+\.bin/.test(request.url())) songs.push(request.url()); });
     // El almacén tal como lo dejaba la versión de antes: un nombre con su número y las direcciones sin versión.
     await page.route('**/src/mainV2.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await blockInternet(page);

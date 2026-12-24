@@ -17,6 +17,7 @@ import { openSong, savedSong, showSong } from '../OpenSong.js';
 import { toggleRow } from '../Controls.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { openAddSong } from './AddSong.js';
+import { KeepBar } from '../lists/KeepBar.js';
 import { KaraokeList } from './KaraokeList.js';
 import { RecentSearches } from './RecentSearches.js';
 import { CHIPS, hiddenFilters, isFiltering, NO_FILTERS, openFilters, readWishes } from './SongFilters.js';
@@ -233,6 +234,7 @@ export class SongsView extends PlacedView {
   // ---------- Pantallas de dentro ----------
 
   openPage(place) {
+    this.keep?.destroy(); this.keep = null;
     this.pageList?.destroy(); this.pageList = null;
     if (place.karaoke) { this.pageList = new KaraokeList(this.page, this.head('Para cantar', 'Aquí la app ya trae la música o la melodía. En las demás canciones elige «Cantar» y la toca la banda.')); return; }
     if (!this.isReady) { this.page.innerHTML = `${this.head('Un momento')}<p class="list-wait">Abriendo la biblioteca…</p>`; return; }
@@ -243,13 +245,17 @@ export class SongsView extends PlacedView {
   }
 
   closePage() {
+    this.keep?.destroy(); this.keep = null;
     this.pageList?.destroy(); this.pageList = null; this.letter = '';
     super.closePage();
   }
 
+  keepBar(id, list) { this.keep = new KeepBar(this.page.querySelector('[data-keep-bar]'), id, list); }
+
   openList(id) {
     const list = SONG_LISTS.find(other => other.id === id);
-    this.page.innerHTML = `${this.head(list.name, `${list.about} ${plural(listSongs(id).total, 'canción', 'canciones')}.`)}<div class="found-list"></div>`;
+    this.page.innerHTML = `${this.head(list.name, `${list.about} ${plural(listSongs(id).total, 'canción', 'canciones')}.`)}<div data-keep-bar></div><div class="found-list"></div>`;
+    this.keepBar(`list-${id}`, () => listSongs(id, 200).songs);
     this.pageList = new SongList(this.page.querySelector('.found-list'));
     this.pageList.show(limit => listSongs(id, limit));
   }
@@ -257,7 +263,8 @@ export class SongsView extends PlacedView {
   openArtist(artist) {
     const { count = 0, withChords = 0 } = songs.artists()[songs.catalogue.artistNumber(artist)] || {};
     const silent = count - withChords;
-    this.page.innerHTML = `${this.head(artist, `${plural(count, 'canción', 'canciones')}${silent ? `, ${number(silent)} solo con la letra` : ''}`)}<div class="found-list"></div>`;
+    this.page.innerHTML = `${this.head(artist, `${plural(count, 'canción', 'canciones')}${silent ? `, ${number(silent)} solo con la letra` : ''}`)}<div data-keep-bar></div><div class="found-list"></div>`;
+    this.keepBar(`artist-${artist}`, () => songs.search({ artist, limit: 200 }).songs);
     this.pageList = new SongList(this.page.querySelector('.found-list'), { showsArtist: false });
     this.pageList.show(limit => songs.search({ artist, limit }));
   }

@@ -98,20 +98,20 @@ export class CapoCalculatorTool {
         <div class="tool-modal-dialog">
           <div class="tool-modal-header">
             <div class="tool-modal-title">
-              <span class="tool-modal-icon">🎸</span>
+              <span class="tool-modal-icon"></span>
               <div>
                 <span class="tool-badge-studio">TRANSPOSICIÓN & CEJILLA</span>
                 <h2>Calculadora de Cejilla / Capo</h2>
               </div>
             </div>
-            <button class="btn-close-tool-modal btn-close-modal" id="btnCloseToolModal">✕</button>
+            <button class="btn-close-tool-modal btn-close-modal" id="btnCloseToolModal"></button>
           </div>
 
           <div class="tool-panoramic-layout">
             <div class="tool-panoramic-main">
               <div class="capo-input-grid">
                 <div class="capo-selector-box">
-                  <label class="metro-param-label">1. ¿En qué tono quieres que suene? (Tono Real)</label>
+                  <label class="metro-param-label">En qué tono quieres que suene</label>
                   <div class="dict-pill-grid">
                     ${targetKeys.map(k => `
                       <button class="dict-pill-btn ${this.targetKey === k ? 'active' : ''}" data-type="targetKey" data-val="${k}">${k}</button>
@@ -120,7 +120,7 @@ export class CapoCalculatorTool {
                 </div>
 
                 <div class="capo-selector-box">
-                  <label class="metro-param-label">2. ¿Con qué digitaciones quieres tocar? (Forma)</label>
+                  <label class="metro-param-label">Con qué posturas quieres tocar</label>
                   <div class="dict-pill-grid">
                     ${openShapes.map(s => `
                       <button class="dict-pill-btn ${this.openShape === s ? 'active' : ''}" data-type="openShape" data-val="${s}">${s}</button>
@@ -130,7 +130,7 @@ export class CapoCalculatorTool {
               </div>
 
               <div class="capo-result-card">
-                <span class="capo-result-badge">POSICIÓN EXACTA RECOMENDADA</span>
+                <span class="capo-result-badge">Pon la cejilla en el</span>
                 <span class="capo-result-fret-big" id="capoResultFretDisplay">${fret === 0 ? 'Sin cejilla (Traste 0)' : `Traste ${fret}`}</span>
                 <p class="capo-result-desc" id="capoResultDescription">
                   Coloca la cejilla en el traste ${fret} y toca posiciones de [${this.openShape}]. Sonará en tono de [${this.targetKey}].

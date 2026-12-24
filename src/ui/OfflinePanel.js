@@ -4,6 +4,8 @@
  * guarda solo; lo que pesa mucho, si se pide, y se puede quitar.
  */
 import { events } from '../core/EventBus.js';
+import { songs } from '../data/SongSearch.js';
+import { KeepBar } from './lists/KeepBar.js';
 import { offlinePacks } from '../data/OfflinePacks.js';
 import { escapeHTML } from '../utils/sanitize.js';
 
@@ -17,7 +19,7 @@ export class OfflinePanel {
     void this.render();
   }
 
-  destroy() { this.unsub(); this.isGone = true; }
+  destroy() { this.keep?.destroy(); this.unsub(); this.isGone = true; }
 
   async render() {
     if (!this.packs.isSupported) { this.host.innerHTML = '<p>Este navegador no deja guardar la app. Suele pasar en las ventanas privadas.</p>'; return; }
@@ -25,7 +27,9 @@ export class OfflinePanel {
       const list = await this.packs.list(); if (this.isGone) return;
       const isAll = list.every(pack => pack.isOptional || pack.state === 'saved');
       this.host.innerHTML = `<p id="offlineSummary">${isAll ? 'Todo listo: la app, el cancionero y los instrumentos funcionan sin conexión.' : 'La app se va guardando sola mientras la usas.'}</p>
-        <ul class="offline-packs">${list.map(pack => this.row(pack)).join('')}</ul>`;
+        <ul class="offline-packs">${list.map(pack => this.row(pack)).join('')}</ul>
+        <h3>Letras de las más conocidas</h3><p>De casi todas las canciones viene el cifrado y la letra se trae al abrirlas. Las de tus favoritas y repertorios se guardan solas; aquí puedes traer de cien en cien las quinientas más conocidas.</p><div id="offlineLyrics"></div>`;
+      this.keep?.destroy(); this.keep = songs.isOpen ? new KeepBar(this.host.querySelector('#offlineLyrics'), 'conocidas', () => songs.search({ chords: true, limit: 500 }).songs) : null;
     } catch (error) { console.warn('[Sin conexión]', error); if (!this.isGone) this.host.innerHTML = `<p>${escapeHTML(error.name === 'OfflineError' ? error.message : 'No se ha podido mirar qué hay guardado.')}</p>`; }
   }
 

@@ -1,5 +1,5 @@
 /** El teclado de la pantalla: solo el trozo que hace falta, con todo el ancho. Se toca con varios dedos a la vez. */
-import { isBlack, noteName } from '../../piano/PianoPiece.js';
+import { isBlack, noteName } from '../../learn/Piece.js';
 
 const LETTERS = 'awsedftgyhujkolpñ';
 
@@ -43,7 +43,10 @@ export class PianoKeys {
   }
 
   /** Marca lo que toca ahora: qué teclas y de qué mano. */
-  point(notes) { this.host.querySelectorAll('[data-next]').forEach(key => { delete key.dataset.next; }); for (const { midi, hand } of notes) { const key = this.key(midi); if (key) key.dataset.next = hand; } }
+  point(notes, _next, fingers = null) {
+    this.host.querySelectorAll('[data-next]').forEach(key => { delete key.dataset.next; delete key.dataset.finger; });
+    for (const { id, midi, hand } of notes) { const key = this.key(midi); if (key) { key.dataset.next = hand; key.dataset.finger = fingers?.get(id) || ''; } }
+  }
 
   flash(midi, kind) { const key = this.key(midi); if (!key) return; key.dataset.flash = kind; clearTimeout(key.timer); key.timer = setTimeout(() => { delete key.dataset.flash; }, 320); }
 }

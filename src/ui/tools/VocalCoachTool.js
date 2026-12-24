@@ -55,7 +55,7 @@ export class VocalCoachTool {
   renderModal() {
     const isMicActive = vocalCoachEngine.isRunning;
     const target = vocalCoachEngine.targetNote;
-    const targetDisplay = target ? `${target.latin || target.note} (${target.noteWithOctave})` : 'Afinación Libre';
+    const targetDisplay = target ? `${target.latin || target.note} (${target.noteWithOctave})` : 'libre';
     const lowest = vocalCoachEngine.sessionStats.lowestPitch?.noteWithOctave || '—';
     const highest = vocalCoachEngine.sessionStats.highestPitch?.noteWithOctave || '—';
 
@@ -72,26 +72,26 @@ export class VocalCoachTool {
               </div>
               <h2 class="vocal-modal-title">Asistente Vocal & Pitch Lane</h2>
             </div>
-            <button class="btn-close-modal" id="btnCloseVocalCoach" aria-label="Cerrar Asistente Vocal">✕</button>
+            <button class="btn-close-modal" id="btnCloseVocalCoach" aria-label="Cerrar Asistente Vocal"></button>
           </div>
 
           <!-- Barra de Controles de Sesión y Micrófono -->
           <div class="vocal-control-bar">
             <button class="btn-vocal-mic-toggle ${isMicActive ? 'recording' : ''}" id="btnToggleVocalMic" aria-label="${isMicActive ? 'Detener micrófono' : 'Activar micrófono'}">
-              <span class="mic-icon">${isMicActive ? '⏹️' : '🎙️'}</span>
-              <span>${isMicActive ? 'Detener Escucha' : 'Activar Micrófono'}</span>
+              <span class="mic-icon">${isMicActive ? '' : ''}</span>
+              <span>${isMicActive ? 'Dejar de escuchar' : 'Escuchar mi voz'}</span>
             </button>
 
             <!-- Selector de Modo de Ejercicio -->
             <div class="vocal-mode-pills" role="group" aria-label="Modos de entrenamiento">
-              <button class="vocal-pill-btn ${this.activeExercise === 'free' ? 'active' : ''}" data-exercise="free" aria-pressed="${this.activeExercise === 'free'}">Libre / Canción</button>
-              <button class="vocal-pill-btn ${this.activeExercise === 'sustain' ? 'active' : ''}" data-exercise="sustain" aria-pressed="${this.activeExercise === 'sustain'}">Sostener Tono (5s)</button>
-              <button class="vocal-pill-btn ${this.activeExercise === 'scale5' ? 'active' : ''}" data-exercise="scale5" aria-pressed="${this.activeExercise === 'scale5'}">Escala 5 Tonos</button>
+              <button class="vocal-pill-btn ${this.activeExercise === 'free' ? 'active' : ''}" data-exercise="free" aria-pressed="${this.activeExercise === 'free'}">Libre</button>
+              <button class="vocal-pill-btn ${this.activeExercise === 'sustain' ? 'active' : ''}" data-exercise="sustain" aria-pressed="${this.activeExercise === 'sustain'}">Mantener una nota</button>
+              <button class="vocal-pill-btn ${this.activeExercise === 'scale5' ? 'active' : ''}" data-exercise="scale5" aria-pressed="${this.activeExercise === 'scale5'}">Escala de cinco notas</button>
             </div>
 
             <!-- Diapasón Tono de Referencia -->
             <button class="btn-vocal-pitchpipe" id="btnAuditionTargetTone" title="Escuchar tono de referencia">
-              <span>🔊 Tono Guía</span>
+              <span>Oír la nota</span>
             </button>
           </div>
 
@@ -111,7 +111,7 @@ export class VocalCoachTool {
           <div class="vocal-hud-grid">
             <!-- 1. Tarjeta Nota Cantada -->
             <div class="vocal-hud-card note-card" id="hudNoteCard">
-              <span class="hud-label">Nota Detectada</span>
+              <span class="hud-label">Cantas</span>
               <div class="hud-note-display">
                 <span class="hud-main-note" id="lblVocalCurrentNote">—</span>
                 <span class="hud-octave" id="lblVocalOctave"></span>
@@ -122,7 +122,7 @@ export class VocalCoachTool {
             <!-- 2. Aguja de Desviación en Cents -->
             <div class="vocal-hud-card cents-card">
               <div class="cents-header">
-                <span class="hud-label">Afinación de Precisión</span>
+                <span class="hud-label">Afinación</span>
                 <span class="cents-offset-badge" id="lblVocalCentsBadge">0 cents</span>
               </div>
               <div class="cents-meter-track">
@@ -139,21 +139,21 @@ export class VocalCoachTool {
             <!-- 3. Medidores de Salud Vocal & Estabilidad -->
             <div class="vocal-hud-card metrics-card">
               <div class="metric-row">
-                <span class="metric-name">Nivel de señal:</span>
+                <span class="metric-name">Volumen</span>
                 <div class="metric-bar-wrap">
                   <div class="metric-bar-fill breath" id="barBreathSupport" style="width: 0%;"></div>
                 </div>
                 <span class="metric-val" id="lblBreathVal">—</span>
               </div>
               <div class="metric-row">
-                <span class="metric-name">✨ Estabilidad:</span>
+                <span class="metric-name">Estabilidad</span>
                 <div class="metric-bar-wrap">
                   <div class="metric-bar-fill stability" id="barStability" style="width: 0%;"></div>
                 </div>
                 <span class="metric-val" id="lblStabilityVal">—</span>
               </div>
               <div class="metric-row tessitura-row">
-                <span class="metric-name">🎼 Rango Sesión:</span>
+                <span class="metric-name">Tu rango hoy</span>
                 <span class="tessitura-badge" id="lblTessitura">${lowest} → ${highest}</span>
               </div>
             </div>
@@ -161,16 +161,16 @@ export class VocalCoachTool {
 
           <!-- BURBUJA DE CONSEJOS DIDÁCTICOS DEL VOCAL COACH (TIEMPO REAL) -->
           <div class="vocal-coach-advice-box" id="vocalCoachAdviceBox">
-            <div class="advice-avatar">👨‍🏫</div>
+            <div class="advice-avatar"></div>
             <div class="advice-body">
-              <span class="advice-title">Consejo Didáctico en Vivo:</span>
+              <span class="advice-title">Consejo</span>
               <p class="advice-text" id="lblVocalCoachTipText">${vocalCoachEngine.currentTip}</p>
             </div>
           </div>
 
           <!-- Selector Rápido de Tono Objetivo (Matching Pitch) -->
           <div class="vocal-target-selector-bar">
-            <span class="target-label">Nota Objetivo:</span>
+            <span class="target-label">Nota que buscas</span>
             <div class="target-notes-row" role="group" aria-label="Seleccionar nota objetivo">
               ${['C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'E4', 'G4', 'A4', 'C5'].map(n => `
                 <button class="btn-target-note-chip ${this.selectedTargetNote === n ? 'active' : ''}" data-note="${n}">${n}</button>
@@ -242,8 +242,8 @@ export class VocalCoachTool {
 
     if (btnMic) {
       btnMic.classList.toggle('recording', isRunning);
-      btnMic.querySelector('span:last-child').textContent = isRunning ? 'Detener Escucha' : 'Activar Micrófono';
-      btnMic.querySelector('.mic-icon').textContent = isRunning ? '⏹️' : '🎙️';
+      btnMic.querySelector('span:last-child').textContent = isRunning ? 'Dejar de escuchar' : 'Escuchar mi voz';
+      btnMic.querySelector('.mic-icon').textContent = isRunning ? '' : '';
     }
     if (pulseDot) {
       pulseDot.classList.toggle('active', isRunning);

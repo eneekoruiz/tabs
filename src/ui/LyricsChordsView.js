@@ -343,6 +343,9 @@ export class LyricsChordsView extends Component {
     this.refresh();
   }
 
+  /** La clase de esta canción, con el instrumento de cada uno. */
+  learn() { const { id, title, artist = '' } = this.currentSong; events.emit('ui:openTool', { tool: 'learn', song: { id, title, artist } }); }
+
   pauseSinging() { this.sing.pause(); }
 
   stopSinging() {
@@ -753,6 +756,7 @@ ${this.isStageMode ? `
                 <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
                 Play Along
               </button>` : ''}
+              ${!singing && !scoring ? `<button id="btnLearnSong" class="btn-open-playalong" type="button" aria-label="Aprender esta canción con un profesor">${glyph('note', 20)}Aprender</button>` : ''}
             </div>
           </header>`}
 
@@ -820,6 +824,7 @@ ${this.isStageMode ? `
       await this.setPerformanceMode(targetMode);
     };
 
+    this.container.querySelector('#btnLearnSong')?.addEventListener('click', () => this.learn());
     this.container.querySelector('#btnOpenPlayAlong')?.addEventListener('click', async () => {
       this.autoScroller.stop();
       this.songMetronome?.stop?.();

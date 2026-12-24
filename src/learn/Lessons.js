@@ -1,6 +1,6 @@
 /**
  * Las piezas que vienen con el profesor de piano, de menos a más. Todas son tradicionales o de dominio público, con
- * arreglos propios escritos para dos manos. Cómo se escriben: `readHand` en `PianoPiece.js`.
+ * arreglos propios escritos para dos manos. Cómo se escriben: `readHand` en `Piece.js`.
  */
 const twice = text => `${text} | ${text}`;
 

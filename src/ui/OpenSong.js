@@ -73,6 +73,8 @@ async function find({ id, catalogId, title, artist } = {}) {
   return { song, page };
 }
 
+/** La canción y su hoja en la biblioteca, para saber si le falta la letra. */
+export const songAndPage = target => find(target);
 /** @returns {Promise<object|null>} null si no existe */
 export const savedSong = async target => (await find(target)).song;
 

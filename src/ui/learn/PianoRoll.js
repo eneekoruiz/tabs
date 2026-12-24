@@ -1,5 +1,5 @@
 /** Las notas que caen hacia el teclado: cada una, encima de su tecla y tan larga como dura. */
-import { isBlack, noteName } from '../../piano/PianoPiece.js';
+import { isBlack, noteName } from '../../learn/Piece.js';
 
 const AHEAD = 3.4;
 
@@ -18,7 +18,7 @@ export class PianoRoll {
 
   /**
    * @param {{at: number, speed: number, notes: object[], mine: Set<object>, marks: Map<number, string>, bars: number[], places: Map<number, {left, width}>}} view
-   *   `mine`, las que toca la persona; `marks`, cómo ha salido cada una: 'hit' o 'miss'
+   *   `mine`, las que toca la persona; `marks`, cómo ha salido cada una: 'hit' o 'miss'; `fingers`, el dedo de cada una; `voice`, lo que se canta
    */
   draw(view) {
     this.last = view; const { ink, width, height, colors } = this; if (!width || !height) return;
@@ -39,10 +39,17 @@ export class PianoRoll {
       const round = Math.min(5, wide / 2, tall / 2);
       ink.beginPath(); ink.moveTo(left + round, bottom); ink.arcTo(left, bottom, left, bottom - tall, round); ink.arcTo(left, bottom - tall, left + wide, bottom - tall, round); ink.arcTo(left + wide, bottom - tall, left + wide, bottom, round); ink.arcTo(left + wide, bottom, left, bottom, round); ink.closePath(); ink.fill();
       if (isMine && tall > 15 && wide > 15) {
-        const text = noteName(note.midi, this.names); const size = Math.min(13, wide / (text.length > 2 ? 2 : 1.4));
+        const text = note.label ? `${note.stroke === 'U' ? '↑' : '↓'} ${note.label}` : noteName(note.midi, this.names); const finger = view.fingers?.get(note.id); const size = Math.min(13, note.label ? 15 : wide / (text.length > 2 ? 2 : 1.4));
         ink.font = `600 ${size}px ${this.font}`; ink.fillStyle = colors.text; ink.fillText(text, left + wide / 2, bottom - 5);
+        if (finger && tall > 32) { ink.globalAlpha *= .8; ink.fillText(finger, left + wide / 2, bottom - 5 - size * 1.25); }
       }
       ink.globalAlpha = 1;
+    }
+    if (view.voice !== undefined && view.voice !== null) {
+      // Lo que se está cantando, encima de la tecla a la que suena.
+      const low = places.get(Math.floor(view.voice)); const high = places.get(Math.ceil(view.voice)); if (!low || !high) return;
+      const middle = ({ left, width: wide }) => (left + wide / 2) * width; const part = view.voice - Math.floor(view.voice);
+      ink.beginPath(); ink.arc(middle(low) * (1 - part) + middle(high) * part, height - 12, 8, 0, Math.PI * 2); ink.fillStyle = view.isInTune ? colors.hit : colors.L; ink.fill();
     }
   }
 }

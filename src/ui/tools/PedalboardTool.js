@@ -63,10 +63,10 @@ export class PedalboardTool extends Component {
           <div class="pedalboard-modal-header">
             <div class="pedalboard-title-group">
               <div class="pedalboard-badge">REALTIME DSP · EFECTOS LOCALES</div>
-              <h2 id="pedalboardTitle" class="pedalboard-modal-title">🎸 Virtual Pedalboard & Amp Simulator</h2>
+              <h2 id="pedalboardTitle" class="pedalboard-modal-title">Virtual Pedalboard & Amp Simulator</h2>
               <p class="pedalboard-modal-subtitle">Conecta tu guitarra o canta por el micrófono con procesamiento analógico en tiempo real.</p>
             </div>
-            <button class="btn-close-pedalboard" id="btnClosePedalboard" aria-label="Cerrar pedalera">✕</button>
+            <button class="btn-close-pedalboard" id="btnClosePedalboard" aria-label="Cerrar pedalera"></button>
           </div>
 
           <!-- Barra de Control Maestro e Input en Vivo -->
@@ -74,10 +74,10 @@ export class PedalboardTool extends Component {
             <div class="pedalboard-input-controls">
               <button class="btn-pedalboard-toggle-input ${isActive ? 'active' : ''}" id="btnToggleLiveAudioInput">
                 <span class="mic-dot ${isActive ? 'pulse' : ''}"></span>
-                ${isActive ? '🔴 ENTRADA EN VIVO ACTIVA' : '🎙️ ACTIVAR ENTRADA (GUITARRA / MIC)'}
+                ${isActive ? 'Apagar la entrada' : 'Encender la entrada'}
               </button>
               <div class="pedalboard-level-meter-wrap">
-                <span class="meter-label">SEÑAL:</span>
+                <span class="meter-label">Señal</span>
                 <div class="pedalboard-meter-track">
                   <div class="pedalboard-meter-fill" id="pedalboardSignalMeter" style="width: 0%;"></div>
                 </div>
@@ -86,9 +86,9 @@ export class PedalboardTool extends Component {
 
             <!-- Smart Tone Banner -->
             <div class="smart-tone-status-pill">
-              <span class="smart-tone-icon">⚡</span>
+              <span class="smart-tone-icon"></span>
               <div class="smart-tone-text">
-                <strong>Smart Tone Activo:</strong>
+                <strong>Sonido:</strong>
                 <span>${this._getPresetDisplayName(this.engine.currentPreset)} ${currentSong?.title ? `(para "${escapeHTML(currentSong.title)}")` : ''}</span>
               </div>
             </div>
@@ -96,13 +96,13 @@ export class PedalboardTool extends Component {
 
           <!-- Selector de Presets Rápidos -->
           <div class="pedalboard-presets-bar">
-            <span class="presets-label">Presets de Escenario:</span>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'metal' ? 'active' : ''}" data-preset="metal">⚡ High-Gain Lead</button>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'rock' ? 'active' : ''}" data-preset="rock">🎸 British Crunch</button>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'blues' ? 'active' : ''}" data-preset="blues">🎷 Tube Blues</button>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'jazz' ? 'active' : ''}" data-preset="jazz">☕ Velvet Jazz</button>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'pop' ? 'active' : ''}" data-preset="pop">✨ Crystal Chorus</button>
-            <button class="btn-preset-chip ${this.engine.currentPreset === 'acoustic' ? 'active' : ''}" data-preset="acoustic">🌲 Acoustic Shimmer</button>
+            <span class="presets-label">Sonidos</span>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'metal' ? 'active' : ''}" data-preset="metal">Metal</button>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'rock' ? 'active' : ''}" data-preset="rock">Rock</button>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'blues' ? 'active' : ''}" data-preset="blues">Blues</button>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'jazz' ? 'active' : ''}" data-preset="jazz">Jazz</button>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'pop' ? 'active' : ''}" data-preset="pop">Pop</button>
+            <button class="btn-preset-chip ${this.engine.currentPreset === 'acoustic' ? 'active' : ''}" data-preset="acoustic">Acústica</button>
           </div>
 
           <!-- Rack de Pedales Físicos Virtuales -->
@@ -265,11 +265,11 @@ export class PedalboardTool extends Component {
           <!-- Pie de Acciones -->
           <div class="pedalboard-modal-footer">
             <div class="master-vol-slot">
-              <label class="master-label">MASTER OUTPUT:</label>
+              <label class="master-label">Volumen</label>
               <input type="range" class="master-vol-slider" data-param="masterVolume" min="0" max="1.5" step="0.05" value="${p.masterVolume}">
               <span class="master-val" id="lblMasterVol">${Math.round(p.masterVolume * 100)}%</span>
             </div>
-            <button class="btn-pedalboard-primary" id="btnPedalboardDone">Listo / Guardar Tono</button>
+            <button class="btn-pedalboard-primary" id="btnPedalboardDone">Guardar este sonido</button>
           </div>
         </div>
       </div>
@@ -301,12 +301,12 @@ export class PedalboardTool extends Component {
         if (this.engine.isActive) {
           this.engine.stopLiveInput();
           liveBtn.classList.remove('active');
-          liveBtn.innerHTML = '<span class="mic-dot"></span> 🎙️ ACTIVAR ENTRADA (GUITARRA / MIC)';
+          liveBtn.innerHTML = '<span class="mic-dot"></span> Encender la entrada';
         } else {
           const started = await this.engine.startLiveInput();
           if (!started || !liveBtn.isConnected) return;
           liveBtn.classList.add('active');
-          liveBtn.innerHTML = '<span class="mic-dot pulse"></span> 🔴 ENTRADA EN VIVO ACTIVA';
+          liveBtn.innerHTML = '<span class="mic-dot pulse"></span> Apagar la entrada';
         }
       } catch (err) {
         toast.show(describeMicrophoneProblem(err), 'error');
@@ -384,14 +384,14 @@ export class PedalboardTool extends Component {
 
   _getPresetDisplayName(name) {
     const names = {
-      metal: '⚡ High-Gain Lead',
-      rock: '🎸 British Crunch',
-      blues: '🎷 Warm Tube Blues',
-      jazz: '☕ Velvet Jazz Clean',
-      pop: '✨ Crystal Chorus & Delay',
-      acoustic: '🌲 Acoustic Shimmer'
+      metal: 'Metal',
+      rock: 'Rock',
+      blues: 'Warm Blues',
+      jazz: 'Jazz Clean',
+      pop: 'Pop & Delay',
+      acoustic: 'Acústica'
     };
-    return names[name] || '🎸 British Crunch';
+    return names[name] || 'Rock';
   }
 }
 

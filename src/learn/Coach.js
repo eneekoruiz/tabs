@@ -1,14 +1,20 @@
 /**
- * @file PianoCoach.js
+ * @file Coach.js
  * @description El profesor: decide qué se toca, con qué mano, a qué velocidad y si la música espera. Empieza por una
  * frase; cuando sale, la acelera y la junta con la de antes. Cuando no sale, busca dónde está el fallo y manda un
  * ejercicio con ese trozo. Lo que se resiste queda apuntado y vuelve al final, y también otro día.
  */
-import { noteName, notesIn, printOf, stepsOf } from './PianoPiece.js';
+import { noteName, notesIn, printOf, stepsOf } from './Piece.js';
 
 const SLOW = .55; const MIDDLE = .8; const SLOWEST = .4;
 const PASS = { notes: .85, rhythm: .55 };
 const GREAT = { notes: .97, rhythm: .85 };
+/** Cómo se dice cada cosa según lo que se aprende. */
+const WORDS = {
+  piano: { wait: 'Toca cada nota cuando llegue a la línea. La música te espera.', did: 'has tocado', lost: names => `Se te ha escapado ${names}.` },
+  voice: { wait: 'Escucha cada nota y cántala. La música te espera.', did: 'has cantado', lost: names => `Se te ha escapado ${names}.` },
+  guitar: { wait: 'Pon cada acorde y dale un golpe. La música te espera.', did: 'ha sonado', lost: names => `No ha entrado ${names}.` },
+};
 const HANDS = { R: 'la mano derecha', L: 'la mano izquierda', RL: 'las dos manos' };
 export const passed = ({ notes, rhythm }) => notes >= PASS.notes && (rhythm === null || rhythm >= PASS.rhythm);
 const wasGreat = ({ notes, rhythm }) => notes >= GREAT.notes && (rhythm === null || rhythm >= GREAT.rhythm);
@@ -27,13 +33,13 @@ export function weakSpot({ steps }) {
   return { first, last, worst: cost.indexOf(Math.max(...cost)) };
 }
 
-export class PianoCoach {
+export class Coach {
   /**
    * @param {object} piece @param {{mastered?: string[], weak?: string[], names?: string}} [options]
    *   `mastered` y `weak`: huellas de las frases que ya salían y de las que se resistieron otro día
    */
   constructor(piece, { mastered = [], weak = [], names = 'latin' } = {}) {
-    this.piece = piece; this.names = names;
+    this.piece = piece; this.names = names; this.words = WORDS[piece.kind] || WORDS.guitar;
     this.mastered = new Set(mastered); this.weak = new Set(weak);
     this.prints = piece.phrases.map(phrase => printOf(piece, phrase));
     this.planned = new Set(); this.phrase = -1; this.queue = []; this.best = new Map(); this.reviewed = false;
@@ -69,7 +75,7 @@ export class PianoCoach {
         this.add(this.make(phrase, { hands: 'R', waits: true, title: name, why: 'Primero solo la derecha. La música te espera en cada nota.' }));
         this.add(this.make(phrase, { hands: 'L', waits: true, title: name, why: 'Ahora solo la izquierda.' }));
         this.add(this.make(phrase, { waits: true, title: name, why: 'Las dos juntas, sin prisa.' }));
-      } else this.add(this.make(phrase, { waits: true, title: name, why: 'Toca cada nota cuando llegue a la línea. La música te espera.' }));
+      } else this.add(this.make(phrase, { waits: true, title: name, why: this.words.wait }));
       this.add(this.make(phrase, { speed: SLOW, title: name, why: 'Ahora a ritmo, despacio. Esta vez la música no espera.' }));
       this.add(this.make(phrase, { speed: MIDDLE, title: name, why: 'Un poco más deprisa.' }));
       if (this.phrase) this.add(this.make({ from: phrases[this.phrase - 1].from, to: phrase.to }, { speed: MIDDLE, kind: 'join', title: `Frases ${this.phrase} y ${this.phrase + 1}`, why: 'Las dos seguidas, para que no se note la costura.' }));
@@ -83,8 +89,14 @@ export class PianoCoach {
     this.add(this.make(whole, { speed: 1, kind: 'whole', title: 'La pieza entera', why: 'A su velocidad. Si fallas algo, sigue: no pares.' }));
   }
 
+  /** Ir directamente a una frase, y de ahí en adelante. Aunque ya saliera, se enseña entera. */
+  goTo(index) {
+    this.queue = []; this.phrase = index - 1; this.reviewed = false; const print = this.prints[index];
+    this.mastered.delete(print); this.planned.delete(print); this.plan();
+  }
+
   /** «Fa♯ de la izquierda» */
-  say(note, both) { return `${noteName(note.midi, this.names)}${both ? ` de la ${note.hand === 'L' ? 'izquierda' : 'derecha'}` : ''}`; }
+  say(note, both) { return `${note.label || noteName(note.midi, this.names)}${both ? ` de la ${note.hand === 'L' ? 'izquierda' : 'derecha'}` : ''}`; }
 
   /** Una frase que diga qué ha pasado de verdad: qué nota, qué mano, si se corre o se llega tarde. */
   explain(result, exercise) {
@@ -98,8 +110,8 @@ export class PianoCoach {
     const cost = result.steps.map(step => step.missed.length * 2 + step.wrong.length); const worst = result.steps[cost.indexOf(Math.max(...cost))];
     if (worst && Math.max(...cost) > 0) {
       const names = (worst.missed.length ? worst.missed : worst.notes).map(note => this.say(note, both)).slice(0, 3).join(' y ');
-      if (worst.wrong.length) return `Donde va ${names} has tocado ${noteName(worst.wrong[0], this.names)}.`;
-      return `Se te ha escapado ${names}.`;
+      if (worst.wrong.length) return `Donde va ${names} ${this.words.did} ${this.piece.notes.find(note => note.label && note.midi === worst.wrong[0])?.label || noteName(worst.wrong[0], this.names)}.`;
+      return this.words.lost(names);
     }
     if (result.rhythm !== null && result.rhythm < .8) {
       if (result.drift < -.04) return 'Las notas están bien, pero te adelantas. Espera a que lleguen a la línea.';

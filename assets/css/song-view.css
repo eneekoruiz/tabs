@@ -91,7 +91,7 @@
 .btn-mode-toggle { position: relative; display: grid; place-items: center; padding: 0 8px; }
 .btn-mode-toggle.active { color: var(--tc-card); }
 
-.btn-open-playalong { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; }
+.btn-open-playalong { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; }
 .pa-mini-cells { display: inline-flex; gap: 2px; }
 .pa-mini-cells i { width: 5px; height: 14px; border-radius: 2px; background: var(--tc-pencil); }
 .pa-mini-cells i:nth-child(2) { background: #6f93bd; }

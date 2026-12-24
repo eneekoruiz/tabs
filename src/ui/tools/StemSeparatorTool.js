@@ -48,10 +48,10 @@ export class StemSeparatorTool extends Component {
           <div class="stems-modal-header">
             <div class="stems-header-title-group">
               <div class="stems-badge-ai">FILTRADO LOCAL · CUATRO BANDAS</div>
-              <h2 id="stemsTitle" class="stems-modal-title">🎛️ Mezcla por bandas</h2>
+              <h2 id="stemsTitle" class="stems-modal-title">Mezcla por bandas</h2>
               <p class="stems-modal-subtitle">Ajusta graves, transitorios, centro y resto estéreo. Las bandas comparten voces e instrumentos; para karaoke limpio usa una pista instrumental.</p>
             </div>
-            <button class="btn-close-stems" id="btnCloseStems" aria-label="Cerrar separador">✕</button>
+            <button class="btn-close-stems" id="btnCloseStems" aria-label="Cerrar separador"></button>
           </div>
 
           <!-- Cuerpo Principal -->
@@ -59,13 +59,13 @@ export class StemSeparatorTool extends Component {
             ${!this.hasStems && !this.isProcessing ? `
               <!-- Dropzone para importar audio -->
               <div class="stems-upload-zone" id="stemsDropzone">
-                <div class="stems-upload-icon">🎵</div>
-                <h3>Arrastra un archivo de audio o selecciónalo</h3>
-                <p>Formatos soportados: MP3, WAV, M4A, OGG, FLAC (Hasta 20 MB)</p>
+                <div class="stems-upload-icon"></div>
+                <h3>Elige un audio tuyo</h3>
+                <p>MP3, WAV, M4A, OGG o FLAC, de hasta 20 MB</p>
                 <div class="stems-upload-actions">
                   <input type="file" id="stemsFileInput" accept="audio/*" style="display: none;">
-                  <button class="btn-stems-select-file" id="btnSelectStemsFile">Seleccionar Archivo de Audio</button>
-                  <button class="btn-stems-demo-file" id="btnLoadDemoStems">Cargar Pista Demo de Estudio</button>
+                  <button class="btn-stems-select-file" id="btnSelectStemsFile">Elegir un audio</button>
+                  <button class="btn-stems-demo-file" id="btnLoadDemoStems">Probar con un ejemplo</button>
                 </div>
               </div>
             ` : ''}
@@ -89,7 +89,7 @@ export class StemSeparatorTool extends Component {
                 <!-- Barra de Transporte -->
                 <div class="stems-transport-bar">
                   <button class="btn-stems-play-pause" id="btnStemsPlayPause" aria-label="${isPlaying ? 'Pausar' : 'Reproducir'}">
-                    ${isPlaying ? '⏸️ Pausa' : '▶️ Reproducir'}
+                    ${isPlaying ? 'Pausa' : 'Reproducir'}
                   </button>
                   <div class="stems-timeline-container">
                     <span class="stems-time-label" id="lblStemsCurrentTime">00:00</span>
@@ -103,7 +103,7 @@ export class StemSeparatorTool extends Component {
                   <!-- 1. Canal Voz (Vocals) -->
                   <div class="stem-channel-strip stem-channel-vocals" data-stem="vocals">
                     <div class="stem-channel-header">
-                      <span class="stem-icon">🎤</span>
+                      <span class="stem-icon"></span>
                       <strong class="stem-name">Centro y medios</strong>
                     </div>
                     <div class="stem-meter-slot">
@@ -122,7 +122,7 @@ export class StemSeparatorTool extends Component {
                   <!-- 2. Canal Batería (Drums) -->
                   <div class="stem-channel-strip stem-channel-drums" data-stem="drums">
                     <div class="stem-channel-header">
-                      <span class="stem-icon">🥁</span>
+                      <span class="stem-icon"></span>
                       <strong class="stem-name">Transitorios</strong>
                     </div>
                     <div class="stem-meter-slot">
@@ -141,7 +141,7 @@ export class StemSeparatorTool extends Component {
                   <!-- 3. Canal Bajo (Bass) -->
                   <div class="stem-channel-strip stem-channel-bass" data-stem="bass">
                     <div class="stem-channel-header">
-                      <span class="stem-icon">🎸</span>
+                      <span class="stem-icon"></span>
                       <strong class="stem-name">Graves</strong>
                     </div>
                     <div class="stem-meter-slot">
@@ -160,7 +160,7 @@ export class StemSeparatorTool extends Component {
                   <!-- 4. Canal Guitarras / Armónicos (Guitar) -->
                   <div class="stem-channel-strip stem-channel-guitar" data-stem="guitar">
                     <div class="stem-channel-header">
-                      <span class="stem-icon">⚡</span>
+                      <span class="stem-icon"></span>
                       <strong class="stem-name">Resto estéreo</strong>
                     </div>
                     <div class="stem-meter-slot">
@@ -183,7 +183,7 @@ export class StemSeparatorTool extends Component {
                   <button class="btn-stem-preset" id="btnPresetMuteGuitar">Reducir resto estéreo</button>
                   <button class="btn-stem-preset" id="btnPresetMuteVocals">Reducir centro y medios</button>
                   <button class="btn-stem-preset" id="btnPresetSoloBassDrums">Graves y transitorios</button>
-                  <button class="btn-stem-preset" id="btnPresetResetAll">🔄 Restablecer Todo</button>
+                  <button class="btn-stem-preset" id="btnPresetResetAll">Restablecer Todo</button>
                 </div>
               </div>
             ` : ''}
@@ -192,9 +192,9 @@ export class StemSeparatorTool extends Component {
           <!-- Pie de Acciones -->
           <div class="stems-modal-footer">
             ${this.hasStems ? `
-              <button class="btn-stems-action secondary" id="btnStemsExportWav">💾 Exportar Mezcla WAV</button>
-              <button class="btn-stems-action secondary" id="btnStemsLoadAnother">📁 Cargar Otro Audio</button>
-              <button class="btn-stems-action primary" id="btnStemsPlayWithSong">🎸 Abrir en Visor y Tocar Encima</button>
+              <button class="btn-stems-action secondary" id="btnStemsExportWav">Exportar Mezcla WAV</button>
+              <button class="btn-stems-action secondary" id="btnStemsLoadAnother">Cargar Otro Audio</button>
+              <button class="btn-stems-action primary" id="btnStemsPlayWithSong">Abrir en Visor y Tocar Encima</button>
             ` : ''}
           </div>
         </div>
@@ -248,10 +248,10 @@ export class StemSeparatorTool extends Component {
     playPauseBtn?.addEventListener('click', () => {
       if (this.engine.isPlaying) {
         this.engine.pause();
-        playPauseBtn.innerHTML = '▶️ Reproducir';
+        playPauseBtn.innerHTML = 'Reproducir';
       } else {
         this.engine.play();
-        playPauseBtn.innerHTML = '⏸️ Pausa';
+        playPauseBtn.innerHTML = 'Pausa';
       }
     });
 
@@ -360,7 +360,7 @@ export class StemSeparatorTool extends Component {
     this._meterUnsub?.(); this._playbackUnsub?.();
     this._playbackUnsub = events.on('stems:playbackState', ({isPlaying}) => {
       const button = card.querySelector('#btnStemsPlayPause');
-      if (button) { button.textContent = isPlaying ? '⏸️ Pausa' : '▶️ Reproducir'; button.setAttribute('aria-label', isPlaying ? 'Pausar' : 'Reproducir'); }
+      if (button) { button.textContent = isPlaying ? 'Pausa' : 'Reproducir'; button.setAttribute('aria-label', isPlaying ? 'Pausar' : 'Reproducir'); }
     });
     this._meterUnsub = events.on('stems:timeUpdate', ({ currentTime, duration, levels }) => {
       const curTimeEl = card.querySelector('#lblStemsCurrentTime');

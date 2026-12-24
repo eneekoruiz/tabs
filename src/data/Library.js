@@ -7,6 +7,7 @@
  * tonos juntos…): se lee de una vez y cada canción solo se convierte en objeto cuando hay que enseñarla.
  * `scripts/library/index.mjs` lo rehace a partir de las hojas.
  */
+import { readPacked } from './Packed.js';
 import { normalizeSongText, searchText } from './catalog/SongIdentity.js';
 
 const ROOT = new URL('../../assets/data/library/', import.meta.url);
@@ -38,6 +39,8 @@ export function artistKey(name) {
 }
 
 async function readJson(name) {
+  // Las hojas van comprimidas; el índice hace falta entero nada más abrir.
+  if (name !== 'index.json') return readPacked(new URL(name, ROOT));
   const response = await fetch(new URL(name, ROOT));
   if (!response.ok) throw new Error(`No se ha podido leer la biblioteca (${response.status}).`);
   return response.json();

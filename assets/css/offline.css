@@ -10,3 +10,8 @@
 .offline-packs [data-state="saved"] em { color: var(--status-success); }
 .offline-packs b { margin-top: 4px; color: var(--status-danger); font-size: .89rem; font-weight: 500; }
 .offline-packs .tc-button { flex: none; }
+
+.keep-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 44px; margin: 4px 0 10px; }
+.keep-bar:empty { display: none; }
+.keep-bar p { display: flex; flex: 1 1 180px; align-items: center; gap: 6px; margin: 0; color: var(--tc-ink-2); font-size: .92rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#offlinePanel h3 { margin-top: 20px; font-size: 1rem; font-weight: 600; }

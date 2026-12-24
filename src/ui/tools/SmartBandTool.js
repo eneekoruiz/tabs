@@ -49,10 +49,10 @@ export class SmartBandTool extends Component {
           <div class="smartband-modal-header">
             <div class="smartband-title-group">
               <div class="smartband-badge">ACOMPAÑAMIENTO LOCAL · BAJO Y BATERÍA</div>
-              <h2 id="smartBandTitle" class="smartband-modal-title">🎷 The Smart Band</h2>
+              <h2 id="smartBandTitle" class="smartband-modal-title">The Smart Band</h2>
               <p class="smartband-modal-subtitle">Bajo y batería sintetizados. Un compás de 4/4 por acorde de la progresión seleccionada.</p>
             </div>
-            <button class="btn-close-smartband" id="btnCloseSmartBand" aria-label="Cerrar Smart Band">✕</button>
+            <button class="btn-close-smartband" id="btnCloseSmartBand" aria-label="Cerrar Smart Band"></button>
           </div>
 
           <!-- Cuerpo -->
@@ -60,8 +60,8 @@ export class SmartBandTool extends Component {
             <!-- 1. Progresión Armónica Activa -->
             <div class="smartband-section-card">
               <div class="section-card-header">
-                <h3 class="section-title">1. Progresión de Acordes de la Canción</h3>
-                <span class="song-ref-badge">${escapeHTML(currentSong?.title || 'Jam Libre')}</span>
+                <h3 class="section-title">Acordes</h3>
+                <span class="song-ref-badge">${escapeHTML(currentSong?.title || 'Libre')}</span>
               </div>
               <div class="chords-chips-row" id="smartBandChordsRow" tabindex="0" role="group" aria-label="Progresión de acompañamiento">
                 ${chords.map((chord, idx) => `
@@ -72,7 +72,7 @@ export class SmartBandTool extends Component {
                 `).join('')}
               </div>
               <div class="quick-progressions-row">
-                <span class="quick-lbl">Presets Populares:</span>
+                <span class="quick-lbl">Otras ruedas</span>
                 <button class="btn-prog-preset" data-prog="Am,F,C,G">Am - F - C - G (Pop Épico)</button>
                 <button class="btn-prog-preset" data-prog="C,G,Am,F">C - G - Am - F (4 Chords)</button>
                 <button class="btn-prog-preset" data-prog="Dm7,G7,Cmaj7,A7">Dm7 - G7 - Cmaj7 (Jazz)</button>
@@ -82,45 +82,45 @@ export class SmartBandTool extends Component {
 
             <!-- 2. Selector de Estilo de la Banda -->
             <div class="smartband-section-card">
-              <h3 class="section-title">2. Estilo de Acompañamiento Musical</h3>
+              <h3 class="section-title">Estilo</h3>
               <div class="styles-grid">
                 <button class="btn-style-card ${style === 'rock' ? 'active' : ''}" data-style="rock">
-                  <span class="style-icon">🎸</span>
+                  <span class="style-icon"></span>
                   <div class="style-info">
-                    <strong>Rock Power</strong>
-                    <span>Driving 8th Bass + Solid Rock Beat</span>
+                    <strong>Rock</strong>
+                    <span>Bajo en corcheas</span>
                   </div>
                 </button>
 
                 <button class="btn-style-card ${style === 'jazz' ? 'active' : ''}" data-style="jazz">
-                  <span class="style-icon">🎷</span>
+                  <span class="style-icon"></span>
                   <div class="style-info">
-                    <strong>Jazz Swing</strong>
-                    <span>Walking Bass + Swing Ride Cymbal</span>
+                    <strong>Jazz</strong>
+                    <span>Bajo caminante y swing</span>
                   </div>
                 </button>
 
                 <button class="btn-style-card ${style === 'funk' ? 'active' : ''}" data-style="funk">
-                  <span class="style-icon">🕺</span>
+                  <span class="style-icon"></span>
                   <div class="style-info">
-                    <strong>Funk Groove</strong>
-                    <span>Slap Bass + 16th Ghost Notes</span>
+                    <strong>Funk</strong>
+                    <span>Bajo con slap</span>
                   </div>
                 </button>
 
                 <button class="btn-style-card ${style === 'pop' ? 'active' : ''}" data-style="pop">
-                  <span class="style-icon">🎹</span>
+                  <span class="style-icon"></span>
                   <div class="style-info">
-                    <strong>Pop Ballad</strong>
-                    <span>Arpeggiated Bass + Half-Time Beat</span>
+                    <strong>Balada pop</strong>
+                    <span>Bajo arpegiado</span>
                   </div>
                 </button>
 
                 <button class="btn-style-card ${style === 'metronome' ? 'active' : ''}" data-style="metronome">
-                  <span class="style-icon">⏱️</span>
+                  <span class="style-icon"></span>
                   <div class="style-info">
-                    <strong>Click Dinámico</strong>
-                    <span>Metrónomo de Estudio con Acento</span>
+                    <strong>Solo el pulso</strong>
+                    <span>Un clic por pulso</span>
                   </div>
                 </button>
               </div>
@@ -131,7 +131,7 @@ export class SmartBandTool extends Component {
               <!-- Batería -->
               <div class="band-channel-box">
                 <div class="channel-meta">
-                  <span class="channel-name">🥁 BATERÍA</span>
+                  <span class="channel-name">Batería</span>
                   <button class="btn-chan-mute ${this.engine.drumsMuted ? 'active' : ''}" id="btnMuteDrums">M</button>
                 </div>
                 <input type="range" class="chan-slider" id="rngDrumsVol" min="0" max="1" step="0.05" value="${this.engine.drumsVolume}">
@@ -141,7 +141,7 @@ export class SmartBandTool extends Component {
               <!-- Bajo -->
               <div class="band-channel-box">
                 <div class="channel-meta">
-                  <span class="channel-name">🎸 BAJO</span>
+                  <span class="channel-name">Bajo</span>
                   <button class="btn-chan-mute ${this.engine.bassMuted ? 'active' : ''}" id="btnMuteBass">M</button>
                 </div>
                 <input type="range" class="chan-slider" id="rngBassVol" min="0" max="1" step="0.05" value="${this.engine.bassVolume}">
@@ -151,7 +151,7 @@ export class SmartBandTool extends Component {
               <!-- Tempo y Pulso -->
               <div class="band-tempo-box">
                 <div class="tempo-header">
-                  <span class="tempo-name">TEMPO BPM</span>
+                  <span class="tempo-name">Tempo</span>
                   <span class="tempo-val" id="lblSmartBandBpm">${bpm}</span>
                 </div>
                 <input type="range" class="tempo-slider" id="rngSmartBandBpm" min="50" max="220" value="${bpm}">
@@ -169,7 +169,7 @@ export class SmartBandTool extends Component {
           <div class="smartband-modal-footer">
             <button class="btn-smartband-action secondary" id="btnSmartBandStop">Detener</button>
             <button class="btn-smartband-action primary ${isPlaying ? 'is-playing' : ''}" id="btnToggleSmartBand">
-              ${isPlaying ? '⏸️ Pausar Banda' : '▶️ Iniciar Smart Band'}
+              ${isPlaying ? 'Parar la banda' : 'Tocar'}
             </button>
           </div>
         </div>

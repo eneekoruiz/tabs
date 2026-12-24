@@ -1,18 +1,18 @@
 /**
- * @file PianoJudge.js
+ * @file Judge.js
  * @description Escucha lo que se toca y lo compara con lo que había que tocar. Tiene dos formas de llevar el tiempo:
  * esperando en cada nota hasta que suene la buena, o siguiendo el ritmo sin parar.
  */
-import { stepsOf } from './PianoPiece.js';
+import { stepsOf } from './Piece.js';
 
 /** Segundos, de reloj, que una nota puede ir antes o después y seguir contando; y con cuántos va a tiempo. */
 export const REACH = .24;
 export const ON_TIME = .1;
 
-export class PianoJudge {
+export class Judge {
   /** @param {object[]} notes las que hay que tocar @param {{waits?: boolean, speed?: number}} [options] */
-  constructor(notes, { waits = true, speed = 1 } = {}) {
-    this.waits = waits; this.speed = speed;
+  constructor(notes, { waits = true, speed = 1, reach = REACH, onTime = ON_TIME } = {}) {
+    this.waits = waits; this.speed = speed; this.reach = reach; this.onTime = onTime;
     this.steps = stepsOf(notes).map((step, index) => ({ ...step, index, wrong: [], missed: [], offs: [], left: new Set(step.notes) }));
     this.next = 0; this.extra = 0;
   }
@@ -27,7 +27,7 @@ export class PianoJudge {
   /** Al pasar el tiempo se dan por falladas las notas que se han quedado atrás. */
   advance(at) {
     const lost = []; if (this.waits) return lost;
-    while (this.step && at > this.step.at + REACH * this.speed) {
+    while (this.step && at > this.step.at + this.reach * this.speed) {
       for (const note of this.step.left) { this.step.missed.push(note); lost.push(note); }
       this.step.left.clear(); this.next += 1;
     }
@@ -50,7 +50,7 @@ export class PianoJudge {
       if (find(step.notes)) return { kind: 'free' };
       step.wrong.push(midi); return { kind: 'wrong', near: step };
     }
-    const reach = REACH * this.speed; let best = null;
+    const reach = this.reach * this.speed; let best = null;
     for (let i = this.next; i < this.steps.length && this.steps[i].at - at <= reach; i += 1) {
       const note = find(this.steps[i].left);
       if (note && Math.abs(at - this.steps[i].at) <= reach && (!best || Math.abs(at - this.steps[i].at) < Math.abs(at - best.step.at))) best = { note, step: this.steps[i] };
@@ -76,9 +76,51 @@ export class PianoJudge {
       : this.steps.reduce((sum, step) => sum + step.notes.length - step.missed.length, 0) - Math.min(this.extra, total) * .5;
     return {
       notes: total ? Math.max(0, clean / total) : 0,
-      rhythm: this.waits ? null : offs.length ? offs.filter(off => Math.abs(off) <= ON_TIME).length / total : 0,
+      rhythm: this.waits ? null : offs.length ? offs.filter(off => Math.abs(off) <= this.onTime).length / total : 0,
       drift: this.waits ? 0 : mean,
-      steps: this.steps.map(({ at, notes, wrong, missed, offs: own }) => ({ at, notes, wrong, missed, late: own.some(off => off > ON_TIME), early: own.some(off => off < -ON_TIME) })),
+      steps: this.steps.map(({ at, notes, wrong, missed, offs: own }) => ({ at, notes, wrong, missed, late: own.some(off => off > this.onTime), early: own.some(off => off < -this.onTime) })),
     };
+  }
+}
+
+const SUNG = .3; const STEADY = .7; const NEAR = .65;
+/** Cuántos semitonos hay de lo que se canta a la nota, sin contar la octava: cada voz canta en la suya. */
+export const offKey = (sung, midi) => ((sung - midi) % 12 + 18) % 12 - 6;
+
+/** Para cantar: una nota vale si se mantiene afinada un momento, y no por el instante en que empieza. */
+export class SingJudge extends Judge {
+  constructor(notes, options) { super(notes, { reach: .3, onTime: .22, ...options }); this.held = 0; this.off = 0; this.good = new Map(); }
+
+  /** Una nota se pierde cuando se acaba, no cuando empieza. */
+  advance(at) {
+    const lost = []; if (this.waits) return lost;
+    while (this.step && at > this.step.at + this.step.notes[0].length + .06) {
+      const [note] = this.step.notes; const sung = this.good.get(note);
+      if (sung && sung.seconds >= Math.min(SUNG, note.length / this.speed * .4)) this.step.offs.push(Math.max(0, sung.first - note.at) / this.speed); else { this.step.missed.push(note); lost.push(note); }
+      this.step.left.clear(); this.next += 1;
+    }
+    return lost;
+  }
+
+  /**
+   * @param {number|null} sung lo que se oye, en semitonos con decimales; null si no se canta
+   * @param {number} at @param {number} seconds lo que ha pasado, de reloj
+   * @returns {{kind: 'hit'|'wrong'|'near'|'silence', note?: object, by?: number}} `by`, cuánto se va
+   */
+  sing(sung, at, seconds) {
+    const { step } = this; if (!step) return { kind: 'silence' };
+    if (sung === null) { this.off = 0; this.held = Math.max(0, this.held - seconds); return { kind: 'silence' }; }
+    if (this.waits) {
+      const [note] = step.notes; const by = offKey(sung, note.midi);
+      if (Math.abs(by) <= NEAR) { this.off = 0; this.held += seconds; if (this.held < SUNG) return { kind: 'near', note, by }; this.held = 0; return { ...this.press(note.midi, at), by }; }
+      this.held = 0; this.off += seconds;
+      if (this.off > STEADY && step.wrong.length < 3) { this.off = 0; step.wrong.push(Math.round(note.midi + by)); return { kind: 'wrong', note, by }; }
+      return { kind: 'near', note, by };
+    }
+    const now = this.steps.slice(this.next, this.next + 2).find(({ at: start, notes: [note] }) => at >= start - .12 * this.speed && at <= start + note.length); if (!now) return { kind: 'silence' };
+    const [note] = now.notes; const by = offKey(sung, note.midi);
+    if (Math.abs(by) > NEAR) return { kind: 'near', note, by };
+    const good = this.good.get(note) || { seconds: 0, first: at }; good.seconds += seconds; this.good.set(note, good);
+    return { kind: good.seconds >= Math.min(SUNG, note.length / this.speed * .4) ? 'hit' : 'near', note, by };
   }
 }

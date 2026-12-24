@@ -42,31 +42,31 @@ export class StageAutomationTool extends Component {
           <div class="stage-header">
             <div class="stage-title-group">
               <span class="stage-badge">WEB MIDI API · HARDWARE USB CONTROL</span>
-              <h2 id="stageTitle" class="stage-title">🎛️ Stage Automation</h2>
+              <h2 id="stageTitle" class="stage-title">Stage Automation</h2>
               <p class="stage-subtitle">Cambio automático de efectos en pedaleras físicas USB (Kemper, Helix, Quad Cortex) según el compás de la partitura.</p>
             </div>
-            <button class="btn-close-stage" id="btnCloseStage" aria-label="Cerrar Stage Automation">✕</button>
+            <button class="btn-close-stage" id="btnCloseStage" aria-label="Cerrar Stage Automation"></button>
           </div>
 
           <!-- Body -->
           <div class="stage-body">
             <!-- 1. Selección de Dispositivo MIDI USB -->
             <div class="stage-section-card">
-              <h3 class="section-title">1. Dispositivo MIDI Físico de Salida (USB)</h3>
+              <h3 class="section-title">Aparato conectado</h3>
               <div class="midi-select-row">
                 <select class="midi-device-select" id="selMidiOutput" aria-label="Salida MIDI">
-                  ${outputs.length === 0 ? '<option value="">⚠️ No se detectaron pedaleras USB (Conecta Kemper/Helix por USB)</option>' : ''}
+                  ${outputs.length === 0 ? '<option value="">Ninguno por USB</option>' : ''}
                   ${outputs.map(o => `<option value="${o.id}" ${o.id === selectedId ? 'selected' : ''}>${o.name} (${o.manufacturer})</option>`).join('')}
                 </select>
                 <button class="btn-stage-toggle ${isEnabled ? 'active' : ''}" id="btnToggleStageAuto">
-                  ${isEnabled ? '🟢 Automatización ACTIVA' : '⚪ Automatización INACTIVA'}
+                  ${isEnabled ? 'Apagar los cambios' : 'Encender los cambios'}
                 </button>
               </div>
             </div>
 
             <!-- 2. Añadir Mapeo de Compás -->
             <div class="stage-section-card">
-              <h3 class="section-title">2. Programar Cambio de Preset por Compás</h3>
+              <h3 class="section-title">Cambiar de sonido en un compás</h3>
               <div class="stage-add-form">
                 <div class="form-group">
                   <label for="numTargetBar">Compás</label>
@@ -74,39 +74,39 @@ export class StageAutomationTool extends Component {
                 </div>
 
                 <div class="form-group">
-                  <label for="selCmdType">Tipo Comando</label>
+                  <label for="selCmdType">Qué se envía</label>
                   <select id="selCmdType" class="form-select">
-                    <option value="PC">Program Change (PC - Cambio de Preset)</option>
-                    <option value="CC">Control Change (CC - Activar Pedal/Efecto)</option>
+                    <option value="PC">Cambio de preset (PC)</option>
+                    <option value="CC">Control de efecto (CC)</option>
                   </select>
                 </div>
 
                 <div class="form-group">
-                  <label for="numCmdNumber">Número (0-127)</label>
+                  <label for="numCmdNumber">Número</label>
                   <input type="number" id="numCmdNumber" min="0" max="127" value="5" class="form-input-short">
                 </div>
 
                 <div class="form-group">
-                  <label for="txtPresetLabel">Nombre del Preset</label>
-                  <input type="text" id="txtPresetLabel" placeholder="Ej: Solo Lead High Gain" class="form-input-text">
+                  <label for="txtPresetLabel">Nombre</label>
+                  <input type="text" id="txtPresetLabel" placeholder="Solo" class="form-input-text">
                 </div>
 
-                <button class="btn-stage-action primary" id="btnAddStageMapping">+ Guardar Mapeo</button>
+                <button class="btn-stage-action primary" id="btnAddStageMapping">Añadir</button>
               </div>
             </div>
 
             <!-- 3. Lista de Mapeos Programados -->
             <div class="stage-section-card">
-              <h3 class="section-title">3. Tabla de Automatizaciones Mapeadas (${mappings.length})</h3>
+              <h3 class="section-title">Cambios programados (${mappings.length})</h3>
               <div class="mappings-table-wrapper">
-                ${mappings.length === 0 ? '<p class="empty-mappings-text">No hay automatizaciones programadas para esta canción. Añade la primera arriba.</p>' : `
+                ${mappings.length === 0 ? '<p class="empty-mappings-text">Todavía no hay ninguno para esta canción.</p>' : `
                   <table class="stage-mappings-table">
                     <thead>
                       <tr>
                         <th>Compás</th>
                         <th>Tipo</th>
                         <th>Comando</th>
-                        <th>Nombre Preset</th>
+                        <th>Nombre</th>
                         <th>Acción</th>
                       </tr>
                     </thead>
@@ -118,8 +118,8 @@ export class StageAutomationTool extends Component {
                           <td>Channel ${cmd.channel} · #${cmd.number}</td>
                           <td><strong>${cmd.presetName}</strong></td>
                           <td>
-                            <button class="btn-test-cmd" data-bar="${barNum}" data-id="${cmd.id}">⚡ Probar</button>
-                            <button class="btn-del-cmd" data-bar="${barNum}" data-id="${cmd.id}">✕</button>
+                            <button class="btn-test-cmd" data-bar="${barNum}" data-id="${cmd.id}">Probar</button>
+                            <button class="btn-del-cmd" data-bar="${barNum}" data-id="${cmd.id}"></button>
                           </td>
                         </tr>
                       `).join('')).join('')}
@@ -149,7 +149,7 @@ export class StageAutomationTool extends Component {
     card.querySelector('#btnToggleStageAuto')?.addEventListener('click', () => {
       const active = this.engine.toggleAutomation();
       card.querySelector('#btnToggleStageAuto').classList.toggle('active', active);
-      card.querySelector('#btnToggleStageAuto').textContent = active ? '🟢 Automatización ACTIVA' : '⚪ Automatización INACTIVA';
+      card.querySelector('#btnToggleStageAuto').textContent = active ? 'Apagar los cambios' : 'Encender los cambios';
     });
 
     // Añadir Mapeo

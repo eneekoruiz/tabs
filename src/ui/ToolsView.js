@@ -5,7 +5,7 @@
  *
  * Cada herramienta es un módulo de `tools/`, que se carga al abrirla, con un `tool` que tiene dos funciones:
  * `open(host, { onDone, place, go })`, que la pinta dentro de `host` y llama a `onDone` si termina ella sola, y
- * `close()`, que lo para todo. Las que tienen pantallas propias, como el piano, las abren con `go(place)`. La cabecera, con su nombre y «volver», la pone esta pantalla.
+ * `close()`, que lo para todo. Las que tienen pantallas propias, como «Aprender», las abren con `go(place)`. La cabecera, con su nombre y «volver», la pone esta pantalla.
  */
 import { events } from '../core/EventBus.js';
 import { appHistory } from './AppHistory.js';
@@ -16,7 +16,7 @@ import { toast } from './Toast.js';
 
 const classic = name => async () => (await import('./tools/ClassicTools.js')).classicTool(name);
 const MODULES = {
-  piano: () => import('./tools/PianoTool.js'),
+  learn: () => import('./tools/LearnTool.js'),
   looper: () => import('./tools/SmartLooperTool.js'),
   analytics: () => import('./tools/PracticeAnalyticsTool.js'),
   ...Object.fromEntries(['metronome', 'tuner', 'dictionary', 'vocal', 'smart_band', 'ear', 'capo', 'circle', 'transcriber', 'stems', 'pedalboard', 'stage'].map(name => [name, classic(name)])),
@@ -54,7 +54,7 @@ const GROUPS = [
   ]],
 ];
 
-const TITLES = new Map([['piano', 'Aprender piano'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
+const TITLES = new Map([['learn', 'Aprender'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
 
 export class ToolsView extends PlacedView {
   constructor(container) {
@@ -80,8 +80,8 @@ export class ToolsView extends PlacedView {
     if (!MODULES[name]) return;
     // «Mi progreso» ya es una ventana.
     if (name === 'analytics') { void this.start(name, null); return; }
-    // El piano ocupa la pantalla entera: también desde una canción, y «atrás» vuelve a ella.
-    if (name === 'piano' || appHistory.here.tab === this.tab) { this.go(place); return; }
+    // «Aprender» ocupa la pantalla entera: también desde una canción, y «atrás» vuelve a ella.
+    if (name === 'learn' || appHistory.here.tab === this.tab) { this.go(place); return; }
     this.stop();
     const sheet = new Sheet({ id: 'toolSheet', className: 'tool-sheet', title: TITLES.get(name), onClose: () => { if (this.sheet === sheet) { this.sheet = null; this.stop(); } } });
     this.sheet = sheet;
@@ -129,7 +129,7 @@ export class ToolsView extends PlacedView {
   render() {
     this.home.innerHTML = `
       <header class="songs-head"><h1 tabindex="-1">Herramientas</h1></header>
-      <button type="button" class="main-tool is-piano" data-tool="piano">${PIANO_ART}<span><strong>Aprender piano</strong><small>Un profesor que te escucha y va a tu paso, con tus canciones</small></span></button>
+      <button type="button" class="main-tool is-piano" data-tool="learn">${PIANO_ART}<span><strong>Aprender una canción</strong><small>Piano, guitarra, ukelele o voz, con un profesor que te escucha</small></span></button>
       <div class="main-tools">${MAIN.map(([id, name, art]) => `<button type="button" class="main-tool" data-tool="${id}">${art}<strong>${name}</strong></button>`).join('')}</div>
       ${GROUPS.map(([title, tools]) => `
         <section class="tool-group"><h2>${title}</h2>

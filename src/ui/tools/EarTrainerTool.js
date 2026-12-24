@@ -200,13 +200,13 @@ export class EarTrainerTool {
           <span class="ear-wave-bar"></span>
           <span class="ear-wave-bar"></span>
           <span class="ear-wave-bar"></span>
-          <span>🎧 Reproduciendo acorde con atención...</span>
+          <span>Reproduciendo acorde con atención...</span>
         </div>
       `;
     } else if (state === 'ready') {
       statusBox.innerHTML = `
         <div class="ear-audio-status ready">
-          <span>👉 ¿Qué acorde has escuchado? Elige una opción:</span>
+          <span>¿Qué acorde has escuchado? Elige una opción:</span>
         </div>
       `;
     } else {
@@ -257,11 +257,11 @@ export class EarTrainerTool {
       audioFeedback.hapticInTune();
       audioFeedback.playSuccess();
 
-      const bonusText = this.streak >= 2 ? ` 🔥 ¡Racha de ${this.streak} seguidos!` : '';
+      const bonusText = this.streak >= 2 ? ` ¡Racha de ${this.streak} seguidos!` : '';
       if (feedbackBox) {
         feedbackBox.innerHTML = `
           <div class="ear-feedback-card success">
-            <span class="feedback-icon">🎉</span>
+            <span class="feedback-icon"></span>
             <div class="feedback-text">
               <strong>¡CORRECTO! Acorde Identificado</strong>
               <p>Era <b>${this.currentQuestion.name}</b> (+10 Pts)${bonusText}</p>
@@ -280,7 +280,7 @@ export class EarTrainerTool {
       if (feedbackBox) {
         feedbackBox.innerHTML = `
           <div class="ear-feedback-card error">
-            <span class="feedback-icon">❌</span>
+            <span class="feedback-icon"></span>
             <div class="feedback-text">
               <strong>No era esa opción</strong>
               <p>Pulsaste <em>${selectedChord}</em>, pero sonaba <b>${this.currentQuestion.name}</b></p>
@@ -334,13 +334,13 @@ export class EarTrainerTool {
         <div class="tool-modal-dialog">
           <div class="tool-modal-header">
             <div class="tool-modal-title">
-              <span class="tool-modal-icon">👂</span>
+              <span class="tool-modal-icon"></span>
               <div>
                 <span class="tool-badge-studio">ENTRENAMIENTO AUDITIVO</span>
                 <h2>Entrenador de Oído Armónico</h2>
               </div>
             </div>
-            <button class="btn-close-tool-modal" id="btnCloseToolModal">✕</button>
+            <button class="btn-close-tool-modal" id="btnCloseToolModal"></button>
           </div>
 
           <div class="tool-panoramic-layout">
@@ -352,19 +352,19 @@ export class EarTrainerTool {
                 </div>
                 <div class="ear-score-badge streak">
                   <span class="ear-badge-lbl">Racha</span>
-                  <strong id="earStreakDisplay">🔥 ${this.streak}</strong>
+                  <strong id="earStreakDisplay">${this.streak}</strong>
                 </div>
                 <div class="ear-difficulty-selector">
                   <button class="ear-diff-btn ${this.difficulty === 'easy' ? 'active' : ''}" data-diff="easy">Fácil</button>
                   <button class="ear-diff-btn ${this.difficulty === 'medium' ? 'active' : ''}" data-diff="medium">Medio</button>
-                  <button class="ear-diff-btn ${this.difficulty === 'hard' ? 'active' : ''}" data-diff="hard">Pro</button>
+                  <button class="ear-diff-btn ${this.difficulty === 'hard' ? 'active' : ''}" data-diff="hard">Difícil</button>
                 </div>
               </div>
 
               <div class="ear-playback-center">
                 <button class="btn-play-ear-chord" id="btnPlayEarChord">
-                  <span class="ear-play-icon">🎧</span>
-                  <span>Escuchar Acorde</span>
+                  <span class="ear-play-icon"></span>
+                  <span>Escuchar</span>
                 </button>
                 <div id="earStatusBox" class="ear-status-box"></div>
               </div>
@@ -379,7 +379,7 @@ export class EarTrainerTool {
             <div class="tool-panoramic-side">
               <div class="ear-guide-card">
                 <div class="ear-guide-header">
-                  <span class="tool-badge-studio">CONSEJOS AUDITIVOS</span>
+                  <span class="tool-badge-studio">Ayuda</span>
                   <h3>¿Cómo reconocer acordes?</h3>
                 </div>
                 <ul class="ear-tips-list">

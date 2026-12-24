@@ -57,7 +57,7 @@ export class SongMenu {
         ['btnShareSong', 'share', 'Compartir', () => view.shareSong()],
         ['btnQuickExportPdf', 'print', 'Imprimir', () => window.print()],
       ],
-      keep: [...(view.soundingChords().length ? [['btnLearnPiano', 'keyboard', 'Aprenderla al piano', () => events.emit('ui:openTool', { tool: 'piano', song: { id: view.currentSong.id, title: view.currentSong.title, artist: view.currentSong.artist || '' } })]] : []), ['btnAddToSetlist', 'list', 'Añadir a un repertorio', () => events.emit('setlist:add', view.currentSong)]],
+      keep: [['btnLearnFromMenu', 'note', 'Aprenderla: piano, guitarra o voz', () => view.learn()], ['btnAddToSetlist', 'list', 'Añadir a un repertorio', () => events.emit('setlist:add', view.currentSong)]],
       more: [
         ['Practicar', [
           ['btnOpenLooperQuick', 'loop', 'Repetir un trozo y subir la velocidad', tool('looper')],

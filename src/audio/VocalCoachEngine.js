@@ -14,11 +14,11 @@ const LATIN_NAMES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#',
 
 // Consejos didácticos categorizados
 const DIDACTIC_TIPS = {
-  PERFECT: ['🎯 Tono centrado en la referencia.', '✨ Afinación dentro del margen elegido.'],
+  PERFECT: ['Tono centrado en la referencia.', 'Afinación dentro del margen elegido.'],
   FLAT: ['⬆️ La señal está por debajo de la nota de referencia.'],
   SHARP: ['⬇️ La señal está por encima de la nota de referencia.'],
-  BREATH_DROP: ['🔉 El nivel de la señal ha bajado. Revisa la distancia al micrófono.'],
-  UNSTABLE: ['🌊 El tono fluctúa; puede ser vibrato, una transición o ruido.']
+  BREATH_DROP: ['El nivel de la señal ha bajado. Revisa la distancia al micrófono.'],
+  UNSTABLE: ['El tono fluctúa; puede ser vibrato, una transición o ruido.']
 };
 
 export class VocalCoachEngine {
@@ -68,7 +68,7 @@ export class VocalCoachEngine {
     };
 
     // Control de tips didácticos
-    this.currentTip = '🎙️ Canta una nota para comenzar el análisis vocal.';
+    this.currentTip = 'Canta una nota para comenzar el análisis vocal.';
     this.lastTipChangeTime = 0;
     this.tipCooldownMs = 3000;
   }

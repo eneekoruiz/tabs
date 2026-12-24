@@ -9,6 +9,7 @@ import { chordEngine } from '../../tools/ChordEngine.js';
 import { foldControls } from '../ProgressiveDisclosure.js';
 
 const HOST = '#toolModalHost';
+const HEADERS = ['tool-modal', 'vocal', 'transcriber', 'stems-modal', 'smartband-modal', 'pedalboard-modal', 'stage'].map(name => `.${name}-header`).join(', ');
 const MAKERS = {
   metronome: async () => new (await import('./MetronomeTool.js')).MetronomeTool(toolAudio),
   tuner: async () => new (await import('./TunerTool.js')).TunerTool(toolAudio),
@@ -54,6 +55,8 @@ class ClassicTool {
   }
 
   arrange(host, name) {
+    // El nombre y «volver» ya los pone la pantalla.
+    host.querySelectorAll(HEADERS).forEach(header => { header.hidden = true; });
     host.querySelectorAll('[aria-modal], [role="dialog"]').forEach(node => {
       node.removeAttribute('aria-modal');
       if (node.getAttribute('role') === 'dialog') node.setAttribute('role', 'region');

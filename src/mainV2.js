@@ -20,6 +20,8 @@ import { SettingsView } from './ui/SettingsView.js';
 import { LyricsChordsView } from './ui/LyricsChordsView.js';
 import { openSong } from './ui/OpenSong.js';
 import { openAddToSetlist } from './ui/lists/SetlistSheets.js';
+import { lyricsKeeper } from './ui/lists/KeepBar.js';
+import { setlistManager } from './data/SetlistManager.js';
 import { receiveFiles } from './ui/songs/ReceiveFiles.js';
 import './ui/KeyboardShortcuts.js';
 
@@ -55,6 +57,16 @@ async function keepOffline() {
   try { watchForUpdates(await offlinePacks.start()); setTimeout(() => void offlinePacks.keepUp(), 3000); } catch (error) { console.warn('[Arranque] Sin conexión no se podrá abrir:', error); }
 }
 
+/** Las letras de las favoritas y de los repertorios, sin prisa y sin que haya que pedirlas. */
+function keepLyrics() {
+  const wanted = () => {
+    const inSetlists = new Set(setlistManager.setlists.flatMap(({ songIds }) => songIds));
+    lyricsKeeper.keepUp([...new Map([...songs.favorites(), ...[...inSetlists].map(id => { const own = songs.saved(id); return own && songs.find(own.title, own.artist); })].filter(Boolean).map(song => [song.id, song])).values()]);
+  };
+  let later; const soon = () => { clearTimeout(later); later = setTimeout(wanted, 6000); };
+  events.on('songs:changed', soon); events.on('setlist:updated', soon); addEventListener('online', soon); soon();
+}
+
 function start() {
   applyTheme();
   installAudioSession();
@@ -72,7 +84,7 @@ function start() {
   stopDoubleTapZoom();
   acceptDroppedFiles();
   retryWhenOnline();
-  songs.open().then(() => whenIdle(() => songs.prepare()), error => { console.error('[Arranque]', error); home?.failed(); });
+  songs.open().then(() => { whenIdle(() => songs.prepare()); keepLyrics(); }, error => { console.error('[Arranque]', error); home?.failed(); });
   whenIdle(keepOffline);
 }
 

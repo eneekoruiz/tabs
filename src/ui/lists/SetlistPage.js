@@ -10,6 +10,8 @@ import { openSong } from '../OpenSong.js';
 import { glyph } from '../Glyphs.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { openSetlistOptions, openSetlistSong, openSongPicker } from './SetlistSheets.js';
+import { songs as library } from '../../data/SongSearch.js';
+import { KeepBar } from './KeepBar.js';
 import { clock, countAndTime } from './setlistText.js';
 
 const capoText = capo => (capo ? `cejilla ${capo}` : '');
@@ -46,10 +48,12 @@ export class SetlistPage {
         <button type="button" class="tc-button is-primary" data-act="start" data-key="start">${glyph('play', 20)}${active ? 'Empezar de nuevo' : 'Empezar'}</button>
         <button type="button" class="tc-button" data-act="add" data-key="add" aria-haspopup="dialog">${glyph('plus', 20)}Añadir canciones</button>
       </div>
+      <div data-keep-bar></div>
       <ol class="setlist-songs">${setlist.songIds.map((id, i) => this.row(setlist, id, i)).join('')}</ol>
       <p class="sr-only" id="setlistHelp">Con las flechas arriba y abajo se cambia el orden.</p>`
       : `<div class="empty"><p>Todavía no tiene canciones. Se tocan en el orden en que las pongas y luego puedes moverlas.</p><button type="button" class="tc-button is-primary" data-act="add" data-key="add" aria-haspopup="dialog">${glyph('plus', 20)}Añadir canciones</button></div>`}
       <p class="sr-only" role="status" data-status></p>`;
+    this.keep?.destroy(); this.keep = count ? new KeepBar(this.host.querySelector('[data-keep-bar]'), `setlist-${this.id}`, () => [...this.songs.values()].map(song => song && library.isOpen && library.find(song.title, song.artist)).filter(Boolean)) : null;
     if (kept) this.host.querySelector(`[data-key="${kept}"]`)?.focus({ preventScroll: true });
   }
 
@@ -131,5 +135,5 @@ export class SetlistPage {
     frame = requestAnimationFrame(scroll);
   }
 
-  destroy() { this.gone = true; }
+  destroy() { this.gone = true; this.keep?.destroy(); }
 }

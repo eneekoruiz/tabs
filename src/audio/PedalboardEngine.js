@@ -551,7 +551,7 @@ export class PedalboardEngine {
 
     const presets = {
       metal: {
-        name: '⚡ High-Gain Lead',
+        name: 'Metal',
         description: 'Tono demoledor para Heavy Metal y Solos virtuosos con compresión y noise gate activo.',
         params: {
           gateEnabled: true,
@@ -576,7 +576,7 @@ export class PedalboardEngine {
         }
       },
       rock: {
-        name: '🎸 British Crunch',
+        name: 'Rock',
         description: 'Saturación cálida con mordiente estilo Marshall / Plexi.',
         params: {
           gateEnabled: true,
@@ -601,7 +601,7 @@ export class PedalboardEngine {
         }
       },
       blues: {
-        name: '🎷 Warm Tube Blues',
+        name: 'Warm Blues',
         description: 'Overdrive dinámico sensible al tacto con reverb de muelle estilo Fender Twin Reverb.',
         params: {
           gateEnabled: false,
@@ -626,7 +626,7 @@ export class PedalboardEngine {
         }
       },
       jazz: {
-        name: '☕ Velvet Jazz Clean',
+        name: 'Jazz Clean',
         description: 'Tono limpio, redondo y aterciopelado con realce de medios y room reverb sutil.',
         params: {
           gateEnabled: false,
@@ -651,7 +651,7 @@ export class PedalboardEngine {
         }
       },
       pop: {
-        name: '✨ Crystal Chorus & Delay',
+        name: 'Pop & Delay',
         description: 'Sonido moderno pulido con modulación espacial y repeticiones etéreas.',
         params: {
           gateEnabled: true,
@@ -679,7 +679,7 @@ export class PedalboardEngine {
         }
       },
       acoustic: {
-        name: '🌲 Acoustic Shimmer & Resonance',
+        name: 'Acústica & Resonance',
         description: 'Brillo y cuerpo cristalino para guitarras acústicas y ukeleles.',
         params: {
           gateEnabled: false,

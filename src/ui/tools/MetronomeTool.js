@@ -179,8 +179,8 @@ export class MetronomeTool {
     const btn = container?.querySelector('#btnToggleMetronome');
     if (btn) {
       btn.innerHTML = this.isRunning
-        ? '<span>⏹ Detener Metrónomo</span>'
-        : '<span>▶ Iniciar Metrónomo</span>';
+        ? '<span>Parar</span>'
+        : '<span>Empezar</span>';
       btn.classList.toggle('active', this.isRunning);
     }
   }
@@ -192,13 +192,13 @@ export class MetronomeTool {
         <div class="tool-modal-dialog">
           <div class="tool-modal-header">
             <div class="tool-modal-title">
-              <span class="tool-modal-icon">⏱️</span>
+              <span class="tool-modal-icon"></span>
               <div>
                 <span class="tool-badge-studio">TEMPO & RITMO DE ESTUDIO</span>
                 <h2>Metrónomo de Precisión Pro</h2>
               </div>
             </div>
-            <button class="btn-close-tool-modal" id="btnCloseToolModal" aria-label="Cerrar metrónomo">✕</button>
+            <button class="btn-close-tool-modal" id="btnCloseToolModal" aria-label="Cerrar metrónomo"></button>
           </div>
 
           <div class="tool-panoramic-layout">
@@ -206,7 +206,7 @@ export class MetronomeTool {
               <div class="metronome-visual-bpm-box">
                 <span class="metronome-tempo-name">${this.getTempoName(this.bpm)}</span>
                 <span class="metronome-bpm-big" id="metronomeBpmDisplay">${this.bpm}</span>
-                <span class="metronome-bpm-label">BPM (Pulsos por Minuto)</span>
+                <span class="metronome-bpm-label">pulsos por minuto</span>
               </div>
 
               <div class="metronome-led-strip">
@@ -225,10 +225,10 @@ export class MetronomeTool {
 
               <div class="metronome-action-cluster">
                 <button class="btn-metronome-main ${this.isRunning ? 'active' : ''}" id="btnToggleMetronome">
-                  <span>${this.isRunning ? '⏹ Detener Metrónomo' : '▶ Iniciar Metrónomo'}</span>
+                  <span>${this.isRunning ? 'Parar' : 'Empezar'}</span>
                 </button>
                 <button class="btn-tap-tempo" id="btnTapTempo">
-                  <span>🖐️ TAP TEMPO</span>
+                  <span>Marcar el pulso</span>
                 </button>
               </div>
             </div>
@@ -236,7 +236,7 @@ export class MetronomeTool {
             <div class="tool-panoramic-side">
               <div class="metronome-side-controls">
                 <div class="metro-param-group">
-                  <label class="metro-param-label">Compás Rítmico</label>
+                  <label class="metro-param-label">Compás</label>
                   <div class="metro-pill-grid">
                     ${['2/4', '3/4', '4/4', '6/8', '12/8'].map(ts => `
                       <button class="metro-pill-btn ${this.timeSignature === ts ? 'active' : ''}" data-param="timeSignature" data-val="${ts}">${ts}</button>
@@ -245,21 +245,21 @@ export class MetronomeTool {
                 </div>
 
                 <div class="metro-param-group">
-                  <label class="metro-param-label">Subdivisión de Pulso</label>
+                  <label class="metro-param-label">Subdivisión</label>
                   <div class="metro-pill-grid">
                     <button class="metro-pill-btn ${this.subdivision === 'quarter' ? 'active' : ''}" data-param="subdivision" data-val="quarter">♩ Negras</button>
                     <button class="metro-pill-btn ${this.subdivision === 'eighth' ? 'active' : ''}" data-param="subdivision" data-val="eighth">♫ Corcheas</button>
-                    <button class="metro-pill-btn ${this.subdivision === 'triplet' ? 'active' : ''}" data-param="subdivision" data-val="triplet">3️⃣ Tresillos</button>
-                    <button class="metro-pill-btn ${this.subdivision === 'sixteenth' ? 'active' : ''}" data-param="subdivision" data-val="sixteenth">♬ Semicorcheas</button>
+                    <button class="metro-pill-btn ${this.subdivision === 'triplet' ? 'active' : ''}" data-param="subdivision" data-val="triplet">Tresillos</button>
+                    <button class="metro-pill-btn ${this.subdivision === 'sixteenth' ? 'active' : ''}" data-param="subdivision" data-val="sixteenth">Semicorcheas</button>
                   </div>
                 </div>
 
                 <div class="metro-param-group">
-                  <label class="metro-param-label">Timbre del Click</label>
+                  <label class="metro-param-label">Sonido</label>
                   <div class="metro-pill-grid">
-                    <button class="metro-pill-btn ${this.sound === 'woodblock' ? 'active' : ''}" data-param="sound" data-val="woodblock">🪵 Clave Madera</button>
-                    <button class="metro-pill-btn ${this.sound === 'digital' ? 'active' : ''}" data-param="sound" data-val="digital">⚡ Digital Beep</button>
-                    <button class="metro-pill-btn ${this.sound === 'drum' ? 'active' : ''}" data-param="sound" data-val="drum">🥁 Bombo / Rim</button>
+                    <button class="metro-pill-btn ${this.sound === 'woodblock' ? 'active' : ''}" data-param="sound" data-val="woodblock">Madera</button>
+                    <button class="metro-pill-btn ${this.sound === 'digital' ? 'active' : ''}" data-param="sound" data-val="digital">Pitido</button>
+                    <button class="metro-pill-btn ${this.sound === 'drum' ? 'active' : ''}" data-param="sound" data-val="drum">Batería</button>
                   </div>
                 </div>
               </div>

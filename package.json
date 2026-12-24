@@ -32,7 +32,7 @@
     "test:song": "node --test tests/song-screen.unit.mjs",
     "test:band": "node --test tests/band.unit.mjs",
     "test:voice": "node --test tests/voice.unit.mjs",
-    "test:piano": "node --test tests/piano.unit.mjs",
+    "test:learn": "node --test tests/learn.unit.mjs tests/packed.unit.mjs tests/lyrics-keeper.unit.mjs",
     "audit:harmony": "node scripts/audit-harmony.mjs --all"
   },
   "devDependencies": {

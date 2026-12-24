@@ -147,7 +147,7 @@ export class TunerTool {
     if (statusPill) {
       if (Math.abs(cents) <= 5) {
         statusPill.className = 'tuner-status-pill in-tune';
-        statusPill.textContent = '✨ ¡AFINADO PERFECTO!';
+        statusPill.textContent = '¡AFINADO PERFECTO!';
       } else if (cents < -5) {
         statusPill.className = 'tuner-status-pill flat';
         statusPill.textContent = '⬇️ GRAVE (Apretar cuerda)';
@@ -165,13 +165,13 @@ export class TunerTool {
         <div class="tool-modal-dialog">
           <div class="tool-modal-header">
             <div class="tool-modal-title">
-              <span class="tool-modal-icon">🎵</span>
+              <span class="tool-modal-icon"></span>
               <div>
                 <span class="tool-badge-studio">AFINACIÓN PROFESIONAL</span>
                 <h2>Afinador de Instrumentos Pro</h2>
               </div>
             </div>
-            <button class="btn-close-tool-modal" id="btnCloseToolModal" aria-label="Cerrar afinador">✕</button>
+            <button class="btn-close-tool-modal" id="btnCloseToolModal" aria-label="Cerrar afinador"></button>
           </div>
 
           <!-- Pestañas de Selección de Modo (Automático vs Manual de Oído) -->
@@ -218,7 +218,7 @@ export class TunerTool {
             <!-- MODO 2: AFINADOR MANUAL DE OÍDO (DIAPASÓN) -->
             <div class="tool-panoramic-main" id="manualTunerSection" role="tabpanel" aria-labelledby="btnModeManualTuner" style="display: ${this.mode === 'manual' ? 'flex' : 'none'};">
               <div class="tuner-main-box">
-                <label class="metro-param-label" style="text-align: center; margin-bottom: 8px;">Afinación del Instrumento</label>
+                <label class="metro-param-label" style="text-align: center; margin-bottom: 8px;">Afinación</label>
                 <div class="tuner-preset-selector">
                   <select id="selTuningPreset" class="tuner-select-full">
                     ${Object.entries(TUNINGS_DATA).map(([k, v]) => `
@@ -237,7 +237,7 @@ export class TunerTool {
                     </div>
                     <div class="string-card-right">
                       <span class="string-freq-label">${s.freq.toFixed(1)} Hz</span>
-                      <span class="string-action-btn">🔊 Escuchar Tono</span>
+                      <span class="string-action-btn">Escuchar</span>
                     </div>
                   </button>
                 `).join('')}
@@ -248,18 +248,18 @@ export class TunerTool {
             <div class="tool-panoramic-side">
               <div class="tuner-side-info-card">
                 <div class="tuner-side-header">
-                  <span class="tool-badge-studio">CONSEJOS PRO</span>
-                  <h3>Guía de Afinación</h3>
+                  <span class="tool-badge-studio">Ayuda</span>
+                  <h3>Cómo afinar</h3>
                 </div>
                 <details class="tuner-guide-details" open>
-                  <summary class="tuner-guide-summary">¿Cómo afinar correctamente? ▾</summary>
+                  <summary class="tuner-guide-summary">Paso a paso</summary>
                   <p class="tuner-instruction-text" style="margin-top: 10px;">
                     <strong>Escuchar micrófono:</strong> toca una cuerda al aire y ajusta hasta centrar la aguja.<br><br>
                     <strong>Notas de referencia:</strong> pulsa una cuerda y compárala de oído con tu instrumento.
                   </p>
                 </details>
                 <div class="tuner-ref-freq-pill" style="margin-top: 14px;">
-                  <span>Calibración: A4 = 440.0 Hz (Estándar ISO)</span>
+                  <span>El La de referencia es el de Ajustes</span>
                 </div>
               </div>
             </div>

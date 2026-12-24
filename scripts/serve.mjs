@@ -9,7 +9,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { offlineFiles, workerWithFiles } from './offline/files.mjs';
+import { offlineFiles, publishedBody, publishedName, workerWithFiles } from './offline/files.mjs';
 
 const port = Number(process.argv[2] || 3000);
 const root = resolve(process.argv[3] || fileURLToPath(new URL('..', import.meta.url)));
@@ -30,6 +30,8 @@ createServer(async (request, response) => {
     // Una dirección sin extensión es una pantalla de la app.
     const file = join(root, extname(path) ? path : 'index.html');
     if (!file.startsWith(root + sep)) { send(403); return; }
+    const source = path.slice(1).replace(/\.bin$/, '.json');
+    if (path.endsWith('.bin') && publishedName(source) === path.slice(1) && await stat(join(root, source)).catch(() => null)) { send(200, { 'Content-Type': 'application/octet-stream' }, await publishedBody(root, source)); return; }
     const info = await stat(file).catch(() => null);
     if (!info?.isFile()) { send(404, { 'Content-Type': TYPES['.txt'] }, 'No existe'); return; }
     const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream'; const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '') || [];

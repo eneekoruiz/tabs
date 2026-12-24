@@ -1,11 +1,12 @@
 /**
- * @file PianoEar.js
+ * @file Ear.js
  * @description El oído del profesor: reconoce por el micrófono las teclas que se tocan en un piano de verdad.
  *
  * No intenta transcribir lo que oiga: sabe qué notas tocan ahora y comprueba si acaban de empezar a sonar. Así
  * distingue acordes enteros con un micrófono de móvil. Lo que suena y no se esperaba solo se da por fallo cuando
  * es una nota clara y sola. Todo se analiza en el dispositivo.
  */
+import { PitchDetector } from '../../assets/vendor/pitchy/4.1.0/pitchy.js';
 import { closeMicrophone, openMicrophone, resumeAudio } from '../audio/AudioSession.js';
 
 /** Muestras que se miran cada vez: unas 170 ms, lo justo para separar las notas graves. */
@@ -123,29 +124,72 @@ export class NoteListener {
   }
 }
 
-/** El micrófono abierto y escuchando. */
-export class PianoEar {
-  /** @param {{expected: () => number[], onNote: (midi: number) => void, onWrong: (midi: number) => void, onLevel?: (level: number) => void}} options */
-  constructor(options) { Object.assign(this, { onLevel: () => {}, ...options }); }
+const RISE = 1.5;
+/** Los acordes de una guitarra o un ukelele: cuándo se da un golpe y a cuál de los de la canción suena. */
+export class ChordListener {
+  constructor(sampleRate, size = WINDOW) { this.rate = sampleRate; this.size = size; this.spectrum = new Spectrum(size); this.loud = []; this.frame = 0; this.struck = null; this.ready = 0; }
+
+  /** Cuánto suena cada una de las doce notas, sin importar la octava. */
+  chroma(samples) {
+    const magnitudes = this.spectrum.of(samples); const found = new Float32Array(12); const bin = this.rate / this.size;
+    for (let i = Math.ceil(75 / bin); i * bin < 1300; i += 1) {
+      const here = magnitudes[i]; if (here <= magnitudes[i - 1] || here < magnitudes[i + 1]) continue;
+      // El pico de verdad está entre dos casillas: en las graves, medio semitono son menos de una.
+      const [a, b, c] = [magnitudes[i - 1], here, magnitudes[i + 1]].map(value => Math.log(value + 1e-9)); const shift = (a - c) / (2 * (a - 2 * b + c)) || 0;
+      const midi = 69 + 12 * Math.log2((i + shift) * bin / 440); const near = Math.round(midi);
+      found[(near + 120) % 12] += Math.sqrt(here) * Math.max(0, 1 - Math.abs(midi - near) * 2) / (1 + (i * bin / 600) ** 2);
+    }
+    const most = Math.max(...found, 1e-9); return found.map(value => value / most);
+  }
+
+  /** Lo que se parece lo que suena a un acorde: sus notas, altas, y las demás, calladas. */
+  static fit(chroma, pitches) {
+    const own = new Set(pitches.map(pitch => pitch % 12)); let inside = 0; let outside = 0;
+    chroma.forEach((value, pitch) => { if (own.has(pitch)) inside += value; else outside += value; });
+    return inside / own.size - outside / (12 - own.size) * 1.6;
+  }
+
+  /**
+   * @param {Float32Array} samples @param {Array<{id: number, pitches: number[]}>} chords los de la canción @param {number[]} expected
+   * @returns {{strum: number|null, level: number}} `strum`, el acorde al que suena el golpe que se acaba de dar
+   */
+  listen(samples, chords, expected = []) {
+    this.frame += 1;
+    // Un golpe se nota en los agudos: el chasquido de la púa o de la uña. Las graves, al apagarse, suben y bajan solas.
+    const recent = 1440; let power = 0; let snap = 0;
+    for (let i = samples.length - recent; i < samples.length; i += 1) { const edge = samples[i] - 1.6 * samples[i - 1] + .7 * samples[i - 2]; power += samples[i] * samples[i]; snap += edge * edge; }
+    const level = Math.sqrt(power / recent); const now = Math.sqrt(snap / recent); const least = this.loud.length ? Math.max(1e-6, Math.min(...this.loud)) : now; this.loud.push(now); if (this.loud.length > 3) this.loud.shift();
+    this.top = Math.max(now, (this.top || 0) * .985);
+    if (!this.struck && this.frame > this.ready && level > .005 && now > least * RISE && now > this.top * .25) this.struck = this.frame;
+    // Se espera a que suene el acorde entero: el rasgueo tarda, y al principio aún se oye el de antes.
+    if (!this.struck || this.frame < this.struck + 4) return { strum: null, level };
+    this.struck = null; this.ready = this.frame + 1;
+    const chroma = this.chroma(samples.subarray(samples.length - WINDOW)); const scores = chords.map(({ id, pitches }) => [id, ChordListener.fit(chroma, pitches)]).sort((a, b) => b[1] - a[1]);
+    const [best, most] = scores[0] || []; if (best === undefined || most < .22) return { strum: null, level };
+    const wanted = scores.find(([id, score]) => expected.includes(id) && score > most - .16 && score > .22);
+    return { strum: wanted ? wanted[0] : best, level };
+  }
+}
+
+const constraints = { audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } };
+
+/** El micrófono abierto y escuchando. De qué esté pendiente depende de lo que se aprende. */
+class OpenEar {
+  constructor(options) { Object.assign(this, options); }
 
   get isOpen() { return Boolean(this.stream); }
 
   /** Hay que llamarlo dentro del toque. @param {AudioContext} context */
   async open(context) {
     const turn = this.turn = (this.turn || 0) + 1;
-    const stream = await openMicrophone({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
+    const stream = await openMicrophone(constraints);
     if (turn !== this.turn) { closeMicrophone(stream); return false; }
     this.stream = stream; await resumeAudio(context);
     if (turn !== this.turn) return false;
-    this.source = context.createMediaStreamSource(stream); this.analyser = context.createAnalyser(); this.analyser.fftSize = WINDOW;
-    this.source.connect(this.analyser);
-    const samples = new Float32Array(WINDOW); const listener = new NoteListener(context.sampleRate);
-    this.timer = setInterval(() => {
-      if (this.isDeaf) return;
-      this.analyser.getFloatTimeDomainData(samples);
-      const { heard, wrong, level } = listener.listen(samples, this.expected());
-      this.onLevel(level); heard.forEach(midi => this.onNote(midi)); if (wrong !== null) this.onWrong(wrong);
-    }, EVERY_MS);
+    this.source = context.createMediaStreamSource(stream); this.analyser = context.createAnalyser(); this.analyser.fftSize = this.window || WINDOW;
+    this.source.connect(this.analyser); this.begin(context.sampleRate);
+    const samples = new Float32Array(this.analyser.fftSize);
+    this.timer = setInterval(() => { if (this.isDeaf) return; this.analyser.getFloatTimeDomainData(samples); this.hear(samples); }, EVERY_MS);
     return true;
   }
 
@@ -153,5 +197,31 @@ export class PianoEar {
     this.turn = (this.turn || 0) + 1; clearInterval(this.timer); this.source?.disconnect();
     if (this.stream) closeMicrophone(this.stream);
     this.stream = null; this.source = null; this.analyser = null;
+  }
+}
+
+/** Opciones: `expected()`, las notas que se esperan; `onNote(midi)`; `onWrong(midi)`. */
+export class PianoEar extends OpenEar {
+  begin(rate) { this.listener = new NoteListener(rate); }
+  hear(samples) { const { heard, wrong } = this.listener.listen(samples, this.expected()); heard.forEach(midi => this.onNote(midi)); if (wrong !== null) this.onWrong(wrong); }
+}
+
+/** Opciones: `expected()`, `onNote(acorde)` y `chords`. */
+export class StrumEar extends OpenEar {
+  begin(rate) { this.listener = new ChordListener(rate); }
+  hear(samples) { const { strum } = this.listener.listen(samples, this.chords, this.expected()); if (strum !== null) this.onNote(strum); }
+}
+/** Lo que tarda en saberse a qué acorde suena un golpe. */
+export const STRUM_DELAY = .16;
+
+/** Opciones: `onVoice(semitonos | null)`, a cada mirada. */
+export class VoiceEar extends OpenEar {
+  get window() { return 2048; }
+  begin(rate) { this.rate = rate; this.detector = PitchDetector.forFloat32Array(2048); this.detector.minVolumeDecibels = -45; this.recent = []; }
+  hear(samples) {
+    const [frequency, clarity] = this.detector.findPitch(samples, this.rate); const isVoice = clarity > .86 && frequency > 70 && frequency < 1100;
+    // La mediana de tres quita los saltos de octava sueltos.
+    this.recent.push(isVoice ? 69 + 12 * Math.log2(frequency / 440) : null); if (this.recent.length > 3) this.recent.shift();
+    const sung = this.recent.filter(value => value !== null).sort((a, b) => a - b); this.onVoice(sung.length > 1 ? sung[sung.length >> 1] : null);
   }
 }

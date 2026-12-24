@@ -77,14 +77,14 @@ export class AudioTranscriberTool extends Component {
               <h2 class="transcriber-title">Transcripción de Audio a Acordes</h2>
               <p class="transcriber-subtitle">Estimación de acordes para revisar de oído. Las mezclas completas y la voz sola pueden dar resultados imprecisos.</p>
             </div>
-            <button class="btn-close-transcriber" id="btnCloseTranscriber" aria-label="Cerrar Transcriptor">✕</button>
+            <button class="btn-close-transcriber" id="btnCloseTranscriber" aria-label="Cerrar Transcriptor"></button>
           </div>
 
           <!-- LIENZO DE VISUALIZACIÓN DE ONDA -->
           <div class="transcriber-wave-viewport">
             <canvas id="transcriptionWaveCanvas" class="transcription-wave-canvas" width="680" height="140"></canvas>
             <div class="transcriber-wave-overlay-info" id="waveStatusOverlay">
-              <span class="wave-status-text" id="lblWaveStatus" role="status" aria-live="polite">${this.isRecording ? '🔴 Grabando idea...' : 'Listo para grabar o importar audio'}</span>
+              <span class="wave-status-text" id="lblWaveStatus" role="status" aria-live="polite">${this.isRecording ? 'Grabando idea...' : 'Listo para grabar o importar audio'}</span>
             </div>
           </div>
 
@@ -92,11 +92,11 @@ export class AudioTranscriberTool extends Component {
           <div class="transcriber-action-bar">
             <button class="btn-transcriber-rec ${this.isRecording ? 'recording' : ''}" id="btnToggleTranscribeRec">
               <span class="rec-pulsing-dot"></span>
-              <span id="lblTranscribeRec">${this.isRecording ? 'Detener y Analizar' : '🎙️ Grabar con Micrófono'}</span>
+              <span id="lblTranscribeRec">${this.isRecording ? 'Parar y analizar' : 'Grabar'}</span>
             </button>
 
             <label class="btn-transcriber-upload" for="fileAudioUpload" id="lblAudioUpload" role="button" tabindex="0">
-              <span>📁 Subir Archivo Audio</span>
+              <span>Abrir un audio</span>
               <input type="file" id="fileAudioUpload" accept="audio/*,video/*" style="display: none;" />
             </label>
           </div>
@@ -104,19 +104,19 @@ export class AudioTranscriberTool extends Component {
           <!-- ESTADO DE PROCESAMIENTO -->
           <div class="transcriber-progress-box" id="transcriberProgressBox" style="display: none;">
             <div class="transcriber-spinner"></div>
-            <span class="transcriber-progress-msg">Analizando espectro FFT y extrayendo cromagrama armónico...</span>
+            <span class="transcriber-progress-msg">Buscando los acordes…</span>
           </div>
 
           <!-- RESULTADOS: TIMELINE DE ACORDES DETECTADOS -->
           <div class="transcription-results-section" id="transcriptionResultsSection" style="display: ${this.lastTranscription ? 'block' : 'none'};">
             <div class="results-header-row">
               <div class="results-meta-badge">
-                <span>Tonalidad Estimada:</span>
+                <span>Tono:</span>
                 <strong id="lblDetectedKey">${this.lastTranscription?.detectedKey || 'C Mayor'}</strong>
               </div>
               <div class="results-actions-right">
                 <button class="btn-transcribe-preview" id="btnPlayTranscriptionPreview">
-                  <span>${this.isPlayingPreview ? '⏸ Pausar' : '▶ Pre-escucha'}</span>
+                  <span>${this.isPlayingPreview ? 'Pausar' : 'Escuchar'}</span>
                 </button>
               </div>
             </div>
@@ -129,13 +129,13 @@ export class AudioTranscriberTool extends Component {
             <!-- BOTONES DE EXPORTACIÓN Y CARGA -->
             <div class="transcription-export-bar">
               <button class="btn-transcribe-load" id="btnLoadInSongViewer">
-                <span>🎵 Abrir en Visor de Acordes</span>
+                <span>Abrir como canción</span>
               </button>
               <button class="btn-transcribe-save" id="btnSaveToMyTabs">
-                <span>💾 Guardar en Mis Tabs</span>
+                <span>Guardarla</span>
               </button>
               <button class="btn-transcribe-copy" id="btnCopyChordPro">
-                <span>📋 Copiar ChordPro</span>
+                <span>Copiar ChordPro</span>
               </button>
             </div>
           </div>
@@ -206,7 +206,7 @@ export class AudioTranscriberTool extends Component {
       }
     });
 
-    // Botón Pre-escucha
+    // Botón Escuchar
     card.querySelector('#btnPlayTranscriptionPreview')?.addEventListener('click', () => {
       this._togglePreview(container);
     });
@@ -217,7 +217,7 @@ export class AudioTranscriberTool extends Component {
       this.close(container);
     });
 
-    // Botón Guardar en Mis Tabs
+    // Botón Guardarla
     card.querySelector('#btnSaveToMyTabs')?.addEventListener('click', async () => {
       await this._saveToMyTabs();
     });
@@ -249,8 +249,8 @@ export class AudioTranscriberTool extends Component {
       const lbl = container.querySelector('#lblTranscribeRec');
       const status = container.querySelector('#lblWaveStatus');
       if (btn) btn.classList.add('recording');
-      if (lbl) lbl.textContent = 'Detener y Analizar';
-      if (status) status.textContent = '🔴 Grabando idea en vivo... ¡Toca tus acordes!';
+      if (lbl) lbl.textContent = 'Parar y analizar';
+      if (status) status.textContent = 'Grabando idea en vivo... ¡Toca tus acordes!';
     } catch (err) {
       console.warn('[AudioTranscriberTool] Error iniciando grabación:', err);
       this._showError(container, err);
@@ -334,7 +334,7 @@ export class AudioTranscriberTool extends Component {
     const lblRec = container.querySelector('#lblTranscribeRec');
 
     if (btnRec) btnRec.classList.remove('recording');
-    if (lblRec) lblRec.textContent = '🎙️ Grabar Nueva Idea';
+    if (lblRec) lblRec.textContent = 'Grabar Nueva Idea';
     if (status) status.textContent = `Transcripción lista (${this.lastTranscription.chords.length} acordes)`;
 
     if (resultsSec) resultsSec.style.display = 'block';
@@ -346,11 +346,11 @@ export class AudioTranscriberTool extends Component {
     if (this.isPlayingPreview) {
       this.stopPreview();
       const btn = container.querySelector('#btnPlayTranscriptionPreview');
-      if (btn) btn.innerHTML = '<span>▶ Pre-escucha</span>';
+      if (btn) btn.innerHTML = '<span>Escuchar</span>';
     } else {
       this.isPlayingPreview = true;
       const btn = container.querySelector('#btnPlayTranscriptionPreview');
-      if (btn) btn.innerHTML = '<span>⏸ Pausar</span>';
+      if (btn) btn.innerHTML = '<span>Pausar</span>';
       this._playChordSequence(0, container);
     }
   }
@@ -359,7 +359,7 @@ export class AudioTranscriberTool extends Component {
     if (!this.isPlayingPreview || !this.lastTranscription || index >= this.lastTranscription.chords.length) {
       this.stopPreview();
       const btn = container.querySelector('#btnPlayTranscriptionPreview');
-      if (btn) btn.innerHTML = '<span>▶ Pre-escucha</span>';
+      if (btn) btn.innerHTML = '<span>Escuchar</span>';
       return;
     }
 
@@ -420,7 +420,7 @@ export class AudioTranscriberTool extends Component {
     const status = container.querySelector('#lblWaveStatus');
     if (status) status.textContent = error.message || 'No se pudo analizar el audio.';
     const label = container.querySelector('#lblTranscribeRec');
-    if (label) label.textContent = 'Grabar con Micrófono';
+    if (label) label.textContent = 'Grabar';
     container.querySelector('#btnToggleTranscribeRec')?.classList.remove('recording');
   }
 

@@ -166,13 +166,13 @@ export class CircleOfFifthsTool {
         <div class="tool-modal-dialog">
           <div class="tool-modal-header">
             <div class="tool-modal-title">
-              <span class="tool-modal-icon">⭕</span>
+              <span class="tool-modal-icon"></span>
               <div>
                 <span class="tool-badge-studio">ARMONÍA & COMPOSICIÓN</span>
                 <h2>Círculo de Quintas Interactivo</h2>
               </div>
             </div>
-            <button class="btn-close-tool-modal btn-close-modal" id="btnCloseToolModal">✕</button>
+            <button class="btn-close-tool-modal btn-close-modal" id="btnCloseToolModal"></button>
           </div>
 
           <div class="tool-panoramic-layout">

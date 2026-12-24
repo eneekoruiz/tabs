@@ -6,7 +6,16 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { PACKS } from '../../src/data/OfflinePackList.js';
+
+/** Los datos grandes se publican comprimidos y con otro nombre; los lee `src/data/Packed.js`. */
+const PACKED = /^assets\/data\/(?:library\/\d+|vocal-references\/[0-9a-f]{40})\.json$/;
+export const publishedName = path => (PACKED.test(path) ? path.replace(/\.json$/, '.bin') : path);
+/** Lo que se publica de un archivo del repositorio. Siempre sale igual: si no, se volvería a bajar sin haber cambiado. */
+export async function publishedBody(root, path) {
+  const body = await readFile(join(root, path)); return PACKED.test(path) ? gzipSync(body, { level: 9 }) : body;
+}
 
 const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bnew URL\(\s*)['"](\.{1,2}\/[^'"]+\.(?:js|css))['"]/g;
 
@@ -21,8 +30,8 @@ async function walk(directory) {
 
 /**
  * @param {string} root carpeta del repositorio
- * @returns {Promise<{files: Array<{path: string, pack: string, bytes: number, hash: string}>, problems: string[]}>}
- *   `path`, como en la web y sin barra delante; `hash`, el principio del SHA-256 de su contenido.
+ * @returns {Promise<{files: Array<{path: string, source: string, pack: string, bytes: number, hash: string}>, problems: string[]}>}
+ *   `path`, como en la web y sin barra delante; `source`, el archivo del repositorio; `hash`, el principio del SHA-256 de su contenido.
  */
 export async function offlineFiles(root) {
   const packOf = new Map(); const problems = [];
@@ -72,8 +81,8 @@ export async function offlineFiles(root) {
 
   const order = new Map(PACKS.map(({ id }, at) => [id, at]));
   const files = await Promise.all([...packOf].map(async ([path, pack]) => {
-    const body = await readFile(join(root, path));
-    return { path, pack, bytes: body.length, hash: createHash('sha256').update(body).digest('hex').slice(0, 12) };
+    const body = await publishedBody(root, path);
+    return { path: publishedName(path), source: path, pack, bytes: body.length, hash: createHash('sha256').update(body).digest('hex').slice(0, 12) };
   }));
   files.sort((a, b) => order.get(a.pack) - order.get(b.pack) || (a.path < b.path ? -1 : 1));
   return { files, problems };
