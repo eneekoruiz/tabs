@@ -3,7 +3,7 @@
  * @description Service Worker para funcionamiento 100% Offline y PWA Installable.
  */
 
-const CACHE_NAME = 'tabs-chords-pro-v8.0';
+const CACHE_NAME = 'tabs-chords-pro-v8.1';
 const ASSETS_TO_CACHE = [
   './',
   './assets/band/bass.mp3',
