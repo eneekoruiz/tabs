@@ -17,10 +17,6 @@ const ago = key => {
 };
 
 export class PracticeAnalyticsTool {
-  constructor() {
-    events.on('analytics:open', () => this.open());
-  }
-
   open() {
     if (this.sheet?.isOpen) return;
     const summary = practiceTrackerService.getSummary();
@@ -113,3 +109,5 @@ export class PracticeAnalyticsTool {
     else events.emit('ui:switchTab', 'explore');
   }
 }
+
+export const tool = new PracticeAnalyticsTool();
