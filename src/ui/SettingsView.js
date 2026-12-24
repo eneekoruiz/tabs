@@ -33,7 +33,7 @@ export class SettingsView extends Component {
         <section class="settings-group" aria-labelledby="settingsPlaying">
           <h2 id="settingsPlaying">Para tocar</h2>
           ${segmented('settingsInstrument', 'Instrumento', [['guitar', 'Guitarra'], ['ukulele', 'Ukelele'], ['piano', 'Piano']], read('app_instrument', 'guitar'))}
-          ${segmented('settingsAccidentals', 'Notas alteradas', [['sharps', 'C♯ F♯ G♯', 'Sostenidos'], ['flats', 'D♭ G♭ A♭', 'Bemoles']], read('app_accidental_preference', 'sharps'))}
+          ${segmented('settingsAccidentals', 'Notas alteradas', [['auto', 'Según el tono'], ['sharps', 'C♯ G♯', 'Sostenidos'], ['flats', 'D♭ A♭', 'Bemoles']], read('app_accidental_preference', 'auto'))}
           ${segmented('settingsTuning', 'La del afinador', [['440', '440 Hz'], ['432', '432 Hz']], read('app_master_tuning', '440'))}
           ${toggleRow('btnSettingsLeftHanded', 'Toco en zurdo', 'Da la vuelta a los mástiles y a los diagramas', read('app_lefthanded') === 'true')}
         </section>

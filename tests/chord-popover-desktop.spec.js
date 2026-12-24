@@ -10,7 +10,7 @@ test.describe('Ficha del acorde en pantalla ancha', () => {
     page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
     page.on('pageerror', error => problems.push(error.message));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.discovery-song-card', { timeout: 20_000 });
+    await page.waitForSelector('.song-row', { timeout: 20_000 });
     await page.evaluate(async () => {
       const { events } = await import('./src/core/EventBus.js');
       events.emit('ui:switchTab', 'player');

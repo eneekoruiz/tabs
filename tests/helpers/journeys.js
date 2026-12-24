@@ -10,10 +10,39 @@ export async function waitForSong(page) {
 /** Busca una canción y la abre como lo haría cualquiera: escribir y tocar el primer resultado. */
 export async function openSong(page, query, title = query) {
   await page.locator('#exploreSearchInput').fill(query);
-  const card = page.locator('.song-card', { hasText: title instanceof RegExp ? title : new RegExp(title, 'i') }).locator('.btn-select-song').first();
+  const card = page.locator('.song-row', { hasText: title instanceof RegExp ? title : new RegExp(title, 'i') }).locator('.song-row-open').first();
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.click();
   await waitForSong(page);
+}
+
+/** Abre una canción de la biblioteca que solo trae la letra. @returns lo que la biblioteca sabe de ella */
+export async function openLyricsOnly(page) {
+  const song = await page.evaluate(async () => {
+    const { library } = await import('/src/data/Library.js');
+    for (let i = 0; i < library.size; i++) {
+      const { title, artist, chords, hasLyrics, tempo } = library.at(i);
+      if (hasLyrics && !chords && !tempo) return { title, artist, sheet: (await library.sheet(library.at(i))).sheet };
+    }
+    return null;
+  });
+  await page.locator('#exploreSearchInput').fill(`${song.title} ${song.artist}`);
+  const row = page.locator('.song-row').filter({ has: page.getByText(song.title, { exact: true }) }).filter({ hasText: song.artist }).first();
+  await expect(row).toContainText('solo letra');
+  await row.locator('.song-row-open').click();
+  await waitForSong(page);
+  await expect(page.locator('.lyrics-song-title')).toHaveText(song.title);
+  return song;
+}
+
+/** Una canción de la lista «Para cantar». @param {'recorded'|'video'|'melody'} kind */
+export async function openKaraoke(page, title, kind = 'recorded') {
+  const songs = page.locator('#explore-view-container');
+  await songs.locator('[data-place*="karaoke"]').click();
+  await expect(songs.getByRole('heading', { name: 'Para cantar' })).toBeVisible();
+  await choose(page, 'karaokeKind', kind);
+  await page.locator('#karaokeSearch').fill(title);
+  await songs.locator('[data-screen="page"] .song-row', { hasText: title }).locator('.song-row-open').first().click();
 }
 
 /** Elige una opción de un grupo de segmentos (los radios están ocultos bajo su etiqueta). */
@@ -32,17 +61,9 @@ export async function openSongOptions(page, { advanced = false } = {}) {
   }
 }
 
+/** Abre una herramienta desde su pestaña. */
 export async function openTool(page, name) {
-  if (!['metronome','tuner','dictionary','vocal'].includes(name)) {
-    const advanced = page.locator('#toolsAdvanced');
-    if (!(await advanced.evaluate(element => element.open))) await advanced.locator('summary').click();
-  }
-  await page.locator(`[data-tool="${name}"] [data-preview-action="open-full"]`).click();
-}
-
-export async function openToolCatalogAdvanced(page) {
-  const advanced = page.locator('#toolsAdvanced');
-  if (!(await advanced.evaluate(element => element.open))) await advanced.locator('summary').click();
+  await page.locator(`#tools-view-container [data-tool="${name}"]`).click();
 }
 
 /**

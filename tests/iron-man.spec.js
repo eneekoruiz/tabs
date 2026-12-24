@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { waitForSong, openSongOptions , openToolCatalogAdvanced } from './helpers/journeys.js';
+import { waitForSong, openSongOptions } from './helpers/journeys.js';
 
 test.describe.configure({ timeout: 90_000 });
 
-test.describe('⚡ Fase Iron Man: Stage Automation, BandRoom local y WebXR - Suite E2E', () => {
+test.describe('⚡ Control MIDI en directo', () => {
   let consoleErrors = [];
 
   test.beforeEach(async ({ page }) => {
@@ -64,44 +64,14 @@ test.describe('⚡ Fase Iron Man: Stage Automation, BandRoom local y WebXR - Sui
     expect(realErrors, `Errores de consola detectados: ${realErrors.join(', ')}`).toEqual([]);
   });
 
-  test('1. BandRoom local: creación, código de sala y abandono', async ({ page }) => {
-    // 1. Navegar a Herramientas
-    await page.locator('.nav-tab-btn[data-tab="tools"]').click();
-    await openToolCatalogAdvanced(page);
-
-    // 2. Abrir BandRoom
-    const bandRoomCard = page.locator('.premium-list-item[data-tool="bandroom"]');
-    await expect(bandRoomCard).toBeVisible();
-    await bandRoomCard.locator('[data-preview-action="open-full"]').click();
-
-    const bandRoomModal = page.locator('#modal-band-room');
-    await expect(bandRoomModal).toBeVisible();
-
-    // 3. Crear sala local como anfitrión
-    const btnCreate = page.locator('#btnCreateRoom');
-    await expect(btnCreate).toBeVisible();
-    await btnCreate.click();
-
-    // Comprobar código de sala generado
-    const codeDisplay = page.locator('#lblRoomIdCode');
-    await expect(codeDisplay).toBeVisible();
-    await expect(codeDisplay).toContainText('BAND-');
-
-    // 4. Abandonar Sala y Cerrar Modal
-    await page.locator('#btnLeaveRoom').click();
-    await page.locator('#btnCloseBandRoom').click();
-    await expect(bandRoomModal).not.toBeVisible();
-  });
-
   test('2. Stage Automation: Configuración de Pedaleras USB MIDI y Mapeo de Presets por Compás', async ({ page }) => {
     // 1. Navegar a Herramientas
     await page.locator('.nav-tab-btn[data-tab="tools"]').click();
-    await openToolCatalogAdvanced(page);
 
     // 2. Abrir Stage Automation
-    const stageCard = page.locator('.premium-list-item[data-tool="stage"]');
+    const stageCard = page.locator('#tools-view-container [data-tool="stage"]');
     await expect(stageCard).toBeVisible();
-    await stageCard.locator('[data-preview-action="open-full"]').click();
+    await stageCard.click();
 
     const stageModal = page.locator('#modal-stage-automation');
     await expect(stageModal).toBeVisible();
@@ -132,63 +102,14 @@ test.describe('⚡ Fase Iron Man: Stage Automation, BandRoom local y WebXR - Sui
     await expect(stageModal).not.toBeVisible();
   });
 
-  test('3. Spatial Computing HUD (WebXR AR): Vista Flotante Cristalina Glassmorphic', async ({ page }) => {
-    // 1. Navegar a Herramientas
-    await page.locator('.nav-tab-btn[data-tab="tools"]').click();
-    await openToolCatalogAdvanced(page);
-
-    // 2. Abrir Spatial Computing HUD
-    const spatialCard = page.locator('.premium-list-item[data-tool="spatial"]');
-    await expect(spatialCard).toBeVisible();
-    await spatialCard.locator('[data-preview-action="open-full"]').click();
-
-    const spatialBackdrop = page.locator('.modal-spatial-backdrop');
-    await expect(spatialBackdrop).toBeVisible();
-
-    // 3. Probar slider de opacidad cristalina
-    const slider = page.locator('#rngSpatialOpacity');
-    await expect(slider).toBeVisible();
-    await slider.fill('0.4');
-
-    // 4. Activar vista flotante AR
-    const btnXR = page.locator('#btnToggleXR');
-    await expect(btnXR).toBeVisible();
-    await btnXR.click();
-
-    await expect(spatialBackdrop).toHaveClass(/xr-active/);
-
-    // Salir del modo AR y cerrar
-    await btnXR.click();
-    await page.locator('#btnCloseSpatial').click();
-    await expect(spatialBackdrop).not.toBeVisible();
-  });
-
-  test('4. Acceso Rápido a BandRoom, Stage Automation y Spatial XR desde Opciones de Canción', async ({ page }) => {
-    // 1. Abrir primera canción
-    const songCard = page.locator('.song-card .btn-select-song').first();
-    await songCard.click();
+  test('El control MIDI también se abre encima de la canción', async ({ page }) => {
+    await page.locator('.song-row .song-row-open').first().click();
     await waitForSong(page);
-    await page.waitForTimeout(500);
-
-    // 2. Probar BandRoom desde Opciones
     await openSongOptions(page, { advanced: true });
-    await page.waitForTimeout(200);
-    await page.click('#btnOpenBandRoomQuick');
-    await expect(page.locator('#modal-band-room')).toBeVisible();
-    await page.click('#btnCloseBandRoom');
-
-    // 3. Probar Stage Automation desde Opciones
-    await openSongOptions(page, { advanced: true });
-    await page.waitForTimeout(200);
     await page.click('#btnOpenStageQuick');
     await expect(page.locator('#modal-stage-automation')).toBeVisible();
     await page.click('#btnCloseStage');
-
-    // 4. Probar Spatial XR desde Opciones
-    await openSongOptions(page, { advanced: true });
-    await page.waitForTimeout(200);
-    await page.click('#btnOpenSpatialQuick');
-    await expect(page.locator('.modal-spatial-backdrop')).toBeVisible();
-    await page.click('#btnCloseSpatial');
+    await expect(page.locator('#modal-stage-automation')).toHaveCount(0);
+    await expect(page.locator('.lyrics-chords-container')).toBeVisible();
   });
 });

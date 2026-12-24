@@ -87,6 +87,9 @@ test.describe('📱 Auditoría E2E de Responsividad Multidispositivo (Cero Desbo
           return el ? el.scrollWidth > el.clientWidth : false;
         });
         expect(hasHorizontalScroll, `Desbordamiento en vista Herramientas (${vp.name})`).toBe(false);
+        // El nombre de cada herramienta principal cabe dentro de su tarjeta.
+        const outside = await page.locator('.main-tool').evaluateAll(cards => cards.filter(card => card.querySelector('strong').getBoundingClientRect().right > card.getBoundingClientRect().right - 4).map(card => card.textContent.trim()));
+        expect(outside, vp.name).toEqual([]);
       });
 
       test(`4. Tarjetas de Ajustes 100% legibles sin desbordar en ${vp.width}px`, async ({ page }) => {
@@ -107,9 +110,9 @@ test.describe('📱 Auditoría E2E de Responsividad Multidispositivo (Cero Desbo
         const searchInput = page.locator('#exploreSearchInput');
         await searchInput.fill('Blackbird');
 
-        const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).first();
+        const songCard = page.locator('.song-row', { hasText: /Blackbird/i }).first();
         await songCard.waitFor({ state: 'visible', timeout: 10000 });
-        await songCard.locator('.btn-select-song').click();
+        await songCard.locator('.song-row-open').click();
     await waitForSong(page);
 
         const lyricsContainer = page.locator('.lyrics-chords-container');

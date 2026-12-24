@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { waitForSong, openSongOptions , openToolCatalogAdvanced } from './helpers/journeys.js';
+import { waitForSong, openSongOptions } from './helpers/journeys.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -38,13 +38,12 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
   test('1. Apertura del Transcriptor IA (Magic Scratchpad) desde Herramientas', async ({ page }) => {
     // Ir a pestaña de Herramientas
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
     await page.waitForTimeout(300);
 
     // Click en la tarjeta de Transcripción IA
-    const card = page.locator('.premium-list-item[data-tool="transcriber"]');
+    const card = page.locator('#tools-view-container [data-tool="transcriber"]');
     await expect(card).toBeVisible();
-    await card.locator('[data-preview-action="open-full"]').click();
+    await card.click();
 
     // Comprobar modal
     const modal = page.locator('#modal-audio-transcriber');
@@ -61,8 +60,7 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
   test('2. Grabación y Transcripción DSP de Audio a Acordes y Carga en Visor', async ({ page }) => {
     // Abrir transcriptor
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
-    await page.click('.premium-list-item[data-tool="transcriber"] [data-preview-action="open-full"]');
+    await page.click('#tools-view-container [data-tool="transcriber"]');
 
     // Iniciar grabación en vivo
     const btnRec = page.locator('#btnToggleTranscribeRec');
@@ -103,14 +101,13 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
 
     // Debe abrir la canción transcrita en la vista de acordes
     await expect(page.locator('#lyricsBodyContent')).toBeVisible();
-    await expect(page.locator('.lyrics-song-title')).toContainText('Idea Transcrita');
+    await expect(page.locator('.lyrics-song-title')).toContainText('Acordes de un audio');
   });
 
   test('3. Tu práctica: empieza a cero, cuenta lo que se toca y abre las canciones', async ({ page }) => {
     // Sin haber tocado nada no se inventan minutos, rachas ni canciones.
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
-    await page.click('.premium-list-item[data-tool="analytics"] [data-preview-action="open-full"]');
+    await page.click('#tools-view-container [data-tool="analytics"]');
     const sheet = page.locator('#practiceSheet');
     await expect(sheet.getByRole('dialog')).toBeVisible();
     await expect(sheet.locator('.practice-empty')).toBeVisible();
@@ -121,8 +118,8 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
     // Con dos sesiones reales salen sus minutos y nada más.
     await page.evaluate(async () => {
       const { practiceTrackerService } = await import('/src/data/PracticeTrackerService.js');
-      practiceTrackerService.recordSession({ songTitle: 'Blackbird', artist: 'The Beatles', minutes: 12 });
-      practiceTrackerService.recordSession({ songTitle: 'Let It Be', artist: 'The Beatles', minutes: 5 });
+      practiceTrackerService.add(12 * 60, { title: 'Blackbird', artist: 'The Beatles' });
+      practiceTrackerService.add(5 * 60, { title: 'Let It Be', artist: 'The Beatles' });
       const { events } = await import('/src/core/EventBus.js');
       events.emit('analytics:open');
     });
@@ -190,7 +187,8 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
           }
         }
       };
-      return await window.backupSyncEngine.importFullBackup(JSON.stringify(payload));
+      const { backupSyncEngine } = await import('/src/data/BackupSyncEngine.js');
+      return backupSyncEngine.importFullBackup(JSON.stringify(payload));
     });
 
     expect(restoreResult.success).toBe(true);
@@ -204,7 +202,7 @@ test.describe('🎙️ Transcripción IA, Analíticas y Backup Blindado - Suite 
 
   test('5. Acceso Rápido a Transcripción y Analíticas desde el Menú de Opciones de Canción', async ({ page }) => {
     // Abrir una canción del catálogo
-    const songCard = page.locator('.song-card .btn-select-song').first();
+    const songCard = page.locator('.song-row .song-row-open').first();
     await songCard.click();
     await waitForSong(page);
     await page.waitForTimeout(500);

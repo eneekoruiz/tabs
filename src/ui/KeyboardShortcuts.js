@@ -1,239 +1,62 @@
 /**
  * @file KeyboardShortcuts.js
- * @description Gestor de atajos de teclado globales y pedales Bluetooth 100% a prueba de colisiones.
- * Garantiza que cuando el usuario esté escribiendo, buscando canciones/artistas o en cualquier campo de texto,
- * NINGÚN atajo interfiera con la escritura.
+ * @description Teclas y pedales. Los pasapáginas Bluetooth mandan teclas: según el modelo, Re Pág y Av Pág,
+ * flechas, o Espacio e Intro.
  */
-
 import { events } from '../core/EventBus.js';
-import { audioEngine } from '../core/AudioEngine.js';
-import { setlistManager } from '../data/SetlistManager.js';
-import { state } from '../core/State.js';
-import { toast } from './Toast.js';
+import { scoreEngine, SPEEDS } from '../score/ScoreEngine.js';
+import { appHistory } from './AppHistory.js';
 
-/**
- * Con la letra delante, qué hace cada tecla. Son también las que mandan los pedales
- * pasapáginas: según el modelo, Re Pág y Av Pág, flechas, o Espacio e Intro.
- */
+const page = direction => () => events.emit('song:page', direction);
+const nextSong = () => events.emit('setlist:step', 1);
+
+/** Con la letra delante. */
 const SONG_KEYS = {
-  PageDown: ['song:page', 1], PageUp: ['song:page', -1],
-  ArrowRight: ['song:page', 1], ArrowLeft: ['song:page', -1],
-  ArrowDown: ['song:down'], ArrowUp: ['song:up'],
-  ' ': ['song:toggleAutoScroll'], Enter: ['song:toggleAutoScroll'],
-  Home: ['song:toStart'],
-  g: ['song:toggleStageMode'], m: ['song:toggleMetronome'],
-  n: ['setlist:step', 1],
+  pagedown: page(1), pageup: page(-1), arrowright: page(1), arrowleft: page(-1),
+  arrowdown: () => events.emit('song:down'), arrowup: () => events.emit('song:up'),
+  ' ': () => events.emit('song:toggleAutoScroll'), enter: () => events.emit('song:toggleAutoScroll'),
+  home: () => events.emit('song:toStart'), g: () => events.emit('song:toggleStageMode'), m: () => events.emit('song:toggleMetronome'), n: nextSong,
 };
 
-/** La letra a la vista: ni la partitura, ni el modo cantar, ni otra pestaña. */
-const isReadingLyrics = () => Boolean(document.getElementById('lyricsBodyContent')?.offsetParent);
+/** Con una partitura delante. */
+const SCORE_KEYS = {
+  ' ': () => scoreEngine.toggle(), enter: () => scoreEngine.toggle(),
+  arrowright: () => scoreEngine.step(1), arrowleft: () => scoreEngine.step(-1), pagedown: () => scoreEngine.step(4), pageup: () => scoreEngine.step(-4),
+  home: () => scoreEngine.seek(0), m: () => scoreEngine.setMetronome(!scoreEngine.hasMetronome), l: () => events.emit('ui:openTool', 'looper'),
+  '-': () => scoreEngine.setSpeed(scoreEngine.speed - SPEEDS.step), '+': () => scoreEngine.setSpeed(scoreEngine.speed + SPEEDS.step), n: nextSong,
+};
 
-class KeyboardShortcuts {
-  constructor() {
-    this.bindGlobalKeys();
-  }
+/** En cualquier sitio. */
+const APP_KEYS = {
+  a: () => events.emit('ui:openTool', 'tuner'),
+  '/': () => { appHistory.go('explore'); document.getElementById('exploreSearchInput')?.focus(); },
+};
 
-  /**
-   * Comprueba de forma exhaustiva si el usuario está escribiendo o interactuando con un campo de texto.
-   * @param {KeyboardEvent} e
-   * @returns {boolean}
-   */
-  isUserTyping(e) {
-    if (e.isComposing) return true;
+const isSeen = id => Boolean(document.getElementById(id)?.offsetParent);
+const WRITING = 'input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable="true"]';
 
-    let target = e.target;
-    let activeEl = document.activeElement;
-
-    // Si el evento original viene de un shadow root
-    if (e.composedPath && typeof e.composedPath === 'function') {
-      const path = e.composedPath();
-      if (path && path.length > 0) {
-        target = path[0];
-      }
-    }
-
-    const isInputEl = (el) => {
-      if (!el) return false;
-      if (el.isContentEditable || (el.getAttribute && el.getAttribute('contenteditable') === 'true')) return true;
-      const tag = (el.tagName || '').toUpperCase();
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return true;
-      if (el.closest && el.closest('input, textarea, select, [contenteditable="true"]')) return true;
-      return false;
-    };
-
-    if (isInputEl(target)) return true;
-    if (isInputEl(activeEl)) return true;
-
-    return false;
-  }
-
-  bindGlobalKeys() {
-    window.addEventListener('keydown', (e) => {
-      if (e.defaultPrevented) return;
-      // 0. ESC -> Cerrar cualquier modal u overlay abierto o salir de búsqueda
-      if (e.code === 'Escape' || e.key === 'Escape') {
-        if (this.isUserTyping(e)) {
-          if (document.activeElement && typeof document.activeElement.blur === 'function') {
-            document.activeElement.blur();
-          }
-        }
-        events.emit('ui:closeAllOverlays');
-        return;
-      }
-
-      // SI EL USUARIO ESTÁ ESCRIBIENDO, SALIR INMEDIATAMENTE (CERO COLISIONES)
-      if (this.isUserTyping(e)) {
-        return;
-      }
-      // Espacio e Intro son del control que tiene el foco, y dentro de una hoja todas las teclas lo son.
-      const isActivation = e.key === ' ' || e.key === 'Enter';
-      if (e.target?.closest?.(isActivation ? 'button, a, summary, [role="button"], [role="dialog"]' : '[role="dialog"]')) return;
-
-      // Si hay teclas modificadoras activas (excepto combinaciones específicas como Ctrl+B), permitir comportamiento nativo (copiar, pegar, etc.)
-      if (e.ctrlKey || e.metaKey || e.altKey) {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
-          e.preventDefault();
-          events.emit('ui:toggleLibrary');
-        }
-        return;
-      }
-
-      const songAction = isReadingLyrics() && (SONG_KEYS[e.key] || SONG_KEYS[e.key.toLowerCase()]);
-      if (songAction) {
-        e.preventDefault();
-        if (!e.repeat) events.emit(...songAction);
-        return;
-      }
-
-      // 2. Reproducir o parar la partitura
-      if (e.code === 'Space' || e.key === ' ') {
-        e.preventDefault();
-        audioEngine.playPause();
-        return;
-      }
-
-      // 3. Stop & Rebobinar -> Enter o Home (solo fuera de inputs)
-      if (e.code === 'Enter' || e.code === 'Home') {
-        e.preventDefault();
-        audioEngine.stop();
-        return;
-      }
-
-      // 4. Compás Anterior / Siguiente -> Flecha Izquierda / Derecha
-      if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        const curBar = state.get('playback')?.currentBar || 1;
-        audioEngine.seekToBar(Math.max(1, curBar - 1));
-        return;
-      }
-      if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        const curBar = state.get('playback')?.currentBar || 1;
-        audioEngine.seekToBar(curBar + 1);
-        return;
-      }
-
-      // 5. Cambiar de pista en la partitura -> Flecha Arriba / Abajo
-      if (e.code === 'ArrowUp') {
-        e.preventDefault();
-        const curTrack = state.get('activeTrackIndex') || 0;
-        audioEngine.selectVisualTrack(Math.max(0, curTrack - 1));
-        return;
-      }
-      if (e.code === 'ArrowDown') {
-        e.preventDefault();
-        const curTrack = state.get('activeTrackIndex') || 0;
-        const total = (state.get('tracksState') || []).length;
-        audioEngine.selectVisualTrack(Math.min(total - 1, curTrack + 1));
-        return;
-      }
-
-      // 6. Atajos de Letras Únicas para Músicos
-      switch (e.key.toLowerCase()) {
-        case 'g': // Modo Directo / Gig Mode
-          e.preventDefault();
-          events.emit('ui:toggleGigMode');
-          break;
-
-        case 'n': // Siguiente canción en Setlist
-          e.preventDefault();
-          setlistManager.playNextSongInSetlist();
-          break;
-
-        case 'm': // Metrónomo
-          e.preventDefault();
-          const met = state.get('metronome') || {};
-          audioEngine.setMetronome(!met.enabled);
-          break;
-
-        case 'c': // Count-in (Claqueta previa)
-          e.preventDefault();
-          const metC = state.get('metronome') || {};
-          audioEngine.setCountIn(!metC.countIn);
-          toast.show(`Cuenta atrás ${!metC.countIn ? 'Activada' : 'Desactivada'}`, 'info', { id: 'atajo' });
-          break;
-
-        case 'l': // Loop A-B
-          e.preventDefault();
-          const loop = state.get('loop') || {};
-          if (loop.enabled) {
-            audioEngine.clearLoop();
-            toast.show('Bucle desactivado', 'info', { id: 'atajo' });
-          } else {
-            const currentBar = state.get('playback')?.currentBar || 1;
-            audioEngine.setLoopRange(currentBar, currentBar + 3);
-            toast.show(`Bucle fijado: Compases ${currentBar} a ${currentBar + 3}`, 'info', { id: 'atajo' });
-          }
-          break;
-
-        case 'x': // Consola Mezclador
-          e.preventDefault();
-          events.emit('ui:toggleMixer');
-          break;
-
-        case 'f': // Mástil de Guitarra
-          e.preventDefault();
-          events.emit('ui:toggleFretboard');
-          break;
-
-        case 't': // Speed Trainer
-          e.preventDefault();
-          events.emit('ui:toggleSpeedTrainer');
-          break;
-
-        case 'a': // Afinador Cromático & Escucha Activa
-          e.preventDefault();
-          events.emit('ui:toggleTuner');
-          break;
-
-        case 'p': // Arsenal PRO (Transposición, Capo, Simplificador)
-        case 'h': // Herramientas
-          e.preventDefault();
-          events.emit('ui:toggleToolbox');
-          break;
-
-        case 'd': // Diccionario de Acordes
-          e.preventDefault();
-          events.emit('ui:toggleChordModal');
-          break;
-
-        case '[': // Reducir Velocidad -5%
-          e.preventDefault();
-          const curSpeedDown = state.get('playback')?.playbackSpeed || 1.0;
-          audioEngine.setPlaybackSpeed(Math.max(0.25, curSpeedDown - 0.05));
-          toast.show(`Velocidad: ${Math.round((curSpeedDown - 0.05) * 100)}%`, 'info', { id: 'atajo' });
-          break;
-
-        case ']': // Aumentar Velocidad +5%
-          e.preventDefault();
-          const curSpeedUp = state.get('playback')?.playbackSpeed || 1.0;
-          audioEngine.setPlaybackSpeed(Math.min(2.0, curSpeedUp + 0.05));
-          toast.show(`Velocidad: ${Math.round((curSpeedUp + 0.05) * 100)}%`, 'info', { id: 'atajo' });
-          break;
-      }
-    });
-  }
+/** Qué hace una tecla según lo que haya en pantalla. */
+export function actionFor(key, { hasSong, hasScore }) {
+  const name = key.toLowerCase();
+  return (hasSong && SONG_KEYS[name]) || (hasScore && SCORE_KEYS[name]) || APP_KEYS[name] || null;
 }
 
-export const keyboardShortcuts = new KeyboardShortcuts();
-export default keyboardShortcuts;
+function pressed(event) {
+  if (event.defaultPrevented || event.isComposing) return;
+  const target = event.composedPath()[0] || event.target;
+  if (event.key === 'Escape') {
+    if (target.matches?.(WRITING)) target.blur();
+    events.emit('ui:closeAllOverlays');
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey || target.closest?.(WRITING)) return;
+  // Espacio e Intro son del control que tiene el foco, las flechas de un deslizador y, dentro de una ventana, todas.
+  const isPress = event.key === ' ' || event.key === 'Enter';
+  if (target.closest?.(`[role="dialog"], input${isPress ? ', button, a, summary, [role="button"]' : ''}`)) return;
+  const action = actionFor(event.key, { hasSong: isSeen('lyricsBodyContent'), hasScore: isSeen('btnScorePlay') });
+  if (!action) return;
+  event.preventDefault();
+  if (!event.repeat) action();
+}
+
+addEventListener('keydown', pressed);

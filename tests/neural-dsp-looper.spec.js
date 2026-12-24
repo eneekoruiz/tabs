@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { waitForSong, openSongOptions , openToolCatalogAdvanced } from './helpers/journeys.js';
+import { waitForSong, openSongOptions } from './helpers/journeys.js';
+
+/** Los motores de audio que usan las herramientas, tal como los carga la app. */
+const engines = page => page.evaluateHandle(async () => {
+  const { pedalboardEngine } = await import('/src/audio/PedalboardEngine.js');
+  const { stemSeparatorEngine } = await import('/src/audio/StemSeparatorEngine.js');
+  const { smartLooperEngine } = await import('/src/audio/SmartLooperEngine.js');
+  return { pedalboardEngine, stemSeparatorEngine, smartLooperEngine };
+});
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -28,13 +36,12 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
   test('1. Apertura de la Pedalera Virtual & Simulador de Amplis y Smart Tone', async ({ page }) => {
     // Ir a la pestaña de Herramientas
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
     await page.waitForTimeout(300);
 
     // Abrir Pedalera Virtual
-    const pedalboardItem = page.locator('.premium-list-item[data-tool="pedalboard"]');
+    const pedalboardItem = page.locator('#tools-view-container [data-tool="pedalboard"]');
     await expect(pedalboardItem).toBeVisible();
-    await pedalboardItem.locator('[data-preview-action="open-full"]').click();
+    await pedalboardItem.click();
 
     // Comprobar que el modal de pedalera se abrió
     const modal = page.locator('#modal-virtual-pedalboard');
@@ -69,7 +76,7 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
     await page.waitForTimeout(300);
 
     // Comprobar que el preset activo es High-Gain
-    const currentPreset = await page.evaluate(() => window.pedalboardEngine.currentPreset);
+    const currentPreset = await (await engines(page)).evaluate(({ pedalboardEngine }) => pedalboardEngine.currentPreset);
     expect(currentPreset).toBe('metal');
 
     // Cerrar modal
@@ -80,11 +87,10 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
   test('2. Separador de Stems (4 Pistas: Voz, Batería, Bajo, Guitarra - Moises AI)', async ({ page }) => {
     // Ir a pestaña de Herramientas
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
     await page.waitForTimeout(300);
 
     // Abrir Separador de Stems
-    await page.click('.premium-list-item[data-tool="stems"] [data-preview-action="open-full"]');
+    await page.click('#tools-view-container [data-tool="stems"]');
     const modal = page.locator('#modal-stem-separator');
     await expect(modal).toBeVisible();
     await expect(page.locator('.stems-badge-ai')).toContainText('FILTRADO LOCAL');
@@ -109,7 +115,7 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
     await muteGuitarBtn.click();
     await expect(muteGuitarBtn).toHaveClass(/active/);
 
-    const isGuitarMuted = await page.evaluate(() => window.stemSeparatorEngine.trackMutes.guitar);
+    const isGuitarMuted = await (await engines(page)).evaluate(({ stemSeparatorEngine }) => stemSeparatorEngine.trackMutes.guitar);
     expect(isGuitarMuted).toBe(true);
 
     await page.locator('#toolAdvanced > summary').click();
@@ -117,7 +123,7 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
     await page.click('#btnPresetMuteVocals');
     await page.waitForTimeout(300);
 
-    const isVocalsMuted = await page.evaluate(() => window.stemSeparatorEngine.trackMutes.vocals);
+    const isVocalsMuted = await (await engines(page)).evaluate(({ stemSeparatorEngine }) => stemSeparatorEngine.trackMutes.vocals);
     expect(isVocalsMuted).toBe(true);
 
     // Probar fader de volumen
@@ -131,73 +137,55 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
     await expect(modal).not.toBeVisible();
   });
 
-  test('3. Smart Looper & Speed Trainer con Aceleración Progresiva (+5% por ciclo)', async ({ page }) => {
-    // A loop needs an actual loaded score, rather than the empty tools dashboard.
-    await expect.poll(() => page.evaluate(async () => {
-      const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-      return Boolean(audioEngine.api);
-    }), { timeout: 30_000 }).toBe(true);
-    await page.evaluate(async () => {
-      const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-      audioEngine.api.tex('\\title "Looper eight bars"\n\\tempo 120\n.\n' + Array(8).fill('0.6.1').join(' | ') + ' |');
-    });
-    await expect.poll(() => page.evaluate(async () => {
-      const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-      return { title: audioEngine.score?.title, bars: audioEngine.score?.masterBars?.length };
-    }), { timeout: 30_000 }).toEqual({ title: 'Looper eight bars', bars: 8 });
-
-    // Ir a pestaña de Herramientas
+  test('3. Repetir un trozo de una partitura, subiendo un 5 % en cada vuelta', async ({ page }) => {
+    // Sin partitura abierta la herramienta explica qué hace falta en vez de enseñar mandos muertos.
     await page.click('button[data-tab="tools"]');
-    await openToolCatalogAdvanced(page);
-    await page.waitForTimeout(300);
+    await page.click('#tools-view-container [data-tool="looper"]');
+    await expect(page.locator('#modal-smart-looper')).toContainText('Hace falta una partitura');
+    await page.goBack();
 
-    // Abrir Smart Looper
-    await page.click('.premium-list-item[data-tool="looper"] [data-preview-action="open-full"]');
-    const modal = page.locator('#modal-smart-looper');
-    await expect(modal).toBeVisible();
-    await expect(page.locator('.looper-badge')).toContainText('SPEED ESCALATION');
-
-    // Probar selección rápida de compases (5-8)
-    await page.click('.btn-quick-bars[data-start="5"]');
-    await expect(page.locator('#looperStartBar')).toHaveValue('5');
-    await expect(page.locator('#looperEndBar')).toHaveValue('8');
-
-    // Activar Bucle
-    const toggleBtn = page.locator('#btnLooperToggle');
-    await toggleBtn.click();
-    await page.waitForTimeout(300);
-
-    // Comprobar estado activo
-    const isLooperActive = await page.evaluate(() => window.smartLooperEngine.isEnabled);
-    expect(isLooperActive).toBe(true);
-
-    await page.locator('#toolAdvanced > summary').click();
-    // Simular que el músico completa una vuelta con éxito (Loop cycle completion)
-    const cycleResult = await page.evaluate(() => {
-      const initial = window.smartLooperEngine.currentSpeed;
-      window.smartLooperEngine.handleLoopCycleCompleted();
-      const next = window.smartLooperEngine.currentSpeed;
-      return { initial, next, cycle: window.smartLooperEngine.currentCycle };
+    await page.evaluate(async () => {
+      const { showSong } = await import('/src/ui/OpenSong.js');
+      showSong({ title: 'Looper eight bars', artist: 'Prueba', data: '\\tempo 120\n.\n' + Array(8).fill('0.6.1').join(' | ') + ' |' });
     });
+    await expect.poll(() => page.evaluate(async () => {
+      const { scoreEngine } = await import('/src/score/ScoreEngine.js');
+      return { ready: scoreEngine.isReady, bars: scoreEngine.score?.masterBars.length };
+    }), { timeout: 30_000 }).toEqual({ ready: true, bars: 8 });
 
-    expect(cycleResult.cycle).toBe(2);
-    expect(cycleResult.next).toBeGreaterThanOrEqual(cycleResult.initial);
-    expect(cycleResult.next - cycleResult.initial).toBeCloseTo(0.05, 5);
+    await page.click('#btnScoreLoop');
+    const tool = page.locator('#modal-smart-looper');
+    const [first, last] = [tool.locator('#looperStartBar'), tool.locator('#looperEndBar')];
+    for (let bar = Number(await last.textContent()); bar < 8; bar += 1) await tool.locator('#btnIncrEndBar').click();
+    for (let bar = Number(await first.textContent()); bar < 5; bar += 1) await tool.locator('#btnIncrStartBar').click();
+    await expect(first).toHaveText('5'); await expect(last).toHaveText('8');
+    await expect(tool.locator('#btnIncrEndBar')).toBeDisabled();
+    const trainer = tool.locator('#chkEnableSpeedTrainer');
+    if (await trainer.getAttribute('aria-checked') !== 'true') await trainer.click();
+    await expect(tool.locator('.loop-speeds')).toBeVisible();
+
+    await tool.locator('#btnLooperToggle').click();
+    const handle = await engines(page);
+    const cycle = await handle.evaluate(({ smartLooperEngine: engine }) => {
+      const before = engine.currentSpeed; const from = engine.currentCycle;
+      engine.handleLoopCycleCompleted();
+      return { isEnabled: engine.isEnabled, faster: engine.currentSpeed - before, cycles: engine.currentCycle - from };
+    });
+    expect(cycle.isEnabled).toBe(true); expect(cycle.cycles).toBe(1); expect(cycle.faster).toBeCloseTo(.05, 5);
     expect(await page.evaluate(async () => {
-      const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-      return audioEngine.api.isLooping;
-    })).toBe(true);
+      const { scoreEngine } = await import('/src/score/ScoreEngine.js');
+      return { isLooping: scoreEngine.api.isLooping, loop: scoreEngine.loop };
+    })).toEqual({ isLooping: true, loop: { first: 5, last: 8 } });
 
-    // Detener bucle y cerrar
-    await page.click('#btnLooperReset');
-    expect(await page.evaluate(() => window.smartLooperEngine.isEnabled)).toBe(false);
-    await modal.locator('#btnCloseLooper').click();
-    await expect(modal).not.toBeVisible();
+    await page.click('#btnScoreLoop');
+    await tool.locator('#btnLooperToggle').click();
+    await expect(tool.locator('#btnLooperToggle')).toHaveText('Repetir');
+    expect(await handle.evaluate(({ smartLooperEngine }) => smartLooperEngine.isEnabled)).toBe(false);
   });
 
   test('4. Menú de Opciones de Canción: Acceso Rápido a Pedalera, Stems y Smart Looper', async ({ page }) => {
     // Cargar una canción del catálogo
-    const songCard = page.locator('.song-card .btn-select-song').first();
+    const songCard = page.locator('.song-row .song-row-open').first();
     await songCard.click();
     await waitForSong(page);
     await page.waitForTimeout(500);
@@ -223,39 +211,39 @@ test.describe('🎛️ Neural DSP, Stem Separation & Smart Looper - Suite E2E', 
     await openSongOptions(page, { advanced: true });
     await page.click('#btnOpenLooperQuick');
     await expect(page.locator('#modal-smart-looper')).toBeVisible();
-    await page.click('#btnCloseLooper');
+    await page.keyboard.press('Escape');
     await expect(page.locator('#modal-smart-looper')).not.toBeVisible();
   });
 
   test('5. Smart Tone Automático según el Género de la Canción (Metal vs Acoustic)', async ({ page }) => {
     // Probar detección de canción Metal
-    const metalPreset = await page.evaluate(() => {
+    const metalPreset = await (await engines(page)).evaluate(({ pedalboardEngine, stemSeparatorEngine, smartLooperEngine }) => {
       const metalSong = { title: 'Master of Puppets', artist: 'Metallica', genre: 'Heavy Metal' };
-      return window.pedalboardEngine.detectToneForSong(metalSong);
+      return pedalboardEngine.detectToneForSong(metalSong);
     });
     expect(metalPreset.name).toContain('High-Gain');
 
     // Probar detección de canción Acústica / Folk
-    const acousticPreset = await page.evaluate(() => {
+    const acousticPreset = await (await engines(page)).evaluate(({ pedalboardEngine, stemSeparatorEngine, smartLooperEngine }) => {
       const acousticSong = { title: 'Blackbird', artist: 'The Beatles', genre: 'Acústico / Folk' };
-      return window.pedalboardEngine.detectToneForSong(acousticSong);
+      return pedalboardEngine.detectToneForSong(acousticSong);
     });
     expect(acousticPreset.name).toContain('Acoustic');
 
     // Probar detección de canción Jazz
-    const jazzPreset = await page.evaluate(() => {
+    const jazzPreset = await (await engines(page)).evaluate(({ pedalboardEngine, stemSeparatorEngine, smartLooperEngine }) => {
       const jazzSong = { title: 'Autumn Leaves', artist: 'Miles Davis', genre: 'Jazz' };
-      return window.pedalboardEngine.detectToneForSong(jazzSong);
+      return pedalboardEngine.detectToneForSong(jazzSong);
     });
     expect(jazzPreset.name).toContain('Jazz');
   });
 
   test('6. Cero Fugas de Memoria en Nodos de Audio (Limpieza y Dispose Seguro)', async ({ page }) => {
     // Probar ciclo completo de creación y destrucción de motores sin errores
-    const cleanupSuccess = await page.evaluate(() => {
-      window.pedalboardEngine.dispose();
-      window.stemSeparatorEngine.dispose();
-      window.smartLooperEngine.dispose();
+    const cleanupSuccess = await (await engines(page)).evaluate(({ pedalboardEngine, stemSeparatorEngine, smartLooperEngine }) => {
+      pedalboardEngine.dispose();
+      stemSeparatorEngine.dispose();
+      smartLooperEngine.dispose();
       return true;
     });
 

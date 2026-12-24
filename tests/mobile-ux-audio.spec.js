@@ -21,7 +21,7 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.bottom-nav-bar', { timeout: 30_000 });
-    await page.waitForSelector('.discovery-song-card', { timeout: 10000 });
+    await page.waitForSelector('.song-row', { timeout: 10000 });
   });
 
   test.afterEach(async () => {
@@ -29,25 +29,22 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     expect(realErrors, `Errores de consola: ${realErrors.join(', ')}`).toEqual([]);
   });
 
-  test('1. Tarjetas Móviles: Título completo, badge en meta y sin botón Abrir redundante', async ({ page }) => {
-    const firstCard = page.locator('.discovery-song-card').first();
-    await expect(firstCard).toBeVisible();
-
-    // El título está visible
-    const titleEl = firstCard.locator('.song-card-title');
-    await expect(titleEl).toBeVisible();
-
-    // El badge de dificultad está dentro de .song-card-meta
-    const diffBadge = firstCard.locator('.song-card-meta .song-badge-diff');
-    await expect(diffBadge).toBeVisible();
-
-    // En la tarjeta no hay botón "Abrir" redundante ni fila separadora
-    await expect(firstCard.locator('.btn-load-explore-song')).toHaveCount(0);
-    await expect(firstCard.locator('.catalog-version-row')).toHaveCount(0);
+  test('1. Filas en el móvil: título, artista y acordes enteros, y dos zonas de toque cómodas', async ({ page }) => {
+    const row = page.locator('.song-row').first();
+    await expect(row.locator('strong')).toBeVisible();
+    await expect(row.locator('.song-row-chords b').first()).toBeVisible();
+    for (const part of ['.song-row-open', '.song-row-side']) {
+      const box = await row.locator(part).boundingBox();
+      expect(box.height, part).toBeGreaterThanOrEqual(44);
+      expect(box.width, part).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, part).toBeLessThanOrEqual(375);
+    }
+    // La fila entera abre la canción: no hace falta un botón «Abrir».
+    await expect(row.locator('button')).toHaveCount(2);
   });
 
   test('2. Móvil: Tocar en cualquier sitio de la tarjeta abre la canción directamente', async ({ page }) => {
-    const firstCard = page.locator('.discovery-song-card').first();
+    const firstCard = page.locator('.song-row').first();
     await expect(firstCard).toBeVisible();
 
     // Clic en la tarjeta abre el visor
@@ -59,7 +56,7 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
   });
 
   test('3. Menú móvil: acciones de ensayo accesibles y tres instrumentos sin recortes', async ({ page }) => {
-    await page.locator('.discovery-song-card').first().click();
+    await page.locator('.song-row-open').first().click();
     await waitForSong(page);
 
     // Grabar y el metrónomo están siempre a mano, abajo; el resto, en el menú.
@@ -83,7 +80,7 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
 
   test('4. Modo Canto / Karaoke: Base armónica y score pausado cuando no reproduce', async ({ page }) => {
     // Abrir una canción
-    const firstCard = page.locator('.discovery-song-card').first();
+    const firstCard = page.locator('.song-row').first();
     await firstCard.click();
     await waitForSong(page);
 
@@ -122,20 +119,12 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     if (await btnAutoScroll.count()) await expect(btnAutoScroll).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('5. Mis Tabs: Favoritas seleccionadas por defecto y sin pestaña Todas', async ({ page }) => {
-    const navLibrary = page.locator('.nav-tab-btn[data-tab="library"]');
-    await navLibrary.click();
-
-    await page.waitForSelector('.library-filter-tabs', { timeout: 10000 });
-
-    // La pestaña Favoritas debe estar activa por defecto
-    const favTab = page.locator('.lib-tab[data-filter="favorites"]');
-    await expect(favTab).toBeVisible();
-    await expect(favTab).toHaveClass(/active/);
-
-    // No debe existir la pestaña "Todas"
-    const allTab = page.locator('.lib-tab[data-filter="all"]');
-    await expect(allTab).toHaveCount(0);
+  test('5. Listas en el móvil: las tuyas y los repertorios de un vistazo', async ({ page }) => {
+    await page.locator('.nav-tab-btn[data-tab="library"]').click();
+    const lists = page.locator('#library-container');
+    await expect(lists.locator('[data-list]')).toHaveCount(3);
+    for (const list of await lists.locator('[data-list]').all()) expect((await list.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#btnCreateSetlist')).toBeInViewport();
   });
 
   test('6. Ajustes en el móvil: el interruptor de zurdo es una sola fila y se toca entera', async ({ page }) => {
@@ -154,7 +143,7 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
 
   test('7. Patrón de Rasgueo Acústico: Ganancia calibrada y audición sin distorsión', async ({ page }) => {
     // Abrir una canción
-    const firstCard = page.locator('.discovery-song-card').first();
+    const firstCard = page.locator('.song-row').first();
     await firstCard.click();
     await waitForSong(page);
 

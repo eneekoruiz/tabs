@@ -3,11 +3,10 @@
  * @description Cuánto dura cada línea de una canción en su grabación, y lo que cada persona ha
  * corregido en ella. Lo comparten el Play Along y la banda del modo cantar, así las dos van igual.
  *
- * El catálogo trae las medidas hechas. Para las demás canciones se mide una vez, con conexión, a
- * partir de la letra sincronizada de LRCLIB, y se guarda para tocar sin ella. Solo se guardan
- * números, nunca la letra.
+ * Muchas canciones de la biblioteca traen las medidas hechas, y las que traen la letra de internet se
+ * miden con ella. Para las demás se mide una vez, con conexión, a partir de la letra sincronizada de
+ * LRCLIB, y se guarda para tocar sin ella. Solo se guardan números, nunca la letra.
  */
-import { timingFor } from '../data/catalog/PlayAlongTiming.js';
 import { buildPlayAlong } from './PlayAlongModel.js';
 import { measureTiming, toTiming } from './RecordingTiming.js';
 
@@ -27,7 +26,7 @@ export function saveSongPrefs(song, partial) {
   write(PREFS_KEY, all);
 }
 
-export const storedTiming = song => timingFor(song) || read(CACHE_KEY)[songKey(song)] || null;
+export const storedTiming = song => song?.timing || read(CACHE_KEY)[songKey(song)] || null;
 function saveTiming(song, timing) {
   const all = read(CACHE_KEY);
   delete all[songKey(song)];

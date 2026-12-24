@@ -1,5 +1,6 @@
 // All times are milliseconds in the original song, independent of playback speed.
 import { isSung } from '../playalong/PlayAlongModel.js';
+import { inOrder, readStanzaLine } from '../tools/chord/StanzaLine.js';
 
 const CHORD = /\[([A-G][#b]?(?:(?:maj|min|dim|aug|sus|add|m|M|[#b]?\d|\+|\(|\)|°)*)(?:\/[A-G][#b]?)?)\]/g;
 
@@ -24,9 +25,18 @@ export function buildKaraokeTimeline(song = {}) {
   const lines = [];
   const chords = [];
   let cursor = 0;
+  let stanza = null; // acordes que valen para la estrofa entera: se reparten por igual
+  const endStanza = () => {
+    const each = stanza ? (cursor - stanza.from) / stanza.names.length : 0;
+    if (each) stanza.names.forEach((chord, i) => chords.push({ time: stanza.from + i * each, duration: each, chord }));
+    stanza = null;
+  };
   const source = String(song.lyricsChords || song.chordpro || song.lyrics || '');
   for (const raw of source.split(/\r?\n/)) {
-    if (!raw.trim() || /^\s*\{.*\}\s*$/.test(raw)) continue;
+    if (!raw.trim()) { endStanza(); continue; }
+    const groups = readStanzaLine(raw);
+    if (groups) { endStanza(); if (groups.length) stanza = { names: inOrder(groups), from: cursor }; continue; }
+    if (/^\s*\{.*\}\s*$/.test(raw)) continue;
     const markers = [...raw.matchAll(CHORD)];
     const written = raw.replace(/\[[^\]]*\]/g, '').trim();
     // Section labels do not introduce phantom bars; chord-only lines do.
@@ -44,6 +54,7 @@ export function buildKaraokeTimeline(song = {}) {
     }));
     cursor += duration;
   }
+  endStanza();
   const supplied = validLyricCues(song.lyricCues);
   const lyricLines = supplied.length ? supplied : lines;
   const suppliedMelodyEnds = Array.isArray(song.vocalMelody) ? song.vocalMelody.filter(n=>Number.isFinite(n.startTime)&&n.startTime>=0&&Number.isFinite(n.duration)&&n.duration>0).map(n=>n.startTime+n.duration) : [];

@@ -5,8 +5,8 @@
  * transparente cristalino en visores XR (Apple Vision Pro, Meta Quest) y pantallas transparentes.
  */
 
+import { trapModalFocus } from './ModalFocus.js';
 import { Component } from './Component.js';
-import { events } from '../core/EventBus.js';
 import { state } from '../core/State.js';
 import { ChordProParser } from './lyrics/ChordProParser.js';
 import { escapeHTML } from '../utils/sanitize.js';
@@ -17,26 +17,20 @@ export class SpatialXRHudView extends Component {
     this.isXREnabled = false;
     this.glassOpacity = 0.75;
     this.hudElevation = 0; // Offset vertical
-    this.initEvents();
-  }
-
-  initEvents() {
-    events.on('spatialXR:open', () => this.open('#spatial-xr-modal-container'));
   }
 
   open(targetContainerSelector = '#spatial-xr-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#spatial-xr-modal-container') || document.querySelector('#toolModalHost');
-    }
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = targetContainerSelector;
     host.innerHTML = this.renderModal();
     this.attachListeners(host);
+    this.releaseFocus = trapModalFocus(host.firstElementChild, { onClose: () => this.close(host) });
   }
 
   close(host) {
+    this.releaseFocus?.(); this.releaseFocus = null;
     this.disableSpatialMode();
     if (host) host.innerHTML = '';
   }

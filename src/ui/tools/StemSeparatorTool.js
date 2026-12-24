@@ -18,20 +18,13 @@ export class StemSeparatorTool extends Component {
     this.progressText = '';
     this.isProcessing = false;
     this.hasStems = false;
-    this.initEvents();
   }
 
-  initEvents() {
-    this.registerUnsub(events.on('stems:open', () => this.open('#stems-modal-container')));
-  }
-
-  open(targetContainerSelector = '#stems-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#stems-modal-container') || document.querySelector('#toolModalHost');
-    }
+  open(targetContainerSelector = '#toolModalHost') {
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
+    this.currentHost = targetContainerSelector;
     host.innerHTML = this.renderModal();
     this.attachListeners(host);
   }
@@ -307,7 +300,7 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('vocals', false);
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
     });
 
     card.querySelector('#btnPresetMuteVocals')?.addEventListener('click', () => {
@@ -315,7 +308,7 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('guitar', false);
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
     });
 
     card.querySelector('#btnPresetSoloBassDrums')?.addEventListener('click', () => {
@@ -323,7 +316,7 @@ export class StemSeparatorTool extends Component {
       this.engine.setStemMute('guitar', true);
       this.engine.setStemMute('drums', false);
       this.engine.setStemMute('bass', false);
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
     });
 
     card.querySelector('#btnPresetResetAll')?.addEventListener('click', () => {
@@ -332,7 +325,7 @@ export class StemSeparatorTool extends Component {
         this.engine.setStemMute(name, false);
         this.engine.setStemSolo(name, false);
       });
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
     });
 
     // Exportar WAV
@@ -353,7 +346,7 @@ export class StemSeparatorTool extends Component {
     card.querySelector('#btnStemsLoadAnother')?.addEventListener('click', () => {
       this.engine.stopPlayback();
       this.hasStems = false;
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
     });
 
     // Abrir en visor
@@ -388,7 +381,7 @@ export class StemSeparatorTool extends Component {
     const generation = this._processGeneration = (this._processGeneration || 0) + 1;
     this.isProcessing = true;
     this.hasStems = false;
-    this.open('#stems-modal-container');
+    this.open(this.currentHost);
 
     try {
       await this.engine.separateStems(file, (percent, text) => {
@@ -406,12 +399,12 @@ export class StemSeparatorTool extends Component {
       if (generation !== this._processGeneration) return;
       this.isProcessing = false;
       this.hasStems = true;
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
       toast.show('Cuatro bandas de audio preparadas', 'success');
     } catch (err) {
       if (generation !== this._processGeneration) return;
       this.isProcessing = false;
-      this.open('#stems-modal-container');
+      this.open(this.currentHost);
       toast.show('Error al procesar el archivo: ' + err.message, 'error');
     }
   }

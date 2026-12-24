@@ -66,6 +66,7 @@ export class PracticeTrackerService {
     this.onSongScreen = false;
     this.isBusy = false;
     this.isSinging = false;
+    this.isScorePlaying = false;
     this.lastTouch = performance.now();
     this.unsaved = 0;
     this.load();
@@ -88,10 +89,10 @@ export class PracticeTrackerService {
 
   initEvents() {
     const onSong = song => { if (song?.title) this.song = { title: song.title, artist: song.artist || '' }; };
-    events.on('song:loaded', onSong);
     events.on('ui:loadLyricsSong', onSong);
     events.on('ui:switchTab', tab => { this.onSongScreen = tab === 'player'; this.update(); });
     events.on('song:stateChanged', ({ isAutoScrolling, isRecording, metronome }) => { this.isBusy = Boolean(isAutoScrolling || isRecording || metronome?.isRunning); });
+    events.on('playback:state', ({ state }) => { this.isScorePlaying = state === 'playing'; });
     events.on('vocalCoach:started', () => { this.isSinging = true; this.update(); });
     events.on('vocalCoach:stopped', () => { this.isSinging = false; this.update(); });
     const touched = () => { this.lastTouch = performance.now(); };
@@ -122,7 +123,7 @@ export class PracticeTrackerService {
     // Con el móvil bloqueado el reloj se congela: al volver, ese hueco no es práctica.
     const elapsed = Math.min(now - this.lastTick, TICK_MS * 2);
     this.lastTick = now;
-    if (!this.isBusy && !this.isSinging && now - this.lastTouch > IDLE_MS) return;
+    if (!this.isBusy && !this.isSinging && !this.isScorePlaying && now - this.lastTouch > IDLE_MS) return;
     this.add(elapsed / 1000, this.onSongScreen ? this.song : null);
     this.unsaved += elapsed;
     if (this.unsaved >= SAVE_MS) this.save();
@@ -135,13 +136,6 @@ export class PracticeTrackerService {
     const key = songKey(song);
     const known = this.practice.songs[key] || { title: song.title, artist: song.artist || '', seconds: 0 };
     this.practice.songs[key] = { ...known, seconds: known.seconds + seconds, last: today };
-  }
-
-  /** Tiempo de una herramienta que no está en la pantalla de la canción, como el bucle. */
-  recordSession({ songTitle, artist = '', minutes = 0 } = {}) {
-    if (this.timer || !(minutes > 0)) return;
-    this.add(minutes * 60, songTitle ? { title: songTitle, artist } : null);
-    this.save();
   }
 
   getSummary() {

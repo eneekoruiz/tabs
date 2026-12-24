@@ -41,7 +41,7 @@ test('real recorded singing passes Chromium media capture and releases the micro
  } finally{await browser.close();}
 });
 for(const width of [375,768,1440])test('real song import, timed melody, seek, pause and reload at '+width+'px',async({page},testInfo)=>{
- test.setTimeout(120000);await page.setViewportSize({width,height:900});await page.goto('/');await expect(page.locator('.discovery-song-card').first()).toBeVisible({timeout:30000});await page.locator('.discovery-song-card').first().click();await expect(page.locator('#btnPlaySingToggle')).toBeVisible({timeout:30000});await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#singStageWorkspace')).toBeVisible();
+ test.setTimeout(120000);await page.setViewportSize({width,height:900});await page.goto('/');await expect(page.locator('.song-row').first()).toBeVisible({timeout:30000});await page.locator('.song-row-open').first().click();await expect(page.locator('#btnPlaySingToggle')).toBeVisible({timeout:30000});await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#singStageWorkspace')).toBeVisible();
  await page.locator('#karaokeBackingFile').setInputFiles(path.join(fixtures,'Karissa_Hobbs_-_Lets_Go_Fishin.ogg'));await expect(page.locator('#singBaseStatus')).toContainText('Karissa',{timeout:30000});await expect(page.locator('input[name="singBase"][value="karaoke"]')).toBeChecked();
  await expect(page.locator('#pitchLaneCanvas')).toBeHidden();
  const reference={units:'milliseconds',notes:[{startTime:1000,duration:1000,midi:60,text:'Controlled target'}]};
@@ -50,7 +50,7 @@ for(const width of [375,768,1440])test('real song import, timed melody, seek, pa
  await seekKaraoke(page,3);await page.locator('#btnSingPlayPause').click();await expect.poll(()=>page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs),{timeout:15000}).toBeGreaterThan(3100);
  await page.locator('#btnSingPlayPause').click();const paused=await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs);await page.waitForTimeout(300);expect(Math.abs(await page.evaluate(()=>window.__ACTIVE_LYRICS_VIEW__.backing.currentTimeMs)-paused)).toBeLessThan(20);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.reload();await page.locator('[data-resume-snapshot]').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible({timeout:30000});await expect(page.locator('#singBaseStatus')).toContainText('Karissa',{timeout:30000});await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(1);
+ await page.reload();await page.locator('[data-resume]').click();await expect(page.locator('#pitchLaneCanvas')).toBeVisible({timeout:30000});await expect(page.locator('#singBaseStatus')).toContainText('Karissa',{timeout:30000});await expect.poll(()=>page.evaluate(()=>window.__PITCH_LANE_INSTANCE__?.targetBlocks.length)).toBe(1);
  // This JSON target checks reference transport/persistence, not this recording's original melody.
  await testInfo.attach('song-transport.json',{body:JSON.stringify({width,paused}),contentType:'application/json'});
 });

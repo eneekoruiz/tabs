@@ -47,35 +47,33 @@ export class SongMenu {
 
   actions() {
     const { view } = this;
-    const tool = name => () => events.emit(name);
+    const tool = name => () => events.emit('ui:openTool', name);
     const setlist = setlistManager.getActiveSetlist();
     return {
       // Atril, scroll y grabar no se repiten aquí: están siempre a la vista en la barra de abajo.
       main: [
         ['btnSongTopMetronome', 'metronome', 'Metrónomo', () => view.openSongMetronomePanel()],
-        ['btnOpenTunerQuick', 'tuner', 'Afinador', tool('tuner:open')],
+        ['btnOpenTunerQuick', 'tuner', 'Afinador', tool('tuner')],
         ['btnShareSong', 'share', 'Compartir', () => view.shareSong()],
         ['btnQuickExportPdf', 'print', 'Imprimir', () => window.print()],
       ],
+      keep: [['btnAddToSetlist', 'list', 'Añadir a un repertorio', () => events.emit('setlist:add', view.currentSong)]],
       more: [
         ['Practicar', [
-          ['btnOpenLooperQuick', 'loop', 'Repetir un trozo y subir la velocidad', tool('looper:open')],
-          ['btnOpenSmartBandQuick', 'band', 'Acompañamiento con banda', tool('smartBand:open')],
-          ['btnOpenVocalCoachQuick', 'voice', 'Entrenar la voz', () => { events.emit('ui:switchTab', 'tools'); events.emit('ui:openTool', 'vocal'); }],
-          ['btnOpenArcadeQuick', 'game', 'Tocar como un juego', tool('arcade:open')],
-          ['btnOpenAnalyticsQuick', 'chart', 'Mi progreso', () => events.emit('ui:openTool', 'analytics')],
+          ['btnOpenLooperQuick', 'loop', 'Repetir un trozo y subir la velocidad', tool('looper')],
+          ['btnOpenSmartBandQuick', 'band', 'Acompañamiento con banda', tool('smart_band')],
+          ['btnOpenVocalCoachQuick', 'voice', 'Entrenar la voz', tool('vocal')],
+          ['btnOpenAnalyticsQuick', 'chart', 'Mi progreso', tool('analytics')],
         ]],
         ['Sonido', [
-          ['btnOpenPedalboardQuick', 'pedal', 'Pedalera', tool('pedalboard:open')],
-          ['btnOpenStemsQuick', 'sliders', 'Mezclar un audio por bandas', tool('stems:open')],
-          ['btnOpenTranscriberQuick', 'wave', 'Sacar acordes de un audio', () => events.emit('ui:openTool', 'transcriber')],
+          ['btnOpenPedalboardQuick', 'pedal', 'Pedalera', tool('pedalboard')],
+          ['btnOpenStemsQuick', 'sliders', 'Subir o bajar graves y agudos de un audio', tool('stems')],
+          ['btnOpenTranscriberQuick', 'wave', 'Sacar acordes de un audio', tool('transcriber')],
         ]],
         ['Escenario', [
           ['btnToggleLiveListen', 'voice', view.isLiveListening ? 'Dejar de escuchar órdenes de voz' : 'Controlar con la voz', () => view.toggleLiveListening()],
           ['btnOpenShortcutsGuide', 'keyboard', 'Pedales y atajos de teclado', () => view.openShortcutsGuide()],
-          ['btnOpenStageQuick', 'midi', 'Control MIDI', tool('stageAutomation:open')],
-          ['btnOpenBandRoomQuick', 'tabs', 'Ensayo entre pestañas', tool('bandRoom:open')],
-          ['btnOpenSpatialQuick', 'float', 'Vista flotante', tool('spatialXR:open')],
+          ['btnOpenStageQuick', 'midi', 'Control MIDI', tool('stage')],
         ]],
         ['Exportar', [
           ['btnExportChordPro', 'file', 'ChordPro (.cho), con la transposición actual', () => view.exportChordPro()],
@@ -86,7 +84,7 @@ export class SongMenu {
   }
 
   markup() {
-    const { main, more } = this.actions();
+    const { main, keep, more } = this.actions();
     const row = ([id, icon, label]) => `<button type="button" class="song-action-row" id="${id}">${glyph(icon, 20)}<span>${escapeHTML(label)}</span></button>`;
     return `
       <div class="song-steps">
@@ -104,6 +102,10 @@ export class SongMenu {
       </div>
       <div class="song-actions">
         ${main.map(([id, icon, label]) => `<button type="button" id="${id}">${glyph(icon, 24)}<span>${label}</span></button>`).join('')}
+      </div>
+      <div class="song-action-list">
+        ${this.view.currentSong.id ? `<button type="button" class="song-action-row" id="btnSongFavorite" aria-pressed="false"></button>` : ''}
+        ${keep.map(row).join('')}
       </div>
       <details class="song-advanced-options" ${this.moreOpen ? 'open' : ''}>
         <summary>Más herramientas</summary>
@@ -129,8 +131,9 @@ export class SongMenu {
     body.querySelector('[data-segmented="songNotation"]').addEventListener('change', event => view.setNotationSystem(event.target.value));
     body.querySelector('[data-segmented="songInstrument"]').addEventListener('change', event => view.setInstrument(event.target.value));
     body.querySelector('.song-advanced-options').addEventListener('toggle', event => { this.moreOpen = event.currentTarget.open; });
-    const { main, more } = this.actions();
-    for (const [id, , , action] of [...main, ...more.flatMap(([, rows]) => rows)]) on(id, () => this.leaveTo(action));
+    const { main, keep, more } = this.actions();
+    on('btnSongFavorite', () => void view.toggleFavorite());
+    for (const [id, , , action] of [...main, ...keep, ...more.flatMap(([, rows]) => rows)]) on(id, () => this.leaveTo(action));
   }
 
   /** Pone en pantalla lo que diga la vista. */
@@ -164,6 +167,9 @@ export class SongMenu {
     }
     body.querySelector('#btnToggleSimplified').setAttribute('aria-checked', String(view.isSimplified));
     body.querySelector('#btnToggleHideChords').setAttribute('aria-checked', String(view.hideChordsMode));
+
+    const favorite = body.querySelector('#btnSongFavorite'); const isFavorite = Boolean(view.currentSong.isFavorite);
+    if (favorite) { favorite.setAttribute('aria-pressed', String(isFavorite)); favorite.innerHTML = `${glyph(isFavorite ? 'starred' : 'star', 20)}<span>Favorita</span>`; }
 
     const tip = body.querySelector('#btnEasyCapo');
     const easier = suggestCapo(view.soundingChords(), { instrument: view.currentInstrument, current: view.capoFret });

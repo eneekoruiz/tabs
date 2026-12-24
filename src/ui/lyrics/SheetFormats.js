@@ -8,6 +8,7 @@
  */
 import { SECTION_WORD } from '../../data/catalog/HarmonyCheck.js';
 import { parseChord } from '../../tools/chord/ChordTheory.js';
+import { readStanzaLine, writeChordLines } from '../../tools/chord/StanzaLine.js';
 import { ChordProParser } from './ChordProParser.js';
 
 const CHORD_TOKEN = /^([A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|[#b]?\d+|\+|°|\(|\))*(?:\/[A-G][#b]?)?)$/;
@@ -131,9 +132,9 @@ const ENV_FOR = [
 
 /**
  * Exporta una canción a ChordPro, con la transposición y la cejilla tal como
- * se ven en pantalla, para abrirla en OnSong, SongbookPro o cualquier editor.
+ * se ven en pantalla, para abrirla en OnSong, SongbookPro o cualquier editor. `tone`: el tono de la hoja.
  */
-export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
+export function toChordPro(song, { semitones = 0, capoFret = 0, tone = null } = {}) {
   const head = [`{title: ${song.title || 'Sin título'}}`];
   if (song.artist) head.push(`{artist: ${song.artist}}`);
   if (song.key) head.push(`{key: ${song.key}}`);
@@ -144,7 +145,10 @@ export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
   const body = [];
   let close = null;
   const endSection = () => { if (close) body.push(close); close = null; };
-  for (const raw of String(song.lyricsChords || '').split(/\r?\n/)) {
+  for (const written of String(song.lyricsChords || '').split(/\r?\n/)) {
+    // Los acordes por estrofa son cosa de esta app: fuera van como una línea de acordes.
+    const groups = readStanzaLine(written);
+    const raw = groups ? writeChordLines(groups) : written;
     const line = raw.trim();
     const section = /^\[([^\[\]]+)\]$/.exec(line);
     if (section && !parseChord(section[1])) {
@@ -156,7 +160,7 @@ export function toChordPro(song, { semitones = 0, capoFret = 0 } = {}) {
     }
     if (!line) { endSection(); body.push(''); continue; }
     body.push(raw.replace(/\[([^\[\]]+)\]/g, (match, chord) => (parseChord(chord)
-      ? `[${ChordProParser.transposeChord(chord, semitones, capoFret)}]` : match)));
+      ? `[${ChordProParser.transposeChord(chord, semitones, capoFret, tone)}]` : match)));
   }
   endSection();
   return `${head.join('\n')}\n\n${body.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;

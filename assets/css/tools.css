@@ -1,0 +1,106 @@
+/* La portada de Herramientas y todo lo de las partituras: sus mandos, sus ventanas y el papel. */
+
+/* ---------- Portada ---------- */
+
+.main-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+
+.main-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 82px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--tc-ink);
+  border-radius: 10px;
+  background: var(--tc-card);
+  color: var(--tc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.main-tool > svg { flex: none; width: 48px; height: 48px; }
+.main-tool strong { min-width: 0; font: 600 1.1rem/1.2 var(--tc-serif); letter-spacing: -.008em; }
+.main-tool:is(:hover, :active) { transform: none !important; }
+.main-tool:active { background: var(--tc-paper-2); }
+
+/* El péndulo y la aguja se mueven solo al pasar por encima. */
+.tc-pendulum { transform-origin: 24px 34px; animation: tc-swing 1s ease-in-out infinite alternate; }
+.tc-needle { transform-origin: 24px 32px; animation: tc-needle 2.4s ease-in-out infinite alternate; }
+.main-tool:not(:hover) :is(.tc-pendulum, .tc-needle) { animation-play-state: paused; }
+@keyframes tc-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes tc-needle { 0% { transform: rotate(-8deg); } 60% { transform: rotate(4deg); } 100% { transform: rotate(-2deg); } }
+
+.tool-group { margin-top: 28px; }
+.tool-group h2 { margin-bottom: 2px; font: 600 1.32rem/1.25 var(--tc-serif); letter-spacing: -.012em; }
+
+/* En un móvil el nombre no cabe al lado del dibujo: va debajo. */
+@media (max-width: 460px) {
+  .main-tool { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-height: 96px; }
+}
+
+@media (min-width: 681px) {
+  .main-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .main-tool { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 128px; padding: 14px; }
+}
+
+@media (hover: hover) { .main-tool:hover { background: var(--tc-paper-2); } }
+
+/* ---------- La partitura ---------- */
+
+.score-viewport.shows-score { background: var(--tc-card); }
+.shows-score .lyrics-chords-container { min-height: 0; padding-bottom: 4px; box-shadow: none; }
+body:has(.shows-score.active-view) { --toast-bottom: 124px; }
+
+/* Se desplaza la pantalla entera, no la partitura dentro de un cuadro. */
+#alphatab {
+  position: relative;
+  width: 100%;
+  max-width: 1100px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 4px 12px 48px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--tc-ink);
+}
+
+/* Por dónde va: el compás, sombreado; la nota, con una raya. */
+.at-cursor-bar { background: color-mix(in srgb, var(--tc-pencil) 11%, transparent); }
+.at-cursor-beat { width: 3px !important; background: var(--tc-pencil); }
+.at-selection div { background: color-mix(in srgb, var(--tc-blue) 15%, transparent); }
+.at-highlight * { fill: var(--tc-pencil); stroke: var(--tc-pencil); }
+
+.score-problem { max-width: 620px; margin: 0 auto; padding: 22px 8px; }
+
+.score-player { width: 100%; max-width: 760px; margin: 0 auto; padding: 2px 20px calc(8px + env(safe-area-inset-bottom)); }
+#scorePlayer { flex: none; border-top: 1.5px solid var(--tc-ink); background: var(--tc-card); color: var(--tc-ink); }
+.score-status { padding-top: 8px; color: var(--tc-ink-2); font-size: .9rem; line-height: 1.35; text-align: center; }
+.sing-time.score-time { grid-template-columns: 6.4em minmax(0, 1fr) 3.4em; font-size: .88rem; }
+.score-time output { color: var(--tc-ink); font-weight: 600; }
+
+/* ---------- Sus ventanas ---------- */
+
+.score-track { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 8px; align-items: center; margin: 0; padding: 10px 0 4px; border: 0; border-bottom: 1px solid var(--tc-line); }
+.score-track-name { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; font-weight: 600; cursor: pointer; }
+.score-track-name input { flex: none; width: 20px; height: 20px; accent-color: var(--tc-ink); }
+.score-track-name span { overflow: hidden; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.score-track .tc-slider { grid-column: 1 / -1; }
+.score-track.is-silent :is(.score-track-name span, .tc-slider) { opacity: .5; }
+
+.loop-tool { padding-top: 14px; }
+.loop-speeds[hidden] + .field-note { margin-top: 16px; }
+
+/* Mientras se dibuja para el papel tiene que medir lo que una hoja, pero fuera de la vista. */
+.print-score { position: fixed; top: 0; left: -300mm; width: 180mm; }
+
+@media print {
+  #scorePlayer { display: none; }
+  body.prints-page > .print-score { position: static !important; width: auto !important; }
+  .print-score h1 { font: 600 22pt/1.15 var(--tc-serif); letter-spacing: -.015em; }
+  .print-score p { margin-bottom: 6mm; color: #333; font: 12pt/1.4 var(--tc-sans); }
+  .print-score .at-surface { width: auto !important; height: auto !important; }
+  .print-score .at-surface > div { position: relative !important; top: auto !important; left: auto !important; break-inside: avoid; }
+}

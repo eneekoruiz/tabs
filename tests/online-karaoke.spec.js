@@ -1,15 +1,11 @@
 import { test, expect, chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
-import { choose } from './helpers/journeys.js';
+import { choose, openKaraoke } from './helpers/journeys.js';
 
 async function openOnline(page) {
   await page.goto('/');
-  const selector = page.locator('#readyKaraokeChoice');
-  await expect(selector.locator('option[value^="online:"]').first()).toBeAttached({ timeout: 30_000 });
-  await selector.selectOption('online:I5mHTcJ5GfY');
-  await expect(page.locator('#btnTryReadyKaraoke')).toHaveText('Abrir karaoke online');
-  await page.locator('#btnTryReadyKaraoke').click();
+  await openKaraoke(page, 'Andante, Andante', 'video');
   await expect(page.locator('#onlineKaraokeIframe')).toBeVisible({ timeout: 30_000 });
 }
 for (const width of [375, 768, 1440]) test('online karaoke stays in the song page with essential controls at ' + width + 'px', async ({ page }, info) => {
@@ -96,9 +92,7 @@ test('recorded human voice gives free pitch while online karaoke does not invent
     const page = await context.newPage();
     await page.route('https://**youtube**/**', route => route.abort());
         await page.goto(new URL('/', info.project.use.baseURL).href);
-    await expect(page.locator('#readyKaraokeChoice option[value^="online:"]').first()).toBeAttached({timeout:30_000});
-    await page.locator('#readyKaraokeChoice').selectOption('online:I5mHTcJ5GfY');
-    await page.locator('#btnTryReadyKaraoke').click();
+    await openKaraoke(page, 'Andante, Andante', 'video');
     await expect(page.locator('#onlineKaraokeIframe')).toBeVisible({timeout:30_000});
     await page.evaluate(async()=>{const {events}=await import('/src/core/EventBus.js');window.__humanFrames=[];events.on('vocalCoach:pitch',p=>window.__humanFrames.push(p.frequency));});
     await page.locator('#btnKaraokeMic').click();

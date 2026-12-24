@@ -118,7 +118,7 @@ export class BackupSyncEngine {
         isLeftHanded: localStorage.getItem('app_lefthanded') === 'true',
         defaultInstrument: localStorage.getItem('app_instrument') || 'guitar',
         masterTuning: localStorage.getItem('app_master_tuning') || '440',
-        accidentals: localStorage.getItem('app_accidental_preference') || 'sharps',
+        accidentals: localStorage.getItem('app_accidental_preference') || 'auto',
         visualTheme: storedTheme()
       };
 
@@ -228,7 +228,7 @@ export class BackupSyncEngine {
         if (settings.isLeftHanded !== undefined) localStorage.setItem('app_lefthanded', String(settings.isLeftHanded));
         if (settings.defaultInstrument) localStorage.setItem('app_instrument', settings.defaultInstrument);
         if (settings.masterTuning) localStorage.setItem('app_master_tuning', settings.masterTuning);
-        if (settings.accidentals) localStorage.setItem('app_accidental_preference', settings.accidentals === 'flats' ? 'flats' : 'sharps');
+        if (settings.accidentals) localStorage.setItem('app_accidental_preference', ['flats', 'sharps'].includes(settings.accidentals) ? settings.accidentals : 'auto');
         if (settings.visualTheme) saveTheme(settings.visualTheme);
       }
 

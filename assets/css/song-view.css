@@ -213,16 +213,31 @@
 .lyrics-line.is-chords .lyrics-word { display: none; }
 .lyrics-line.is-chords .chord-badge { padding: .22em 0; font-size: 1em; }
 
-.generated-guide-notice {
-  margin-bottom: 1.4em;
-  padding-left: 14px;
-  border-left: 2px solid var(--tc-pencil);
-  color: var(--tc-ink-2);
-  font-size: .92rem;
-  line-height: 1.45;
+/* Los acordes de una estrofa entera, encima de ella: van en ese orden, sin decir en qué palabra. */
+.stanza-chords { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.5em; margin-bottom: .2em; }
+.stanza-loop { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1.05em; }
+.stanza-loop + .stanza-loop { position: relative; }
+.stanza-loop + .stanza-loop::before { content: ""; position: absolute; top: .5em; left: -.78em; width: 1px; height: 1em; background: var(--tc-line-strong); }
+.stanza-loop i { color: var(--tc-ink-3); font: 600 .86em/1.3 var(--tc-sans); }
+
+.stanza-chords .chord-badge {
+  position: relative;
+  padding: .22em 0;
+  border: 0;
+  background: none;
+  color: var(--tc-pencil);
+  font: 700 1em/1.3 var(--tc-sans);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-.generated-guide-notice strong { display: block; color: var(--tc-ink); font-weight: 600; }
+.stanza-chords .chord-badge::after { content: ""; position: absolute; inset: -5px -8px; }
+
+/* La letra que se trae de internet: cómo va. */
+.lyrics-notice { margin-bottom: 1.3em; padding-left: 14px; border-left: 2px solid var(--tc-pencil); color: var(--tc-ink-2); font-size: .95rem; line-height: 1.45; }
+.lyrics-notice[data-state="searching"], .lyrics-notice[data-state="instrumental"] { border-left-color: var(--tc-line-strong); }
+.sheet-link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--tc-ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ---------- Pie: practicar, vídeo y de dónde sale ---------- */
 
@@ -287,8 +302,8 @@
 .strum-cells i.is-now { background: var(--tc-pencil); color: var(--tc-card); }
 .strum-hint { margin: 10px 0 14px; color: var(--tc-ink-3); font-size: .9rem; line-height: 1.4; }
 
-.song-content-audit { margin-top: 18px; color: var(--tc-ink-3); font-size: .85rem; line-height: 1.5; }
-.song-content-audit strong { color: var(--tc-ink-2); font-weight: 600; }
+.sheet-sources { margin-top: 18px; color: var(--tc-ink-3); font-size: .85rem; line-height: 1.5; }
+.sheet-sources a { color: inherit; text-underline-offset: 2px; }
 
 .song-take {
   display: flex;
@@ -682,7 +697,7 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
 
 /* ---------- En papel ---------- */
 
-#songbookPrint { display: none; }
+#printPage { display: none; }
 
 @media print {
   @page { margin: 16mm 15mm; }
@@ -719,8 +734,8 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
   .chord-badge, .used-chord-pill, .song-chord-visual-card { color: #8f2a14 !important; }
 
   /* Cancionero: una portada, un índice y una canción por hoja. */
-  body.prints-songbook > * { display: none !important; }
-  body.prints-songbook > #songbookPrint { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
+  body.prints-page > * { display: none !important; }
+  body.prints-page > #printPage { display: block !important; color: #000; font: 11pt/1.45 var(--tc-sans); }
   .songbook-cover { margin: 42mm 0 14mm; }
   .songbook-cover h1 { margin-bottom: 6mm; font: 600 34pt/1.1 var(--tc-serif); letter-spacing: -.02em; text-wrap: balance; }
   .songbook-cover p { font-size: 12pt; }

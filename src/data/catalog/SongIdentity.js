@@ -1,6 +1,12 @@
 export function normalizeSongText(value) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return String(value || '').normalize('NFD').replace(/\p{M}+/gu, '')
     .toLowerCase().replace(/['\u2019]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Como `normalizeSongText`, pero separa por los apóstrofos: así están hechas las claves ya guardadas. */
+export function searchText(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 export function songKey(title, artist) {

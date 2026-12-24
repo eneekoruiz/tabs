@@ -9,7 +9,7 @@ test('Debug Blackbird lyrics', async ({ page }) => {
   await expect(heroSearch).toBeVisible();
 
   await heroSearch.fill('Blackbird');
-  const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
+  const songCard = page.locator('.song-row', { hasText: /Blackbird/i }).locator('.song-row-open').first();
   await expect(songCard).toBeVisible({ timeout: 10000 });
   await songCard.click();
     await waitForSong(page);

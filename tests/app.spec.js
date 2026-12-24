@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { choose, openSinging, openSong, openSongOptions, openToolCatalogAdvanced, pauseSinging, playSinging, waitForSong } from './helpers/journeys.js';
+import { choose, openSinging, openSong, openSongOptions, pauseSinging, playSinging, waitForSong } from './helpers/journeys.js';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe.configure({ timeout: 90_000 });
@@ -111,7 +111,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(heroSearch).toBeVisible();
 
     await heroSearch.fill('Blackbird');
-    const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Blackbird/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
     await songCard.click();
     await waitForSong(page);
@@ -199,7 +199,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
   test('7. Afinador Cromático Profesional con Clavijeros Reales y Menú de Opciones', async ({ page }) => {
     const heroSearch = page.locator('#exploreSearchInput');
     await heroSearch.fill('Dust in the Wind');
-    const songCard = page.locator('.song-card', { hasText: /Dust in the Wind/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Dust in the Wind/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
     await songCard.click();
     await waitForSong(page);
@@ -221,34 +221,20 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(btnTunerQuick).toBeVisible();
     await btnTunerQuick.click();
 
-    const tunerModal = page.locator('.tuner-modal-card');
-    await expect(tunerModal).toBeVisible();
+    // 4. Encima de la canción, sin salir de ella
+    const tuner = page.locator('#toolSheet');
+    await expect(tuner.getByRole('dialog', { name: 'Afinador' })).toBeVisible();
+    await tuner.locator('#btnModeManualTuner').click();
+    const strings = tuner.locator('.tuner-string-card');
+    await expect(strings).toHaveCount(6);
+    await strings.first().click();
+    await tuner.locator('#selTuningPreset').selectOption('ukulele');
+    await expect(strings).toHaveCount(4);
+    await expect(strings.first()).toContainText('A4');
 
-    // 4. Comprobar selector de clavijero (Guitarra 3+3, 6L, Ukelele 2+2, Bajo 4L)
-    const selPreset = tunerModal.locator('#selTunerPreset');
-    await expect(selPreset).toBeVisible();
-    await expect(selPreset).toHaveValue('guitar_33');
-
-    // Comprobar presencia de clavijas interactivas
-    const pegs = tunerModal.locator('.tuner-peg-btn');
-    await expect(pegs).toHaveCount(6);
-
-    // Probar clic en clavija para tono de referencia
-    await pegs.first().click();
-
-    // Cambiar a Ukelele (2+2)
-    await selPreset.selectOption('ukulele_22');
-    await expect(tunerModal.locator('.tuner-peg-btn')).toHaveCount(4);
-
-    // Cambiar a Guitarra 6 en Línea
-    await selPreset.selectOption('guitar_6l');
-    await expect(tunerModal.locator('.tuner-peg-btn')).toHaveCount(6);
-
-    // 5. Cerrar afinador con la [X]
-    const btnCloseTuner = tunerModal.locator('#btnCloseTuner');
-    await expect(btnCloseTuner).toBeVisible();
-    await btnCloseTuner.click();
-    await expect(tunerModal).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(tuner).toHaveCount(0);
+    await expect(page.locator('.lyrics-song-title')).toHaveText(/Dust in the Wind/i);
   });
 
   test('8. Búsqueda Universal Masiva: Katy Perry (Roar/Firework) y Cero Mensajes Bloqueantes', async ({ page }) => {
@@ -256,7 +242,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await heroSearch.fill('katy');
 
     // Comprobar que aparecen canciones de Katy Perry al instante
-    const songCard = page.locator('.song-card', { hasText: /Katy Perry|Roar|Firework/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Katy Perry|Roar|Firework/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
 
     // Comprobar que NUNCA aparece el mensaje erróneo de "No tienes katy guardada localmente"
@@ -309,12 +295,11 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await page.locator('#btnCloseToolsSheet').click();
 
     await page.locator('#btnBackToExplore').click();
-    await expect(page.locator('.explore-hero')).toBeVisible();
+    await expect(page.locator('#exploreSearchInput')).toBeVisible();
 
     await page.locator('.nav-tab-btn[data-tab="tools"]').click();
-    await openToolCatalogAdvanced(page);
     for (const tool of ['capo', 'circle']) {
-      await page.locator(`.premium-list-item[data-tool="${tool}"] [data-preview-action="open-full"]`).click();
+      await page.locator(`#tools-view-container [data-tool="${tool}"]`).click();
       await expect(page.locator(`#modal-${tool}`)).toBeVisible();
       await page.locator(`#modal-${tool} .btn-close-modal`).click();
     }
@@ -350,7 +335,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     const heroSearch = page.locator('#exploreSearchInput');
     await heroSearch.fill('Dark Horse');
 
-    const songCard = page.locator('.song-card', { hasText: /Dark Horse/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Dark Horse/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
     await songCard.click();
     await waitForSong(page);
@@ -467,10 +452,10 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await page.waitForTimeout(500);
 
     // 2. Verificar que se muestran canciones de Ariana Grande
-    const arianaCard = page.locator('.song-card', { hasText: /7 rings/i }).locator('.btn-select-song').first();
+    const arianaCard = page.locator('.song-row', { hasText: /7 rings/i }).locator('.song-row-open').first();
     await expect(arianaCard).toBeVisible({ timeout: 10000 });
 
-    const thankUCard = page.locator('.song-card', { hasText: /thank u, next/i }).locator('.btn-select-song').first();
+    const thankUCard = page.locator('.song-row', { hasText: /thank u, next/i }).locator('.song-row-open').first();
     await expect(thankUCard).toBeVisible({ timeout: 10000 });
 
     // 3. Abrir "7 rings" y verificar modo letra con acordes y barra contextual
@@ -494,7 +479,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
     await heroSearch.fill('Olivia Rodrigo');
     await page.waitForTimeout(500);
-    const oliviaCard = page.locator('.song-card', { hasText: /drivers license|vampire/i }).locator('.btn-select-song').first();
+    const oliviaCard = page.locator('.song-row', { hasText: /drivers license|vampire/i }).locator('.song-row-open').first();
     await expect(oliviaCard).toBeVisible({ timeout: 10000 });
   });
 
@@ -505,7 +490,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await heroSearch.fill('Imagine Dragons');
     await page.waitForTimeout(400);
 
-    const believerCard = page.locator('.song-card', { hasText: /Believer/i }).locator('.btn-select-song').first();
+    const believerCard = page.locator('.song-row', { hasText: /Believer/i }).locator('.song-row-open').first();
     await expect(believerCard).toBeVisible({ timeout: 10000 });
     await believerCard.click();
     await waitForSong(page);
@@ -522,7 +507,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
     await heroSearch.fill('Radioactive');
     await page.waitForTimeout(400);
-    const radioCard = page.locator('.song-card', { hasText: /Radioactive/i }).locator('.btn-select-song').first();
+    const radioCard = page.locator('.song-row', { hasText: /Radioactive/i }).locator('.song-row-open').first();
     await expect(radioCard).toBeVisible({ timeout: 10000 });
     await radioCard.click();
     await waitForSong(page);
@@ -530,62 +515,76 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     await expect(page.locator('#lyricsBodyContent')).toContainText(/chemicals|welcome to the new age|radioactive/i);
   });
 
-  test('19. Explorar: Tendencias Plegadas, Filtro de Género y Desplegable de Recientes', async ({ page }) => {
-    await page.locator('#exploreAdvanced > summary').click();
-    const trendingAccordion = page.locator('.explore-trending-accordion');
-    await expect(trendingAccordion).toBeVisible();
-    await expect(trendingAccordion.locator('summary')).toBeVisible();
+  test('19. Canciones: filtros a la vista, los demás en su hoja y búsquedas recientes', async ({ page }) => {
+    const status = page.locator('#songsStatus');
+    const easy = page.locator('[data-chip="easy"]');
+    await easy.click();
+    await expect(easy).toHaveAttribute('aria-pressed', 'true');
+    await expect(status).toHaveText(/canciones$/);
+    const all = await status.textContent();
 
-    const btnGenreToggle = page.locator('#btnToggleGenreFilter');
-    await expect(btnGenreToggle).toBeVisible();
-    await btnGenreToggle.click();
+    await page.locator('#btnSongFilters').click();
+    const sheet = page.locator('#songFilters');
+    await expect(sheet.getByRole('dialog', { name: 'Filtros' })).toBeVisible();
+    await sheet.locator('select[name="genre"]').selectOption('Rock');
+    await expect(status).not.toHaveText(all);
+    // El botón dice cuántas quedan antes de cerrar.
+    const count = (await status.textContent()).match(/[\d.]+/)[0];
+    await expect(sheet.locator('[data-done]')).toHaveText(`Ver ${count} canciones`);
+    await sheet.locator('[data-done]').click();
+    await expect(page.locator('#btnSongFilters')).toHaveText('Filtros · 1');
+    await page.locator('[data-clear-filters]').or(page.locator('#btnSongFilters')).first().click();
+    if (await sheet.count()) { await sheet.locator('[data-clear]').click(); await sheet.locator('[data-done]').click(); }
+    await expect(easy).toHaveAttribute('aria-pressed', 'false');
+    await expect(status).toHaveText('');
 
-    const genreDropdown = page.locator('#exploreGenreDropdownFilter');
-    await expect(genreDropdown).toBeVisible();
-
-    const btnRock = genreDropdown.locator('.genre-card-item[data-genre="rock"]');
-    await btnRock.click();
-    await expect(btnGenreToggle).toHaveClass(/active-filter/);
-
-    const searchInput = page.locator('#exploreSearchInput');
-    await searchInput.click();
-    const recentsDropdown = page.locator('#exploreRecentsDropdown');
-    await expect(recentsDropdown).toBeVisible();
+    // Una búsqueda que dio con algo se puede repetir de un toque.
+    const search = page.locator('#exploreSearchInput');
+    await search.fill('Queen');
+    await expect(status).toHaveText(/canciones$/);
+    await search.press('Enter');
+    await page.locator('#btnClearSearch').click();
+    const recent = page.locator('.recent-searches [data-query="Queen"]');
+    await expect(recent).toBeVisible();
+    await recent.click();
+    await expect(search).toHaveValue('Queen');
   });
 
-  test('20. Mis Tabs: Pestañas Favoritas, Más Visitadas, Setlists Explicativo y Estados Vacíos', async ({ page }) => {
-    const navLibrary = page.locator('.nav-tab-btn[data-tab="library"]');
-    await navLibrary.click();
+  test('20. Listas: favoritas, recientes, propias y repertorios, y qué hacer cuando están vacías', async ({ page }) => {
+    await page.locator('.nav-tab-btn[data-tab="library"]').click();
+    const lists = page.locator('#library-container');
+    for (const [id, name] of [['favorites', 'Favoritas'], ['recent', 'Recientes'], ['own', 'Añadidas por ti']]) {
+      await lists.locator(`[data-list="${id}"]`).click();
+      await expect(lists.getByRole('heading', { name, level: 1 })).toBeVisible();
+      await expect(lists.locator('.empty')).toBeVisible();
+      await expect(lists.locator('.empty .tc-button')).toHaveText(id === 'own' ? 'Añadir una canción' : 'Ver canciones');
+      await lists.locator('[data-back]').click();
+      await expect(lists.locator(`[data-list="${id}"]`)).toBeFocused();
+    }
+    await expect(lists).toContainText('Las canciones de un concierto o un ensayo');
 
-    const libSidebar = page.locator('.library-sidebar');
-    await expect(libSidebar).toBeVisible();
+    // Una favorita sale en su lista en cuanto se marca.
+    await page.locator('.nav-tab-btn[data-tab="explore"]').click();
+    const star = page.locator('.song-row .song-row-side').first();
+    const title = await page.locator('.song-row strong').first().textContent();
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.nav-tab-btn[data-tab="library"]').click();
+    await expect(lists.locator('[data-count="favorites"]')).toHaveText('1');
+    await lists.locator('[data-list="favorites"]').click();
+    await expect(lists.locator('.song-row strong')).toHaveText([title]);
+    await lists.locator('[data-back]').click();
 
-    const tabFav = page.locator('.lib-tab[data-filter="favorites"]');
-    await expect(tabFav).toBeVisible();
-    await tabFav.click();
-    await expect(page.locator('.library-empty-state')).toBeVisible();
-
-    const tabVisited = page.locator('.lib-tab[data-filter="visited"]');
-    await expect(tabVisited).toBeVisible();
-    await tabVisited.click();
-    await expect(page.locator('.library-empty-state')).toBeVisible();
-
-    const tabSetlists = page.locator('.lib-tab[data-filter="setlists"]');
-    await expect(tabSetlists).toBeVisible();
-    await tabSetlists.click();
-
-    const explainerCard = page.locator('.setlist-explainer-card');
-    await expect(explainerCard).toBeVisible();
-    await expect(explainerCard).toContainText(/¿Qué es una Setlist\?/i);
+    await page.locator('#btnCreateSetlist').click();
+    await expect(page.getByRole('dialog', { name: /repertorio/i })).toBeVisible();
   });
 
   test('21. Afinador Híbrido (Micrófono Automático y Diapasón Manual de Oído)', async ({ page }) => {
     const navTools = page.locator('.nav-tab-btn[data-tab="tools"]');
     await navTools.click();
-    await openToolCatalogAdvanced(page);
 
-    const tunerCard = page.locator('.premium-list-item[data-tool="tuner"]');
-    await tunerCard.locator('[data-preview-action="open-full"]').click();
+    const tunerCard = page.locator('#tools-view-container [data-tool="tuner"]');
+    await tunerCard.click();
 
     const btnAutoMode = page.locator('#btnModeAutoTuner');
     const btnManualMode = page.locator('#btnModeManualTuner');
@@ -602,7 +601,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
   test('22. Reproductor original de YouTube seguro y persistente por canción', async ({ page }) => {
     await page.locator('#exploreSearchInput').fill('Blackbird');
-    const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Blackbird/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
     await songCard.click();
     await waitForSong(page);
@@ -641,7 +640,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
 
   test('24. Metrónomo integrado en visor de canciones: control compacto, ajustes y count-in', async ({ page }) => {
     await page.locator('#exploreSearchInput').fill('Blackbird');
-    const songCard = page.locator('.song-card', { hasText: /Blackbird/i }).locator('.btn-select-song').first();
+    const songCard = page.locator('.song-row', { hasText: /Blackbird/i }).locator('.song-row-open').first();
     await expect(songCard).toBeVisible({ timeout: 10000 });
     await songCard.click();
     await waitForSong(page);
@@ -733,7 +732,7 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
   });
 
   test('26. Killer Queen: letra guardada completa y metrónomo desde el menú', async ({ page }) => {
-    await openSong(page, 'Killer Queen');
+    await openSong(page, 'Killer Queen Queen', 'Killer Queen');
     const lyrics = page.locator('#lyricsBodyContent');
     for (const word of [/Moët/i, /Chandon/i, /caviar/i, /cigarettes/i, /Killer/i, /Queen/i]) await expect(lyrics).toContainText(word);
     await expect(lyrics).not.toContainText(/Letra disponible para tocar/i);
@@ -779,10 +778,9 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     // 1. Verificar unificación en el Diccionario de Acordes (Tools)
     const navTools = page.locator('.nav-tab-btn[data-tab="tools"]');
     await navTools.click();
-    await openToolCatalogAdvanced(page);
 
-    const dictCard = page.locator('.premium-list-item[data-tool="dictionary"]');
-    await dictCard.locator('[data-preview-action="open-full"]').click();
+    const dictCard = page.locator('#tools-view-container [data-tool="dictionary"]');
+    await dictCard.click();
 
     const overlay = page.locator('#toolModalOverlay');
     await expect(overlay).toBeVisible();
@@ -840,7 +838,8 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
     });
     expect(sheet.lines).toBeGreaterThan(5);
     expect(sheet.notes).toBe(0);
-    expect(sheet.estimated).toBe(true);
+    // De esta se sabe cuánto dura cada acorde en el disco.
+    expect(sheet.estimated).toBe(false);
     expect(sheet.duration).toBe(sheet.sheetDuration);
     expect(sheet.beat).toBeCloseTo(60000 / sheet.tempo, 3);
     await expect(page.locator('#singLyrics')).toContainText('reality');

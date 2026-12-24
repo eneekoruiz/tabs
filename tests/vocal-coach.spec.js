@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { playSinging } from './helpers/journeys.js';
+import { openKaraoke, playSinging } from './helpers/journeys.js';
 
 /** Una canción con melodía de referencia, el micrófono (aquí un oscilador) encendido y sonando. */
 async function openPack(page) {
-  await page.locator('#btnTryReadyKaraoke').click();
+  await openKaraoke(page, 'Stay With Me');
   await expect(page.locator('#pitchLaneCanvas')).toBeVisible({ timeout: 30_000 });
   await page.locator('#btnKaraokeMic').click();
   await expect(page.locator('#btnKaraokeMic')).toHaveText('Te oigo');

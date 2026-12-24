@@ -5,11 +5,7 @@ test.setTimeout(90000);
 
 async function openApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.song-card').first().waitFor();
-  await expect.poll(() => page.evaluate(async () => {
-    const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-    return Boolean(audioEngine.api?.score);
-  }), { timeout: 60000 }).toBe(true);
+  await page.locator('.song-row').first().waitFor();
 }
 
 test('backup preserves imported score bytes, typed view slices and arrangement data, with and without encryption', async ({ page }) => {
@@ -100,23 +96,24 @@ test('search title import and printed songbook preserve literal text without inj
   const payload = '"><img src=x onerror="window.__importInjection=1">';
   await page.locator('#exploreSearchInput').fill(payload);
   await page.locator('#exploreSearchInput').press('Enter');
-  await page.locator('#btnOpenSongImporterHero').click();
+  await page.locator('#explore-view-container [data-add]').click();
   await expect(page.locator('#importTitle')).toHaveValue(payload);
-  expect(await page.locator('.importer-modal-card img').count()).toBe(0);
+  expect(await page.locator('#addSong img, #explore-view-container img').count()).toBe(0);
   expect(await page.evaluate(() => window.__importInjection)).toBeUndefined();
   const printed = await page.evaluate(async payload => {
-    const { clearSongbook, printSongbook } = await import('/src/ui/Songbook.js');
+    const { printSongbook } = await import('/src/ui/Songbook.js');
+    const { clearPrintPage } = await import('/src/utils/printPage.js');
     let prints = 0;
     window.print = () => { prints += 1; };
     printSongbook({ title: payload, author: payload, songs: [{ title: payload, artist: payload, setlistCapo: payload, tempo: payload,
       lyricsChords: `[Verse]\n[C]Uno <script>window.__printInjection=1</script>\n[G]${payload}` }] });
     await new Promise(resolve => setTimeout(resolve, 300));
-    const root = document.querySelector('#songbookPrint');
+    const root = document.querySelector('#printPage');
     const result = { prints, images: root.querySelectorAll('img').length, scripts: root.querySelectorAll('script').length,
       title: root.querySelector('.songbook-cover h1').textContent, lyrics: root.querySelector('.songbook-song').textContent,
       injected: window.__printInjection ?? window.__importInjection ?? null };
-    clearSongbook();
-    return { ...result, left: document.querySelectorAll('#songbookPrint, body.prints-songbook').length };
+    clearPrintPage();
+    return { ...result, left: document.querySelectorAll('#printPage, body.prints-page').length };
   }, payload);
   expect(printed.prints).toBe(1);
   expect(printed.images).toBe(0);
@@ -151,41 +148,23 @@ function midiNotes(bytes) {
   return { notes, endEvents };
 }
 
-test('MIDI export contains the loaded score notes and MusicXML reports unavailable without a placeholder download', async ({ page }) => {
+test('MIDI export contains the loaded score notes', async ({ page }) => {
   await openApp(page);
   await page.evaluate(async () => {
-    const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-    audioEngine.api.tex('\\title "Export note reference"\n\\artist "Workflow regression"\n\\tempo 120\n.\n0.6.4 2.6.4 3.6.4 5.6.4 |');
+    const { showSong } = await import('/src/ui/OpenSong.js');
+    showSong({ title: 'Export note reference', artist: 'Workflow regression', data: '\\tempo 120\n.\n0.6.4 2.6.4 3.6.4 5.6.4 |' });
   });
-  await expect.poll(() => page.evaluate(async () => {
-    const { audioEngine } = await import('/src/core/AudioEngineV2.js');
-    return audioEngine.api?.score?.title;
-  })).toBe('Export note reference');
-  const downloaded = page.waitForEvent('download');
-  expect(await page.evaluate(async () => (await import('/src/data/Exporter.js')).exporter.exportMIDI())).toBe(true);
-  const download = await downloaded;
-  const stream = await download.createReadStream();
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const bytes = Buffer.concat(chunks);
+  await expect.poll(() => page.evaluate(async () => (await import('/src/score/ScoreEngine.js')).scoreEngine.score?.masterBars.length), { timeout: 30_000 }).toBe(1);
+  const midi = await page.evaluate(async () => {
+    const { scoreEngine } = await import('/src/score/ScoreEngine.js');
+    return [...new Uint8Array(await scoreEngine.toMidi().arrayBuffer())];
+  });
+  const bytes = Buffer.from(midi);
   expect(bytes.subarray(0, 4).toString()).toBe('MThd');
   const parsed = midiNotes(bytes);
   expect(parsed.notes.map(note => note.key)).toEqual([40, 42, 43, 45]);
   expect(parsed.notes.map(note => note.tick)).toEqual([0, 960, 1920, 2880]);
   expect(parsed.endEvents[0]).toBeGreaterThan(parsed.notes.at(-1).tick);
-  const unavailable = await page.evaluate(async () => {
-    const { exporter } = await import('/src/data/Exporter.js');
-    const original = exporter._downloadBlob;
-    let downloads = 0;
-    exporter._downloadBlob = () => { downloads += 1; };
-    let result;
-    try { result = exporter.exportMusicXML(); } finally { exporter._downloadBlob = original; }
-    const { events } = await import('/src/core/EventBus.js');
-    events.emit('ui:toggleExportModal');
-    return { result, downloads };
-  });
-  expect(unavailable).toEqual({ result: false, downloads: 0 });
-  await expect(page.locator('#btnExportOptionXml')).toBeDisabled();
 });
 
 test('una canción abierta mientras la app todavía arranca sigue en pantalla al terminar', async ({ page }) => {
@@ -196,13 +175,13 @@ test('una canción abierta mientras la app todavía arranca sigue en pantalla al
       observer.disconnect();
       const { events } = await import('/src/core/EventBus.js');
       events.emit('ui:switchTab', 'player');
-      window.__openedAt = document.querySelector('#speedtrainer-container')?.childElementCount ? 'tarde' : 'durante el arranque';
+      window.__openedAt = document.querySelector('.song-row') ? 'tarde' : 'durante el arranque';
     });
     observer.observe(document, { childList: true, subtree: true });
   });
   await page.goto('/');
-  // El Speed Trainer se pinta en el último tramo del arranque.
-  await expect(page.locator('#speedtrainer-container > *').first()).toBeAttached();
+  // La lista de canciones es lo último que se pinta.
+  await expect(page.locator('.song-row').first()).toBeAttached();
   expect(await page.evaluate(() => window.__openedAt)).toBe('durante el arranque');
   await expect(page.locator('#score-viewport')).toHaveClass(/active-view/);
   await expect(page.locator('#explore-view-container')).not.toHaveClass(/active-view/);

@@ -16,18 +16,10 @@ export class SmartBandTool extends Component {
   constructor() {
     super(null);
     this.engine = smartBandEngine;
-    this.initEvents();
   }
 
-  initEvents() {
-    this.registerUnsub(events.on('smartBand:open', () => this.open('#smart-band-modal-container')));
-  }
-
-  open(targetContainerSelector = '#smart-band-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#smart-band-modal-container') || document.querySelector('#toolModalHost');
-    }
+  open(targetContainerSelector = '#toolModalHost') {
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = `#${host.id}`;
@@ -207,7 +199,7 @@ export class SmartBandTool extends Component {
     toggleBtn?.addEventListener('click', () => {
       try {
         this.engine.toggle();
-        this.open(this.currentHost || '#smart-band-modal-container');
+        this.open(this.currentHost);
       } catch (error) {
         this.engine.stop();
         toast.show('No se pudo iniciar la banda: ' + error.message, 'error');
@@ -216,7 +208,7 @@ export class SmartBandTool extends Component {
 
     card.querySelector('#btnSmartBandStop')?.addEventListener('click', () => {
       this.engine.stop();
-      this.open(this.currentHost || '#smart-band-modal-container');
+      this.open(this.currentHost);
     });
 
     // Presets de Progresión
@@ -224,7 +216,7 @@ export class SmartBandTool extends Component {
       btn.addEventListener('click', (e) => {
         const prog = e.currentTarget.dataset.prog.split(',');
         this.engine.setProgression(prog);
-        this.open(this.currentHost || '#smart-band-modal-container');
+        this.open(this.currentHost);
       });
     });
 
@@ -234,7 +226,7 @@ export class SmartBandTool extends Component {
         const cardBtn = e.target.closest('.btn-style-card');
         const st = cardBtn.dataset.style;
         this.engine.setStyle(st);
-        this.open(this.currentHost || '#smart-band-modal-container');
+        this.open(this.currentHost);
       });
     });
 

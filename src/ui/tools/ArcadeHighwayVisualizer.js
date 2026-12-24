@@ -5,6 +5,7 @@
  * conectado al motor de gamificación y escucha activa por micrófono.
  */
 
+import { trapModalFocus } from '../ModalFocus.js';
 import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
@@ -97,7 +98,6 @@ export class ArcadeHighwayVisualizer extends Component {
   }
 
   initEvents() {
-    events.on('arcade:open', () => this.open('#arcade-mode-modal-container'));
 
     // Escuchar detecciones de pitch en vivo del micrófono
     events.on('vocalCoach:pitch', (pitchData) => {
@@ -117,19 +117,18 @@ export class ArcadeHighwayVisualizer extends Component {
   }
 
   open(targetContainerSelector = '#arcade-mode-modal-container') {
-    let host = document.querySelector(targetContainerSelector);
-    if (!host || host.offsetParent === null && targetContainerSelector === '#toolModalHost') {
-      host = document.querySelector('#arcade-mode-modal-container') || document.querySelector('#toolModalHost');
-    }
+    const host = document.querySelector(targetContainerSelector);
     if (!host) return;
 
     this.currentHost = targetContainerSelector;
     host.innerHTML = this.renderModal();
     this.attachListeners(host);
     this.startHighway();
+    this.releaseFocus = trapModalFocus(host.firstElementChild, { onClose: () => this.close(host) });
   }
 
   close(host) {
+    this.releaseFocus?.(); this.releaseFocus = null;
     this.micRequestId++;
     if (this.isListeningMic || this.isPreparingMic) vocalCoachEngine.stop();
     this.isListeningMic = false;

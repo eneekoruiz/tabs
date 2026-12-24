@@ -3,14 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('startup demo never overwrites the last real music session', async ({ page }) => {
-  test.setTimeout(120000);
+test('opening the app never overwrites the last real music session', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => page.evaluate(async () => {
-    const { state } = await import('/src/core/State.js');
-    return state.get('isScoreLoaded');
-  }), { timeout: 30000 }).toBe(true);
-  await page.locator('.song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
+  await expect(page.locator('[data-resume]')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('tabs_chords_music_session_v1'))).toBeNull();
   await page.evaluate(async () => {
     const { SessionRecovery } = await import('/src/data/SessionRecovery.js');
@@ -18,17 +14,36 @@ test('startup demo never overwrites the last real music session', async ({ page 
       lyricsChords: '[C]Una sesión real', versionId: 'acoustic' }, transposeSemitones: 3, capoFret: 2 });
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect.poll(() => page.evaluate(async () => {
-    const { state } = await import('/src/core/State.js');
-    return state.get('isScoreLoaded');
-  }), { timeout: 30000 }).toBe(true);
-  await page.locator('[data-resume-snapshot="true"]').waitFor();
-  await expect(page.locator('[data-resume-snapshot="true"]')).toContainText('Mi ensayo guardado');
+  await expect(page.locator('[data-resume]')).toContainText('Mi ensayo guardado');
+  await page.locator('.song-row').first().waitFor();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tabs_chords_music_session_v1')));
   expect(saved.song.title).toBe('Mi ensayo guardado');
   expect(saved.song.versionId).toBe('acoustic');
   expect(saved.transposeSemitones).toBe(3);
   expect(saved.capoFret).toBe(2);
+});
+
+test('what is being chosen in «Para cantar» survives the library finishing its load', async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/assets/data/library/index.json', async route => { await held; await route.continue(); });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-place*="karaoke"]').click();
+  await page.locator('label:has(> input[name="karaokeKind"][value="video"])').click();
+  await page.locator('#karaokeSearch').fill('Andante');
+  release();
+  await expect(page.locator('#exploreSearchInput')).toHaveAttribute('placeholder', /Busca entre/);
+  await expect(page.locator('#karaokeSearch')).toHaveValue('Andante');
+  await expect(page.locator('input[name="karaokeKind"][value="video"]')).toBeChecked();
+});
+
+test('writing the title and the artist puts that song first, even if another is better known', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('.song-row').first().waitFor();
+  for (const query of ['Killer Queen Queen', 'queen killer queen']) {
+    await page.locator('#exploreSearchInput').fill(query);
+    await expect(page.locator('.song-row').first()).toContainText('Killer Queen Queen');
+  }
 });
 
 for (const width of [375, 768, 1440]) {
@@ -39,58 +54,51 @@ for (const width of [375, 768, 1440]) {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.locator('.song-card').first().waitFor();
+    await page.locator('.song-row').first().waitFor();
 
-    const search = page.getByRole('searchbox', { name: 'Buscar en el catálogo' });
+    // Buscar y recorrer los resultados sin ratón.
+    const search = page.getByRole('searchbox', { name: 'Buscar una canción o un artista' });
     await search.fill('Queen');
     await search.press('Enter');
-    await expect(page.locator('#discoveryResultStatus')).not.toContainText('Buscando');
-    await page.locator('#btnClearExploreSearch').click();
+    await expect(page.locator('#songsStatus')).toHaveText(/canciones$/);
+    const rows = page.locator('#explore-view-container [data-screen="home"] .song-row-open');
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+    await page.locator('#btnClearSearch').click();
     await expect(search).toHaveValue('');
     await expect(search).toBeFocused();
-    const recents = page.locator('#exploreRecentsDropdown');
-    await expect(recents).toBeVisible();
-    expect(await recents.evaluate(e => Boolean(e.closest('#exploreSearchBoxWrapper')))).toBe(true);
-    const searchBounds = await search.boundingBox();
-    const recentBounds = await recents.boundingBox();
-    expect(Math.abs(searchBounds.x - recentBounds.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(searchBounds.width - recentBounds.width)).toBeLessThanOrEqual(1);
-    const recentSearch = recents.locator('.recent-search-button').first();
-    await recentSearch.focus();
-    await recentSearch.press('Escape');
-    await expect(search).toBeFocused();
-    await expect(recents).toBeHidden();
-    await search.press('Tab');
-    await expect(page.locator('#btnImportYouTubeAI')).toBeFocused();
-    const addBounds = await page.locator('#btnImportYouTubeAI').boundingBox();
-    expect(addBounds.width).toBeGreaterThanOrEqual(44);
-    expect(addBounds.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('.recent-searches [data-query="Queen"]')).toBeVisible();
+    await search.fill('nada de esto');
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    const add = await page.getByRole('button', { name: 'Añadir una canción', exact: true }).first().boundingBox();
+    expect(add.width).toBeGreaterThanOrEqual(44);
+    expect(add.height).toBeGreaterThanOrEqual(44);
 
-    await page.locator('#exploreAdvanced > summary').click();
-    await page.locator('#btnModeArtists').click();
-    const artist = page.getByRole('button', { name: 'Explorar Queen', exact: true });
+    // Artistas: al volver de uno se sigue en su letra y en su fila.
+    await page.locator('[data-place*="artists"]').click();
+    await expect(page.getByRole('heading', { name: 'Artistas', level: 1 })).toBeFocused();
+    await page.locator('[data-letter="Q"]').click();
+    const artist = page.locator('.artist-row[data-artist="Queen"]');
     await artist.focus();
     await artist.press('Enter');
-    const back = page.getByRole('button', { name: /Volver a Artistas/ });
-    await expect(back).toBeFocused();
-    await expect(search).toHaveValue('Queen');
+    await expect(page.getByRole('heading', { name: 'Queen', level: 1 })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('artist.png') });
+    const back = page.locator('#explore-view-container').getByRole('button', { name: 'Volver', exact: true });
+    await back.focus();
     await back.press('Space');
+    await expect(page.locator('[data-letter="Q"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(artist).toBeFocused();
-    await page.screenshot({ path: testInfo.outputPath('artists.png') });
-    await page.locator('#btnModeSongs').click();
+    await back.click();
+    await expect(search).toBeVisible();
 
     for (const view of ['explore', 'library', 'settings']) {
       const nav = page.locator(`.nav-tab-btn[data-tab="${view}"]`);
       await nav.focus();
       await nav.press('Enter');
-      await expect(nav).toBeFocused();
       await expect(nav).toHaveAttribute('aria-current', 'page');
       await expect(page.locator('.nav-tab-btn[aria-current]')).toHaveCount(1);
-      if (view === 'library') {
-        const file = page.locator('#libFileInput');
-        await file.focus();
-        await expect(file).toBeFocused();
-      }
       for (const theme of ['ivory', 'charcoal', 'amber']) {
         await page.evaluate(theme => { document.body.className = `theme-${theme}`; }, theme);
         const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();

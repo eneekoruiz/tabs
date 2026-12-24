@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { openToolCatalogAdvanced } from './helpers/journeys.js';
 
 for (const width of [375, 768, 1440]) {
   test.describe(`Tool lifecycle at ${width}px`, () => {
@@ -14,7 +13,8 @@ for (const width of [375, 768, 1440]) {
       await page.evaluate(async () => {
         const { ToolsView } = await import('/src/ui/ToolsView.js');
         window.lifecycleTools = new ToolsView('#lifecycle-tools');
-        window.lifecycleTools.render();
+        const { appHistory } = await import('/src/ui/AppHistory.js');
+        appHistory.go('tools');
         window.lifecycleStreams = [];
         window.lifecycleCreateStream = async () => {
           const context = new AudioContext();
@@ -44,7 +44,7 @@ for (const width of [375, 768, 1440]) {
     });
 
     test('microphone button starts capture and close ends the track and detection loop', async ({ page }) => {
-      const trigger = page.locator('[data-tool="tuner"] [data-preview-action="open-full"]');
+      const trigger = page.locator('[data-tool="tuner"]');
       await trigger.click();
       await page.locator('#btnToggleMicTuner').click();
       await expect(page.locator('#btnToggleMicTuner')).toHaveClass(/active/);
@@ -65,20 +65,20 @@ for (const width of [375, 768, 1440]) {
     });
 
     test('changing tools stops capture and the previous metronome', async ({ page }) => {
-      await page.locator('[data-tool="tuner"] [data-preview-action="open-full"]').click();
+      await page.locator('[data-tool="tuner"]').click();
       await page.locator('#btnToggleMicTuner').click();
       await expect(page.locator('#btnToggleMicTuner')).toHaveClass(/active/);
-      await page.evaluate(() => window.lifecycleTools.openToolModal('metronome'));
+      await page.evaluate(() => window.lifecycleTools.open('metronome'));
       expect(await page.evaluate(() => window.lifecycleStreams[0].getAudioTracks()[0].readyState)).toBe('ended');
       await page.locator('#btnToggleMetronome').click();
       await expect(page.locator('#btnToggleMetronome')).toHaveClass(/active/);
-      await page.evaluate(() => window.lifecycleTools.openToolModal('dictionary'));
+      await page.evaluate(() => window.lifecycleTools.open('dictionary'));
       expect(await page.evaluate(() => window.lifecycleTools.metronomeTool.isRunning)).toBe(false);
       await expect(page.locator('.dict-svg-viewport svg')).toBeVisible();
     });
 
     test('manual tone is disconnected on Escape and changing modes ends microphone capture', async ({ page }) => {
-      await page.locator('[data-tool="tuner"] [data-preview-action="open-full"]').click();
+      await page.locator('[data-tool="tuner"]').click();
       await page.locator('#btnToggleMicTuner').click();
       await expect(page.locator('#btnToggleMicTuner')).toHaveClass(/active/);
       await page.locator('.tuner-mode-tab-btn[data-mode="manual"]').click();
@@ -98,7 +98,7 @@ for (const width of [375, 768, 1440]) {
           return new Promise(resolve => { window.lifecycleResolvePermission = resolve; });
         };
       });
-      await page.locator('[data-tool="tuner"] [data-preview-action="open-full"]').click();
+      await page.locator('[data-tool="tuner"]').click();
       await page.locator('#btnToggleMicTuner').click();
       await expect.poll(() => page.evaluate(() => window.lifecyclePermissionRequests)).toBe(1);
       await expect(page.locator('#btnToggleMicTuner')).toBeDisabled();
@@ -113,7 +113,7 @@ for (const width of [375, 768, 1440]) {
     });
 
     test('two simultaneous starts share one permission request and both cancel on close', async ({ page }) => {
-      await page.locator('[data-tool="tuner"] [data-preview-action="open-full"]').click();
+      await page.locator('[data-tool="tuner"]').click();
       await page.evaluate(async () => {
         const { pitchDetector } = await import('/src/audio/PitchDetector.js');
         window.lifecyclePermissionRequests = 0;
@@ -134,20 +134,6 @@ for (const width of [375, 768, 1440]) {
         const { pitchDetector } = await import('/src/audio/PitchDetector.js');
         return { running: pitchDetector.isRunning, track: window.lifecycleStreams[0].getAudioTracks()[0].readyState };
       })).toEqual({ running: false, track: 'ended' });
-    });
-
-    test('BandRoom describes the local tab demo and keeps its room controls', async ({ page }) => {
-      await openToolCatalogAdvanced(page);
-      const card = page.locator('[data-tool="bandroom"]');
-      await expect(card).toContainText('Controles compartidos en este navegador');
-      await card.locator('[data-preview-action="open-full"]').click();
-      const modal = page.locator('#modal-band-room');
-      await expect(modal).toContainText('No conecta equipos remotos ni transmite audio');
-      await expect(modal.locator('#btnCreateRoom')).toBeVisible();
-      await expect(modal.locator('#btnJoinRoom')).toBeVisible();
-      await expect(modal.locator('#txtRoomCodeInput')).toHaveAccessibleName('Código de sala local');
-      await modal.locator('#btnCloseBandRoom').click();
-      await expect(modal).toHaveCount(0);
     });
   });
 }
