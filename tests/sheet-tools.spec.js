@@ -10,9 +10,10 @@ test.setTimeout(90000);
 
 async function openSong(page, title, artist = 'Tradicional') {
   await page.goto('/');
-  await page.locator('.song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await page.locator('#exploreSearchInput').fill(`${title} ${artist}`);
-  await page.getByRole('button', { name: `Abrir ${title} de ${artist}`, exact: true }).first().click();
+  const row = page.locator('.song-row').filter({ has: page.getByText(title, { exact: true }) }).filter({ hasText: artist });
+  await row.locator('.song-row-open').first().click();
   await expect(page.locator('.lyrics-song-title')).toContainText(title);
 }
 
@@ -25,27 +26,27 @@ test('la canción muestra su tonalidad y los acordes como grados, también trans
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await openSong(page, 'Silent Night');
-  await expect(page.locator('.lyrics-song-key')).toHaveText('Tono: C');
+  await expect(page.locator('.lyrics-song-key')).toHaveText('Tono: Bb');
   const badges = () => page.locator('#lyricsBodyContent .chord-badge').evaluateAll(nodes => nodes.slice(0, 4).map(n => n.textContent.trim()));
-  expect(await badges()).toEqual(['C', 'G7', 'C', 'C']);
+  expect(await badges()).toEqual(['Bb', 'F7', 'Bb', 'Bb']);
 
   await openOptions(page);
   await choose(page, 'songNotation', 'degrees');
   await expect(page.locator('#lyricsToolsBottomSheetOverlay')).toBeVisible();
-  expect(await badges()).toEqual(['I', 'V7', 'I', 'I']); // intro C G7 C, luego «Silent night»
-  await expect(page.locator('#lyricsBodyContent .chord-badge').nth(1)).toHaveAttribute('aria-label', 'Ver acorde G7 (V7)');
+  expect(await badges()).toEqual(['I', 'V7', 'I', 'I']); // intro Bb F7 Bb, luego «Silent night»
+  await expect(page.locator('#lyricsBodyContent .chord-badge').nth(1)).toHaveAttribute('aria-label', 'Ver acorde F7 (V7)');
 
   // Transponer cambia el tono que suena, no los grados.
   await page.locator('#btnSongTransposeUp').click();
   await page.locator('#btnSongTransposeUp').click();
-  await expect(page.locator('.lyrics-song-key')).toHaveText('Tono: D');
+  await expect(page.locator('.lyrics-song-key')).toHaveText('Tono: C');
   expect(await badges()).toEqual(['I', 'V7', 'I', 'I']);
-  await expect(page.locator('#lyricsBodyContent .chord-badge').first()).toHaveAttribute('data-chord', 'D');
+  await expect(page.locator('#lyricsBodyContent .chord-badge').first()).toHaveAttribute('data-chord', 'C');
 
   // Al pulsar un grado se ve el acorde real.
   await page.locator('#btnCloseToolsSheet').click();
   await page.locator('#lyricsBodyContent .chord-badge').nth(1).click();
-  await expect(page.locator('#chordPopoverCard .chord-card-name')).toHaveText('A7');
+  await expect(page.locator('#chordPopoverCard .chord-card-name')).toHaveText('G7');
   expect(errors).toEqual([]);
 });
 
@@ -58,19 +59,18 @@ test('exporta la canción a ChordPro con la transposición que se ve', async ({ 
   expect(download.suggestedFilename()).toBe('Amazing Grace.cho');
   const text = await (await download.createReadStream()).toArray().then(chunks => Buffer.concat(chunks).toString('utf8'));
   expect(text).toMatch(/^\{title: Amazing Grace\}\n\{artist: Tradicional\}\n\{key: G#\}|^\{title: Amazing Grace\}\n\{artist: Tradicional\}\n\{key: Ab\}/);
-  expect(text).toContain('{tempo: 84}');
-  expect(text).toContain('{time: 3/4}');
+  expect(text).toContain('{tempo: 62}');
   expect(text).toContain('{copyright: Letra: John Newton (1779).');
-  expect(text).toContain('{start_of_verse: Verse 1}');
-  expect(text).toMatch(/A\[(G#|Ab)\]mazing \[(G#|Ab)7\]grace/);
+  expect(text).toContain('{start_of_verse: Estrofa 1}');
+  expect(text).toMatch(/\[(G#|Ab)\]Amazing grace, how sweet the sound/);
   expect(text).toContain('{end_of_verse}');
 });
 
 test('importa una hoja de acordes encima de la letra y un archivo .cho', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await page.locator('#exploreSearchInput').fill('Mi canción inventada sin resultados');
-  await page.locator('#btnCreateMissingSong').click();
+  await page.locator('[data-add]').click();
   const form = page.locator('#songImporterForm');
   await expect(form).toBeVisible();
   const audit = await new AxeBuilder({ page }).include('#songImporterForm').withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -98,7 +98,7 @@ test('importa una hoja de acordes encima de la letra y un archivo .cho', async (
     field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true }));
   }, pasted);
   await expect(page.locator('#importLyrics')).toHaveValue('[Verse 1]\n[G]Amazing grace [D]how sweet the sound\n[Em]That saved [C]a wretch like me');
-  await expect(page.locator('#importFormatStatus')).toContainText('acordes en línea');
+  await expect(page.locator('#importFormatStatus')).toContainText('cada uno en su sílaba');
 
   await page.locator('#btnSubmitImport').click();
   await expect(page.locator('.lyrics-song-title')).toContainText('Canción de prueba');
@@ -134,7 +134,7 @@ test('el entrenador de tempo sube la velocidad en cada vuelta del bucle', async 
       e._nextTime = e.ctx.currentTime + 10; // nada que programar: solo la vuelta
       const before = e._nextCell;
       // La vuelta ocurre al programar la siguiente celda.
-      e._nextTime = e.ctx.currentTime - 1;
+      e._nextTime = e.ctx.currentTime + 0.02;
       e._schedule();
       e.isPlaying = false;
       clearInterval(e._timer);

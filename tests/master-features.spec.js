@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 let domElements = {};
 if (typeof global.document === 'undefined') {
   global.document = {
+    addEventListener() {}, removeEventListener() {},
     createElement: (tag) => {
       const el = {
         id: '',

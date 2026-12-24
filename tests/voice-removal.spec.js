@@ -13,7 +13,7 @@ const button = (page, name) => setup(page).getByRole('button', { name });
 
 async function openPractice(page, song = {}) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.discovery-song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await load(page, song);
 }
 async function load(page, song = {}) {
@@ -235,7 +235,7 @@ test('a ready song keeps its voiceless copy when it is opened again', async ({ p
     await expect.poll(() => engine(page, 'loading')).toBe(false);
   };
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.discovery-song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await openPack('jonathan-coulton-furry-old-lobster');
   await choose(page, 'singBase', 'voiceless');
   await button(page, 'Quitar la voz').click();

@@ -7,7 +7,7 @@ test.setTimeout(120000);
 
 async function loadPractice(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.discovery-song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await page.evaluate(async () => {
     const { events } = await import('/src/core/EventBus.js');
     events.emit('ui:loadLyricsSong', { id: 'studio-fixture', title: 'Ensayo de sincronización', artist: 'Estudio', tempo: 120,
@@ -166,7 +166,7 @@ test('the band follows the key, a recording keeps its own, and the practice sess
   await expect(page.locator('#singLane')).toBeHidden();
   await page.evaluate(() => { const v = window.__ACTIVE_LYRICS_VIEW__; v.setCapo(2); v.pauseSinging(); v.savePracticeSession(); });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('[data-resume-snapshot="true"]').click();
+  await page.locator('[data-resume]').click();
   await expect(page.locator('#singStageWorkspace')).toBeVisible();
   expect(await page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.currentSong.lyricsChords)).toContain('Versión acústica guardada');
   await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__.backing.ready)).toBe(true);
@@ -238,11 +238,11 @@ for (const width of [375, 768, 834, 1440]) {
 
 test('tool catalogue has accessible buttons and keyboard-operated dialogs', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await page.locator('.nav-tab-btn[data-tab="tools"]').click();
-  const audit = await new AxeBuilder({ page }).include('.tools-view-wrapper').withTags(['wcag2a', 'wcag2aa']).analyze();
+  const audit = await new AxeBuilder({ page }).include('#tools-view-container').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(audit.violations).toEqual([]);
-  const open = page.locator('[data-tool="metronome"] button');
+  const open = page.locator('[data-tool="metronome"]');
   await open.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#toolModalOverlay')).toBeVisible();
   await page.keyboard.press('Escape');

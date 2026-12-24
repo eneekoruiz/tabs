@@ -4,7 +4,7 @@ import { openSinging, playSinging } from './helpers/journeys.js';
 const FALLBACK_BASE_URL = 'http://127.0.0.1:3000';
 const APP_SHELL = '.bottom-nav-bar';
 const SEARCH_INPUT = '#exploreSearchInput';
-const LOCAL_CATALOG_RESULT = '.btn-select-song';
+const LOCAL_CATALOG_RESULT = '.song-row-open';
 const KNOWN_OFFLINE_SONG = 'Blackbird';
 
 test.use({ serviceWorkers: 'allow' });
@@ -84,7 +84,8 @@ test.describe('Paridad offline del catalogo', () => {
         const requiredPaths = [
           '/index.html',
           '/src/mainV2.js',
-          '/src/data/catalog/OfflineUniversalLibraryEngine.js',
+          '/src/data/Library.js',
+          '/assets/data/library/index.json',
         ];
         const cacheNames = await caches.keys();
         const cachedRequests = (

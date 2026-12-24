@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { choose, openSingMusic, openSingSettings, openTool, waitForSong } from './helpers/journeys.js';
+import { choose, openKaraoke, openSingMusic, openSingSettings, openTool, waitForSong } from './helpers/journeys.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 test.use({serviceWorkers:'block',reducedMotion:'reduce'});
@@ -13,18 +13,24 @@ async function audit(page,name,info) {
 }
 for(const width of [375,768,1440])test('essentials and advanced controls across every screen at '+width+'px',async({page},info)=>{
   test.setTimeout(180000);await page.setViewportSize({width,height:900});const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/');await expect(page.locator('.discovery-song-card').first()).toBeVisible({timeout:30000});
-  await expect(page.locator('#exploreSearchInput')).toBeVisible();await expect(page.locator('#exploreAdvanced')).not.toHaveAttribute('open','');
+  await page.goto('/');await expect(page.locator('.song-row').first()).toBeVisible({timeout:30000});
+  await expect(page.locator('#exploreSearchInput')).toBeVisible();
   await audit(page,'home',info);
-  await page.locator('#exploreAdvanced > summary').focus();await page.locator('#exploreAdvanced > summary').press('Space');await expect(page.locator('#btnModeArtists')).toBeVisible();
-  await page.locator('#publicVocalCatalog > summary').click();await page.locator('#publicVocalSearch').fill('Adele');await expect(page.locator('#publicVocalResults')).toContainText('Hello');
-  await page.locator('.nav-tab-btn[data-tab="library"]').click();await expect(page.locator('#libSearchInput')).toBeVisible();await audit(page,'library',info);
-  await page.locator('.nav-tab-btn[data-tab="tools"]').click();await expect(page.locator('.essential-tools [data-tool]')).toHaveCount(4);await expect(page.locator('#toolsAdvanced')).not.toHaveAttribute('open','');await audit(page,'tools',info);
+  await page.locator('#btnSongFilters').click();await expect(page.getByRole('dialog',{name:'Filtros'})).toBeVisible();await page.waitForTimeout(350);await audit(page,'filters',info);await page.keyboard.press('Escape');await expect(page.locator('#btnSongFilters')).toBeFocused();
+  const back=page.locator('#explore-view-container [data-back]');
+  for(const [place,name] of [['known','Con los acordes que sabes'],['artists','Artistas'],['karaoke','Para cantar']]){
+    await page.locator(`[data-place*="${place}"]`).click();await expect(page.getByRole('heading',{name,level:1})).toBeVisible();await expect(page.locator('#explore-view-container [data-screen="page"] :is(.song-row, .artist-row)').first()).toBeVisible();await audit(page,place,info);
+    if(place!=='karaoke')await back.click();
+  }
+  await choose(page,'karaokeKind','melody');await page.locator('#karaokeSearch').fill('Adele');await expect(page.locator('#explore-view-container [data-screen="page"]')).toContainText('Hello');await back.click();
+  await page.locator('#btnAddSong').click();await expect(page.locator('#songImporterForm')).toBeVisible();await page.waitForTimeout(350);await audit(page,'add-song',info);await page.keyboard.press('Escape');await expect(page.locator('#addSong')).toHaveCount(0);
+  await page.locator('.nav-tab-btn[data-tab="library"]').click();await expect(page.locator('#btnCreateSetlist')).toBeVisible();await audit(page,'library',info);
+  await page.locator('.nav-tab-btn[data-tab="tools"]').click();await expect(page.locator('.main-tools [data-tool]')).toHaveCount(4);await audit(page,'tools',info);
   await openTool(page,'metronome');await expect(page.locator('#btnToggleMetronome')).toBeVisible();expect(await page.locator('#toolModalHost > div').evaluate(e=>getComputedStyle(e).position)).toBe('static');await audit(page,'metronome',info);
-  await page.locator('#toolAdvanced > summary').click();await expect(page.locator('.metro-pill-btn').first()).toBeVisible();await page.locator('#btnCloseToolModal').click();await expect(page.locator('[data-tool="metronome"] [data-preview-action]')).toBeFocused();
+  await page.locator('#toolAdvanced > summary').click();await expect(page.locator('.metro-pill-btn').first()).toBeVisible();await page.locator('#btnCloseToolModal').click();await expect(page.locator('[data-tool="metronome"]')).toBeFocused();
   await openTool(page,'dictionary');await page.locator('#selDictRoot').focus();await page.locator('#selDictRoot').selectOption('D');await page.locator('#selDictQuality').focus();await page.locator('#selDictQuality').selectOption('m7');await expect(page.locator('.dict-chord-title-big')).toHaveText('Dm7');await expect(page.locator('#selDictQuality')).toBeFocused();await expect(page.locator('.dict-svg-viewport svg')).toBeVisible();await audit(page,'dictionary',info);await page.locator('#btnCloseToolModal').click();
   await page.locator('.nav-tab-btn[data-tab="settings"]').click();await expect(page.locator('[data-segmented="settingsInstrument"]')).toBeVisible();await audit(page,'settings',info);await choose(page,'settingsTuning','432');
-  await page.locator('.nav-tab-btn[data-tab="explore"]').click();await page.locator('.discovery-song-card').first().click();await waitForSong(page);await audit(page,'song',info);
+  await page.locator('.nav-tab-btn[data-tab="explore"]').click();await page.locator('.song-row-open').first().click();await waitForSong(page);await audit(page,'song',info);
   await page.locator('#btnMoreOptions').click();const menu=page.locator('#lyricsToolsBottomSheetOverlay');await expect(menu.getByRole('dialog')).toHaveAttribute('aria-modal','true');expect(await menu.evaluate(e=>getComputedStyle(e).position)).toBe('fixed');await expect(page.locator('#btnSongCapoUp')).toBeVisible();await page.waitForTimeout(350);await audit(page,'song-menu',info);await page.locator('#btnCloseToolsSheet').click();await expect(page.locator('#btnMoreOptions')).toBeFocused();
   await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#btnKaraokeMic')).toBeVisible();await expect(page.locator('#btnSingPlayPause')).toBeVisible();await audit(page,'karaoke',info);
   await openSingSettings(page);await expect(page.locator('[data-segmented="singMargin"]')).toBeVisible();await page.waitForTimeout(350);await audit(page,'sing-settings',info);await page.locator('#btnCloseSingSettings').click();await expect(page.locator('#btnSingSettings')).toBeFocused();
@@ -43,7 +49,7 @@ test('ready licensed song plays with supplied notes, lyrics, instrumental and re
   const read = key => page.evaluate(name => window.__ACTIVE_LYRICS_VIEW__.backing[name], key);
   const notes = () => page.evaluate(() => window.__PITCH_LANE_INSTANCE__?.targetBlocks.length);
   await page.goto('/');
-  await page.locator('#btnTryReadyKaraoke').click();
+  await openKaraoke(page, 'Stay With Me');
   await expect(page.locator('#pitchLaneCanvas')).toBeVisible({ timeout: 30000 });
   await expect(status).toContainText('Grabación sin voz');
   await expect.poll(notes).toBe(373);
@@ -68,7 +74,7 @@ test('ready licensed song plays with supplied notes, lyrics, instrumental and re
   await expect(status).toContainText('Grabación sin voz', { timeout: 30000 });
 
   await page.reload();
-  await page.locator('[data-resume-snapshot]').click();
+  await page.locator('[data-resume]').click();
   await expect(page.locator('#pitchLaneCanvas')).toBeVisible();
   await expect(status).toContainText('Grabación sin voz');
   await expect.poll(notes).toBe(373);

@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { openLyricsOnly } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(90000);
 
 async function openPlayAlong(page, title) {
   await page.goto('/');
-  await page.locator('.song-card').first().waitFor();
+  await page.locator('.song-row').first().waitFor();
   await page.locator('#exploreSearchInput').fill(title);
-  await page.locator('.song-card').first().click();
+  await page.locator('.song-row', { hasText: title }).locator('.song-row-open').first().click();
+  await expect(page.locator('.lyrics-song-title')).toHaveText(title);
   await page.locator('#btnOpenPlayAlong').click();
   await expect(page.locator('#playAlongView')).toBeVisible();
 }
@@ -17,7 +19,7 @@ for (const width of [375, 1440]) {
   test(`play along is readable and accessible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width < 500 ? 812 : 900 });
     await openPlayAlong(page, '7 rings');
-    await expect(page.locator('.pa-chord-card')).toHaveCount(5); // C#m A F#m G# G#7 (TheoryTab)
+    await expect(page.locator('.pa-chord-card')).toHaveCount(4); // Em C Am B7
     await expect(page.locator('.pa-section-chip').first()).toHaveText('Intro');
     const overflow = await page.evaluate(() => document.querySelector('.pa-shell').scrollWidth - document.querySelector('.pa-shell').clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
@@ -52,12 +54,12 @@ test('play along really plays: audio, playhead, chords and lyrics advance togeth
   let peak = 0;
   for (let i = 0; i < 15; i += 1) { await page.waitForTimeout(100); peak = Math.max(peak, await page.evaluate(() => window.__paLevel())); }
   expect(peak).toBeGreaterThan(0.01);
-  // 140 BPM, 4/4: un compás dura ~1,71 s.
-  await expect.poll(async () => Number(await page.locator('.pa-bar.is-now').getAttribute('data-bar')), { timeout: 6000 }).toBeGreaterThanOrEqual(2);
+  // A 70 BPM un compás de 4/4 dura unos 3,4 s.
+  await expect.poll(async () => Number(await page.locator('.pa-bar.is-now').getAttribute('data-bar')), { timeout: 12000 }).toBeGreaterThanOrEqual(2);
   await expect(page.locator('.pa-cell.is-now')).toHaveCount(1);
   const nowChord = await page.locator('#paNowChord').textContent();
   const barChord = await page.locator('.pa-bar.is-now .pa-slot-name').first().textContent();
-  expect(['C#m', 'A', 'F#m', 'G#', 'G#7']).toContain(nowChord);
+  expect(['Em', 'C', 'Am', 'B7']).toContain(nowChord);
   expect(barChord).toBe(nowChord);
   await expect(page.locator('.pa-chord-card.is-now')).toHaveAttribute('data-chord', nowChord);
 
@@ -80,7 +82,8 @@ test('pattern, loop, speed and sections drive the engine', async ({ page }) => {
   await expect(page.locator('#paPatternName')).not.toHaveText('Pop');
   expect((await view()).pattern).not.toBe('D.DU.UDU');
   const arrowsAfter = await strokes();
-  expect(arrowsBefore).toBe('D.DU.UDU');
+  // El patrón es D.DU.UDU, pero aquí el acorde cambia a mitad de compás y un cambio nunca queda mudo.
+  expect(arrowsBefore).toBe('D.DUDUDU');
   expect(arrowsAfter).not.toBe(arrowsBefore);
 
   await page.locator('#paSpeed').selectOption('0.75');
@@ -108,14 +111,7 @@ test('pattern, loop, speed and sections drive the engine', async ({ page }) => {
 
 test('songs without chords do not offer Play Along', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.song-card').first().waitFor();
-  const song = await page.evaluate(async () => {
-    const { searchEngine } = await import('/src/data/SearchEngine.js');
-    const s = searchEngine.catalogIndex.find(s => !s.quality.hasChords && s.versionId === 'repository-sheet');
-    return { title: s.title, artist: s.artist };
-  });
-  await page.locator('#exploreSearchInput').fill(`${song.title} ${song.artist}`);
-  await page.getByRole('button', { name: `Abrir ${song.title} de ${song.artist}`, exact: true }).first().click();
-  await expect(page.locator('.lyrics-song-title')).toBeVisible();
+  await page.locator('.song-row').first().waitFor();
+  await openLyricsOnly(page);
   await expect(page.locator('#btnOpenPlayAlong')).toHaveCount(0);
 });

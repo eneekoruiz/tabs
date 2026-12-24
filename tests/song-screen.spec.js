@@ -18,7 +18,7 @@ test.afterEach(() => { expect(errors).toEqual([]); });
 
 async function loadSong(page, song = {}) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.discovery-song-card').first().waitFor({ timeout: 30_000 });
+  await page.locator('.song-row').first().waitFor({ timeout: 30_000 });
   await page.evaluate(async song => {
     const { events } = await import('/src/core/EventBus.js');
     events.emit('ui:switchTab', 'player');
@@ -210,7 +210,8 @@ test('las órdenes de voz mueven la canción y un verso cantado no', async ({ pa
   await say('para');
   await expect(scroll).toHaveAttribute('aria-pressed', 'false');
   await say('sube el tono');
-  expect((await firstChords(page, 1))[0]).toBe('C#maj7');
+  // En re bemol, con sus bemoles.
+  expect((await firstChords(page, 1))[0]).toBe('Dbmaj7');
   await say('metrónomo');
   await expect(page.locator('#btnBottomMetronomePlay')).toHaveAttribute('aria-pressed', 'true');
   await say('quita el metrónomo');
@@ -234,6 +235,7 @@ test('un pedal pasa páginas, también en el atril, y escribir no mueve nada', a
 
   await page.keyboard.press('g');
   await expect(page.locator('body')).toHaveClass(/is-stage/);
+  await page.waitForTimeout(400); // que termine de ponerse a pantalla completa
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(100);
   await page.keyboard.press('Home');
@@ -317,7 +319,7 @@ test('el repertorio pasa de canción con el pedal y avisa al llegar al final', a
 
 test('la copia de seguridad devuelve canciones, repertorios, práctica y ajustes', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('.discovery-song-card').first().waitFor({ timeout: 30_000 });
+  await page.locator('.song-row').first().waitFor({ timeout: 30_000 });
   await page.locator('.nav-tab-btn[data-tab="settings"]').click();
   await choose(page, 'settingsTheme', 'amber');
   const result = await page.evaluate(async lyricsChords => {

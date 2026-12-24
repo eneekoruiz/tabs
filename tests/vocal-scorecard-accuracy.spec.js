@@ -29,7 +29,7 @@ test.describe('🎤 Validación de Precisión Vocal y Resumen de Ensayo (Anti-Da
   test('1. Sin cantar: sessionStats permanece en 0 y el scorecard muestra "Sin Canto Detectado"', async ({ page }) => {
     test.setTimeout(60_000); // Includes catalog and score initialization on the shared CI/browser host.
     // Abrir una canción
-    const card = page.locator('.discovery-song-card').first();
+    const card = page.locator('.song-row').first();
     await card.click();
     await waitForSong(page);
     await page.waitForSelector('#btnPlaySingToggle', { timeout: 10000 });
