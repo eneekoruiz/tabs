@@ -26,7 +26,7 @@ test('opening the app never overwrites the last real music session', async ({ pa
 test('what is being chosen in «Para cantar» survives the library finishing its load', async ({ page }) => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
-  await page.route('**/assets/data/library/index.json', async route => { await held; await route.continue(); });
+  await page.route('**/assets/data/library/index.bin', async route => { await held; await route.continue(); });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.locator('[data-place*="karaoke"]').click();
   await page.locator('label:has(> input[name="karaokeKind"][value="video"])').click();

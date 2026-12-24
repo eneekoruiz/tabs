@@ -7,21 +7,19 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 470px;
+  min-height: 420px;
   padding-bottom: 0;
 }
 
-.is-singing > .song-head { flex: none; padding-bottom: 6px; border-bottom: 0; }
-.is-singing > .song-head .song-head-modes { margin-top: 8px; }
-.is-singing > .song-head .tc-mode-switch { flex: 1 1 auto; max-width: 420px; }
+.is-singing > .song-head { flex: none; padding-bottom: 0; border-bottom: 0; }
 
 .sing-stage {
-  /* Tinta de la pista de voz: r, g, b y los colores de acertar, casi y fallar. */
+  /* Tinta de las notas: r, g, b y los colores de acertar, casi y fallar. */
   --lane-ink: 31, 27, 22;
+  --lane-paper: var(--tc-paper);
   --lane-good: #2c7a45;
   --lane-near: #a3690a;
   --lane-off: var(--tc-pencil);
-  --lane-breath: var(--tc-blue);
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -30,8 +28,8 @@
 
 :is(body.theme-charcoal, body.theme-amber) .sing-stage {
   --lane-ink: 242, 235, 223;
-  --lane-good: #e9b949;
-  --lane-near: #f2ebdf;
+  --lane-good: #7cc98f;
+  --lane-near: #e9b949;
 }
 
 .sing-stage [hidden] { display: none !important; }
@@ -49,7 +47,7 @@
   clip-path: inset(50%);
 }
 
-/* Pestañas de papel, no otra caja negra: la caja de arriba es para tocar o cantar. */
+/* Pestañas de papel, no otra caja negra: la de arriba es para elegir qué se hace con la canción. */
 .sing-top .tc-segmented-track {
   display: flex;
   gap: 22px;
@@ -63,11 +61,11 @@
 
 .sing-top .tc-segmented label > span {
   position: relative;
-  min-height: 46px;
-  padding: 2px 0 0;
+  min-height: 40px;
+  padding: 0;
   background: none !important;
   color: var(--tc-ink-3);
-  font-size: 1rem;
+  font-size: .95rem;
   white-space: nowrap;
 }
 
@@ -84,57 +82,43 @@
   background: var(--tc-pencil);
 }
 
-.sing-top .tc-segmented label.is-off > span { font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1px; }
-
-.sing-now { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-
-.sing-now p {
-  display: -webkit-box;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--tc-ink-3);
-  font-size: .92rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 .sing-link {
-  flex: none;
-  min-height: 44px;
+  min-height: 32px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--tc-ink);
-  font-size: .92rem;
+  font: inherit;
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--tc-pencil);
   text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
-.sing-error { padding: 2px 0 10px 12px; border-left: 2px solid var(--tc-pencil); color: var(--tc-ink); font-size: .94rem; line-height: 1.4; }
+.sing-error { padding: 6px 0 8px 12px; border-left: 2px solid var(--tc-pencil); color: var(--tc-ink); font-size: .94rem; line-height: 1.4; }
 
-/* ---------- Pista de la melodía ---------- */
+/* ---------- Las notas de la frase ---------- */
 
 .sing-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 
 .sing-lane {
   position: relative;
   flex: none;
-  height: clamp(104px, 19vh, 200px);
+  height: clamp(118px, 23vh, 220px);
   margin-inline: -20px;
-  border-block: 1px solid var(--tc-line);
+  border-bottom: 1px solid var(--tc-line);
   background: var(--tc-paper);
 }
 
+/* Sin letra que seguir, el sitio es para las notas. */
+.sing-stage.is-wordless .sing-lane { flex: 1 1 auto; height: auto; min-height: 150px; }
+.sing-stage.is-wordless .sing-view { flex: none; min-height: 124px; }
+.sing-stage.is-wordless :is(.sing-body, .sing-lyrics) { -webkit-mask-image: none; mask-image: none; }
 .sing-lane canvas { display: block; }
-.sing-score { position: absolute; top: 6px; right: 12px; padding: 1px 8px; border-radius: 6px; background: var(--tc-paper); color: var(--tc-ink-2); font-size: .82rem; }
-.sing-score strong { font: 600 1.1rem/1.2 var(--tc-serif); color: var(--tc-ink); font-variant-numeric: tabular-nums; }
+.sing-score { position: absolute; top: 5px; right: 10px; padding: 1px 8px; border-radius: 6px; background: var(--tc-paper); color: var(--tc-ink-3); font-size: .8rem; pointer-events: none; }
+.sing-score strong { font: 600 1.05rem/1.2 var(--tc-serif); color: var(--tc-ink); font-variant-numeric: tabular-nums; }
 .sing-score.is-good strong { color: var(--lane-good); }
 
 /* ---------- Letra ---------- */
@@ -161,6 +145,9 @@
   scrollbar-width: none;
 }
 
+/* Qué suena, encima de la primera línea: se va con ella y no ocupa sitio mientras se canta. */
+.sing-intro { margin-bottom: 10px; color: var(--tc-ink-3); font-size: .9rem; line-height: 1.45; }
+.sing-intro p + p { margin-top: 2px; }
 .sing-lyrics::-webkit-scrollbar { display: none; }
 .sing-lyrics-empty { color: var(--tc-ink-3); }
 
@@ -207,6 +194,9 @@
 .sing-dots i.is-lit { border-color: var(--tc-pencil); background: var(--tc-pencil); }
 
 .tc-syl { white-space: pre-wrap; transition: color .12s linear; }
+.tc-word { transition: color .12s linear; }
+/* Lo ya cantado cambia de color, como en cualquier karaoke; con micrófono, el color dice si ha salido. */
+.sing-line.is-now :is(.tc-word, .tc-syl).is-sung { color: var(--tc-blue); }
 .sing-line .tc-syl.is-now { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .sing-line .tc-syl.is-hit { color: var(--lane-good); }
 .sing-line .tc-syl.is-miss { color: var(--lane-off); }
@@ -237,53 +227,82 @@
 
 /* ---------- Saltar la introducción o un solo ---------- */
 
-.sing-skip {
-  position: absolute;
-  top: 6px;
-  right: 0;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1.5px solid var(--tc-ink);
-  border-radius: 22px;
-  background: var(--tc-card);
-  color: var(--tc-ink);
-  font-size: .95rem;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
+.sing-time .sing-skip { justify-self: end; width: auto; height: 32px; margin: 0; padding: 0 11px; border: 1.5px solid var(--tc-ink); border-radius: 16px; font-size: .84rem; font-weight: 600; }
+.sing-time:has(.sing-skip:not([hidden])) { grid-template-columns: 34px 2.6em minmax(0, 1fr) auto; gap: 6px; }
+
+/* ---------- Lo que se le va diciendo a quien canta ---------- */
+
+.sing-coach {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-inline: -20px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--tc-line);
+  background: var(--tc-paper);
+  transition: background-color .16s ease;
 }
 
-/* ---------- Lo que oye el micrófono ---------- */
+.sing-coach-mark { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--tc-paper-2); color: var(--tc-ink-2); }
+.sing-coach-mark:empty { display: none; }
+.sing-coach-text { flex: 1 1 auto; min-width: 0; color: var(--tc-ink); font-size: 1.06rem; font-weight: 600; line-height: 1.2; }
+.sing-coach[data-tone=""] .sing-coach-text { color: var(--tc-ink-3); font-size: .95rem; font-weight: 500; }
+.sing-coach:is([data-tone="up"], [data-tone="down"], [data-tone="key"], [data-tone="low"]) .sing-coach-mark { background: var(--lane-off); color: var(--tc-card); }
+.sing-coach:is([data-tone="loud"], [data-tone="wait"], [data-tone="fair"]) .sing-coach-mark { background: var(--lane-near); color: var(--tc-card); }
+.sing-coach[data-tone="good"] .sing-coach-mark { background: var(--lane-good); color: var(--tc-card); }
+.sing-coach:is([data-tone="breath"], [data-tone="listen"], [data-tone="sing"]) .sing-coach-mark { background: var(--tc-blue); color: var(--tc-card); }
 
-.sing-voice { display: flex; flex: none; align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--tc-line); }
-.sing-note { flex: 0 0 2.1em; font: 600 1.5rem/1 var(--tc-serif); font-variant-numeric: tabular-nums; }
+.sing-note { flex: 0 0 2.3em; font: 600 1.2rem/1 var(--tc-serif); font-variant-numeric: tabular-nums; text-align: right; }
+.sing-note:empty { display: none; }
 
 .sing-cents {
   position: relative;
-  flex: 0 0 84px;
-  height: 18px;
+  flex: 0 0 64px;
+  height: 16px;
   background:
     linear-gradient(var(--tc-ink-3), var(--tc-ink-3)) 50% 50% / 2px 100% no-repeat,
     linear-gradient(var(--tc-line-strong), var(--tc-line-strong)) 0 50% / 100% 2px no-repeat;
 }
 
-.sing-cents i { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--lane-off); opacity: 0; transition: left .09s linear, background-color .12s linear; }
+.sing-cents i { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--lane-off); opacity: 0; transition: left .09s linear, background-color .12s linear; }
 .sing-cents.is-active i { opacity: 1; }
 .sing-cents.is-tuned i { background: var(--lane-good); }
-.sing-voice-text { flex: 1 1 auto; min-width: 0; color: var(--tc-ink-2); font-size: .95rem; line-height: 1.25; }
-.sing-voice.has-problem { padding-block: 8px; }
-.sing-voice.has-problem :is(.sing-note, .sing-cents) { display: none; }
-.sing-voice.has-problem .sing-voice-text { color: var(--tc-ink); }
+.sing-coach:not(:has(.is-active)) .sing-cents { visibility: hidden; }
+/* Cuando hay botones o algo que explicar, la aguja y la nota dejan su sitio. */
+.sing-coach:is(.has-problem, .is-invite, :has(.sing-coach-actions:not([hidden])), :has(#btnFinishVocalSession:not([hidden]))) :is(.sing-cents, .sing-note) { display: none; }
+.sing-coach.has-problem .sing-coach-text { color: var(--tc-ink); font-size: .92rem; font-weight: 500; line-height: 1.35; }
+.sing-coach-actions { display: flex; flex: none; gap: 8px; }
+
+.sing-pill {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid var(--tc-ink);
+  border-radius: 19px;
+  background: none;
+  color: var(--tc-ink);
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sing-round { display: grid; place-items: center; width: 42px; height: 42px; border: 1.5px solid var(--tc-ink); border-radius: 50%; background: none; color: var(--tc-ink); cursor: pointer; touch-action: manipulation; }
+.sing-pill.is-primary { background: var(--tc-ink); color: var(--tc-card); }
 
 /* ---------- Mandos ---------- */
 
-.sing-transport { flex: none; padding: 2px 0 calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--tc-line); }
-.sing-time { display: grid; grid-template-columns: 2.9em minmax(0, 1fr) 2.9em; align-items: center; gap: 8px; color: var(--tc-ink-3); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.sing-transport { flex: none; padding: 0 0 calc(6px + var(--safe-bottom)); border-top: 1px solid var(--tc-line); }
+.sing-time { display: grid; grid-template-columns: 34px 2.6em minmax(0, 1fr) 2.6em; align-items: center; gap: 4px; color: var(--tc-ink-3); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.sing-time button { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -10px; border: 0; border-radius: 50%; background: none; color: var(--tc-ink); cursor: pointer; }
+.sing-time button:disabled { opacity: .4; }
 .sing-time > :last-child { text-align: right; }
 
 :is(.sing-time, .tc-slider) input {
   width: 100%;
-  height: 44px;
+  height: 40px;
   margin: 0;
   background: none;
   -webkit-appearance: none;
@@ -299,7 +318,7 @@
 :is(.sing-time, .tc-slider) input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--tc-ink); }
 :is(.sing-time, .tc-slider) input:disabled { opacity: .4; }
 
-.sing-buttons { display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center; justify-items: center; }
+.sing-buttons { display: grid; grid-template-columns: 1fr 1fr 68px 1fr 1fr; align-items: center; justify-items: center; }
 
 .sing-button {
   display: grid;
@@ -307,7 +326,7 @@
   gap: 4px;
   width: 100%;
   max-width: 96px;
-  min-height: 60px;
+  min-height: 56px;
   align-content: center;
   padding: 4px 0;
   border: 0;
@@ -328,8 +347,8 @@
 .sing-play {
   display: grid;
   place-items: center;
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
   border: 0;
   border-radius: 50%;
   background: var(--tc-pencil);
@@ -347,7 +366,7 @@
 
 /* El vídeo lleva su propio play, y sin base no hay nada que poner en marcha: solo quedan el
    micrófono y los ajustes. */
-.sing-stage:is(.is-video, .is-setup) :is(.sing-time, #btnSingRestart, #btnSingPlayPause, #btnSingKey) { display: none; }
+.sing-stage:is(.is-video, .is-setup) :is(.sing-time, #btnSingPhrases, #btnSingPlayPause, #btnSingKey) { display: none; }
 .sing-stage:is(.is-video, .is-setup) .sing-buttons { grid-template-columns: 1fr 1fr; }
 
 @media (hover: hover) {
@@ -356,9 +375,30 @@
   .sing-line.is-now:hover { color: var(--tc-ink); }
 }
 
-/* ---------- Hojas de ajustes ---------- */
+/* Mientras se canta, solo lo que hace falta para cantar: lo de elegir vuelve al parar. */
+.is-singing:has(.sing-stage.is-playing) :is(.song-modes, .sing-top .tc-segmented) { display: none; }
+
+/* ---------- Hoja de ajustes ---------- */
 
 .sing-sheet .song-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sing-sheet .song-steps.is-one { grid-template-columns: minmax(0, 1fr); }
+.sing-sheet .tc-segmented[data-segmented="singPanel"] { margin-top: 2px; }
+.sing-sheet .tc-segmented[data-segmented="singPanel"] legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sing-panel { padding-top: 10px; }
+.sing-more { margin-top: 4px; border-bottom: 1px solid var(--tc-line); }
+.sing-more > summary { display: flex; align-items: center; min-height: 50px; font-weight: 600; list-style: none; cursor: pointer; }
+.sing-more > summary::-webkit-details-marker { display: none; }
+.sing-more > summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0 auto; border: solid var(--tc-ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sing-more[open] > summary::after { margin-top: 5px; transform: rotate(225deg); }
+
+/* ---------- El micrófono, al empezar ---------- */
+
+.mic-uses { margin: 6px 0 18px; padding: 0; list-style: none; }
+.mic-uses li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--tc-line); font-size: 1rem; line-height: 1.35; }
+.mic-uses .tc-glyph { flex: none; color: var(--tc-pencil); }
+.mic-go { width: 100%; min-height: 50px; margin-top: 10px; }
+.mic-text { margin: 6px 0; font-size: 1rem; line-height: 1.5; }
+.mic-steps { margin: 6px 0 4px; padding-left: 1.4em; font-size: 1rem; line-height: 1.75; }
 /* Un ajuste suelto va en una fila: el nombre a un lado y los botones al otro. */
 .sing-sheet .song-steps.sing-single { display: block; margin-inline: 0; }
 .sing-single .song-step { display: grid; grid-template-columns: minmax(0, 1fr) 172px; align-items: center; padding: 8px 0; box-shadow: none; text-align: left; }
@@ -413,7 +453,7 @@
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 720px);
   justify-content: center;
-  padding: max(10px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(10px, var(--safe-top)) max(20px, var(--safe-right)) max(14px, var(--safe-bottom)) max(20px, var(--safe-left));
   background: var(--tc-card);
   color: var(--tc-ink);
   font-family: var(--tc-sans);
@@ -493,20 +533,16 @@
 
 @media (orientation: landscape) and (max-height: 520px) {
   .lyrics-chords-container.is-singing { width: 100%; min-height: 300px; }
-  .is-singing > .song-head { display: flex; align-items: center; gap: 16px; padding-bottom: 0; }
+  .is-singing > .song-head { display: flex; align-items: center; gap: 16px; }
   .is-singing > .song-head .song-head-bar { flex: 1 1 auto; }
-  .is-singing > .song-head .song-head-modes { flex: none; width: 220px; margin: 0; }
-  .is-singing > .song-head .lyrics-song-title { overflow: hidden; font-size: 1.1rem; white-space: nowrap; text-overflow: ellipsis; }
+  .is-singing > .song-head .song-modes { flex: none; margin: 0; }
   .sing-stage { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(44%, 330px); column-gap: 26px; }
   .sing-main { grid-row: 1 / -1; }
-  .sing-lane { height: 104px; margin-right: 0; }
-  .sing-top, .sing-voice, .sing-transport { grid-column: 2; }
-  .sing-voice { align-self: end; }
-  .sing-transport { grid-row: 3; }
+  .sing-lane { height: 112px; margin-right: 0; }
+  .sing-top, .sing-coach, .sing-transport { grid-column: 2; }
+  .sing-coach { align-self: end; margin-inline: 0; padding-inline: 10px; border: 1px solid var(--tc-line); border-radius: 12px; }
+  .sing-transport { grid-row: 3; border-top: 0; }
   .sing-top .tc-segmented-track { gap: 14px; }
-  .sing-now p { -webkit-line-clamp: 1; }
-  .sing-voice { min-height: 40px; }
-  .sing-cents { flex-basis: 64px; }
 }
 
 @media (max-width: 359px) {

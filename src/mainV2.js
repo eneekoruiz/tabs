@@ -23,6 +23,7 @@ import { openAddToSetlist } from './ui/lists/SetlistSheets.js';
 import { lyricsKeeper } from './ui/lists/KeepBar.js';
 import { setlistManager } from './data/SetlistManager.js';
 import { receiveFiles } from './ui/songs/ReceiveFiles.js';
+import { offerMicrophone } from './ui/MicrophoneWelcome.js';
 import './ui/KeyboardShortcuts.js';
 
 const whenIdle = action => (globalThis.requestIdleCallback ? requestIdleCallback(action, { timeout: 4000 }) : setTimeout(action, 1200));
@@ -84,7 +85,7 @@ function start() {
   stopDoubleTapZoom();
   acceptDroppedFiles();
   retryWhenOnline();
-  songs.open().then(() => { whenIdle(() => songs.prepare()); keepLyrics(); }, error => { console.error('[Arranque]', error); home?.failed(); });
+  songs.open().then(() => { whenIdle(() => songs.prepare()); keepLyrics(); setTimeout(offerMicrophone, 700); }, error => { console.error('[Arranque]', error); home?.failed(); });
   whenIdle(keepOffline);
 }
 

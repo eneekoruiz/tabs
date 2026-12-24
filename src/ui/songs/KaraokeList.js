@@ -15,14 +15,15 @@ import { SongList } from './SongList.js';
 
 const byTitle = (a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
 
-/** Una melodía pública, con la letra de la biblioteca si está. */
+/** Una canción de la que se conocen las notas: la del cancionero, si está; si no, solo su melodía. */
 async function openMelody(reference) {
-  const melody = parseVocalReference(await (await loadPublicVocalReference(reference)).text());
   const known = await savedSong({ title: reference.title, artist: reference.artist }).catch(() => null);
+  if (known) return { ...known, _practiceRecovery: { performanceMode: 'sing', karaokePositionMs: 0 } };
+  const melody = parseVocalReference(await (await loadPublicVocalReference(reference)).text());
   return {
     id: `vocal-${reference.id}`, versionId: reference.id, title: reference.title, artist: reference.artist,
     vocalMelody: melody.vocalMelody, referenceInfo: melody.referenceInfo, contentSource: 'community_vocal_reference',
-    lyricsChords: known?.lyricsChords || '{comment:Solo la melodía. Puedes añadir la letra con un archivo LRC.}',
+    lyricsChords: '{comment:De esta canción tenemos las notas, no los acordes.}',
     _practiceRecovery: { performanceMode: 'sing', karaokePositionMs: 0 },
   };
 }
@@ -39,8 +40,8 @@ const KINDS = {
     load: song => loadOnlineKaraoke(song.videoId),
   },
   melody: {
-    name: 'Solo melodía', about: 'Las notas que hay que cantar, sin música de fondo. Las escribió la comunidad de UltraSinger.',
-    list: async () => (await getPublicVocalReferences()).map(reference => ({ ...reference, note: 'melodía' })),
+    name: 'Con notas', about: 'La banda te acompaña y ves las notas que hay que cantar. Las escribió la comunidad de UltraSinger.',
+    list: async () => (await getPublicVocalReferences()).map(reference => ({ ...reference, note: 'notas' })),
     load: openMelody,
   },
 };

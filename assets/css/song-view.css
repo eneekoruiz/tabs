@@ -23,14 +23,14 @@
 
 /* ---------- Cabecera ---------- */
 
-.song-head { padding-bottom: 12px; border-bottom: 1px solid var(--tc-line); }
+.song-head { padding-bottom: 6px; border-bottom: 1px solid var(--tc-line); }
 
 .song-head-bar {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px;
-  margin-inline: -12px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 2px;
+  margin-inline: -14px;
 }
 
 .song-head-btn {
@@ -47,55 +47,45 @@
 
 .song-head-btn.active { background: var(--tc-ink); color: var(--tc-card); }
 .song-head-tools { display: flex; }
-.song-head-titles { min-width: 0; padding-top: 8px; }
+.song-head-titles { min-width: 0; padding-block: 2px; }
 
+/* Una línea: la cabecera ocupa lo mismo en todas las canciones. El título entero está en el menú. */
 .lyrics-song-title {
+  overflow: hidden;
   color: var(--tc-ink);
-  font: 600 clamp(1.42rem, 1.12rem + 1.35vw, 2.15rem)/1.16 var(--tc-serif);
-  letter-spacing: -.016em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
+  font: 600 clamp(1.18rem, 1.06rem + .55vw, 1.6rem)/1.2 var(--tc-serif);
+  letter-spacing: -.014em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.lyrics-song-meta-line { margin-top: 2px; color: var(--tc-ink-3); font-size: .92rem; line-height: 1.42; }
-.lyrics-song-meta-line > span + span::before { content: "·"; margin-inline: .3em .5em; }
-/* «Tono: C» y «Cejilla 5» no se parten; un nombre de grupo largo, sí. */
-.lyrics-song-meta-line > span + span { white-space: nowrap; }
+.lyrics-song-meta-line { overflow: hidden; color: var(--tc-ink-3); font-size: .84rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.lyrics-song-meta-line > span + span::before { content: "·"; margin-inline: .2em .4em; }
 
-.song-head-modes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+/* Qué hacer con la canción: una fila, y siempre en el mismo sitio. */
+.song-modes { display: flex; margin-top: 4px; overflow: hidden; border: 1.5px solid var(--tc-ink); border-radius: 10px; }
 
-.tc-mode-switch,
-.btn-open-playalong {
-  min-height: 44px;
-  border: 1.5px solid var(--tc-ink);
-  border-radius: 10px;
+.song-modes button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 0;
   background: none;
   color: var(--tc-ink);
-  font-size: 1rem;
+  font-size: .93rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.tc-mode-switch {
-  position: relative;
-  display: grid;
-  flex: 1 1 156px;
-  grid-template-columns: 1fr 1fr;
-  max-width: 300px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.tc-mode-switch::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--tc-ink); }
-.tc-mode-switch.is-sing::before { inset: 0 0 0 50%; }
-.btn-mode-toggle { position: relative; display: grid; place-items: center; padding: 0 8px; }
-.btn-mode-toggle.active { color: var(--tc-card); }
-
-.btn-open-playalong { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap; }
-.pa-mini-cells { display: inline-flex; gap: 2px; }
-.pa-mini-cells i { width: 5px; height: 14px; border-radius: 2px; background: var(--tc-pencil); }
-.pa-mini-cells i:nth-child(2) { background: #6f93bd; }
-.pa-mini-cells i:nth-child(3) { background: #7fae6f; }
+.song-modes button + button { border-left: 1px solid var(--tc-line-strong); }
+.song-modes [aria-current] { background: var(--tc-ink); color: var(--tc-card); }
+.song-modes button:focus-visible { outline: 2px solid var(--tc-blue); outline-offset: -4px; }
+@media (hover: hover) { .song-modes button:not([aria-current]):hover { background: var(--tc-paper-2); } }
+@media (max-width: 359px) { .song-modes button { padding: 0 4px; font-size: .84rem; } }
 
 /* ---------- Acordes de la canción ---------- */
 
@@ -119,13 +109,13 @@
 .used-chord-pill {
   flex: none;
   min-width: 44px;
-  min-height: 48px;
-  padding: 0 10px;
+  min-height: 42px;
+  padding: 0 9px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--tc-pencil);
-  font: 700 1.04rem/1 var(--tc-sans);
+  font: 700 1rem/1 var(--tc-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -137,7 +127,7 @@
   justify-content: center;
   gap: 8px;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 42px;
   margin-right: -10px;
   padding: 0 10px;
   border: 0;
@@ -170,7 +160,7 @@
 
 /* ---------- Letra ---------- */
 
-#lyricsBodyContent { padding-top: 18px; }
+#lyricsBodyContent { padding-top: 12px; }
 
 .lyrics-content-body {
   font-size: var(--lyrics-font-size);
@@ -327,7 +317,7 @@
   right: 0;
   left: 0;
   max-height: 86dvh;
-  padding: 6px 20px calc(18px + env(safe-area-inset-bottom));
+  padding: 6px 20px calc(18px + var(--safe-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--tc-card);
@@ -530,7 +520,7 @@
   width: 100%;
   height: auto;
   min-height: 66px;
-  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  padding: 4px 6px calc(4px + var(--safe-bottom));
 }
 
 .dock-tone,
@@ -664,7 +654,7 @@ body.is-stage .song-take { display: none; }
 
 .lyrics-chords-container.stage-mode-view {
   width: min(100%, 1040px);
-  padding: max(10px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) 50vh max(22px, env(safe-area-inset-left));
+  padding: max(10px, var(--safe-top)) max(22px, var(--safe-right)) 50vh max(22px, var(--safe-left));
   box-shadow: none;
 }
 
@@ -719,7 +709,7 @@ body.is-stage-quiet #bottom-nav-container:not(:has(:focus-visible)) { opacity: 0
 .main-workspace > :not(#score-viewport),
 .song-head-btn,
 .song-head-tools,
-.song-head-modes,
+.song-modes,
 .song-chords-toggle,
 .song-foot,
 .song-take,

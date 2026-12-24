@@ -142,6 +142,9 @@ export class BandPlayer {
     this.unwatch = () => context.removeEventListener?.('statechange', changed);
   }
 
+  /** Dentro del toque, deja el audio despierto para poder tocar después de una espera. */
+  wake() { const room = this.room ||= this.openRoom(); preparePlayback(); void resumeAudio(room.context); }
+
   /**
    * Hay que llamarla dentro del toque: Safari solo deja crear o despertar el audio ahí, y la carga
    * de los instrumentos viene después.

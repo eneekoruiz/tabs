@@ -1,12 +1,14 @@
 /**
  * @file SingStage.js
- * @description La pantalla de cantar: con qué se canta (la banda, el original sin voz o un
- * karaoke), la letra que avanza sola, lo que oye el micrófono y los mandos abajo, a mano del pulgar.
+ * @description La pantalla de cantar, la única que hay: la abren «Cantar» en una canción, «Para cantar» y «Aprender».
+ * Arriba, con qué se canta (la banda, el original sin voz o un karaoke). En medio, las notas de la frase y la letra,
+ * que avanza sola. Abajo, lo que se le va diciendo a quien canta y los mandos, a mano del pulgar.
  */
 import { events } from '../../core/EventBus.js';
 import { state as appState } from '../../core/State.js';
 import { vocalCoachEngine } from '../../audio/VocalCoachEngine.js';
-import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
+import { SingCoach } from '../../audio/SingCoach.js';
+import { describeMicrophoneProblem, microphone } from '../../audio/AudioSession.js';
 import { KaraokeBackingEngine } from '../../audio/KaraokeBackingEngine.js';
 import { voiceJobs } from '../../audio/voice/VoiceJobs.js';
 import { BAND_STYLES } from '../../audio/band/BandStyles.js';
@@ -16,7 +18,8 @@ import { OnlineKaraokePlayer } from './OnlineKaraokePlayer.js';
 import { LyricMarker } from './LyricMarker.js';
 import { PitchLaneCanvas } from './PitchLaneCanvas.js';
 import { SungLyrics } from './SungLyrics.js';
-import { SingMusicSheet, SingSettingsSheet } from './SingSheets.js';
+import { PhrasePractice } from './PhrasePractice.js';
+import { SingSheet } from './SingSheets.js';
 import { segmented } from '../Controls.js';
 import { glyph } from '../Glyphs.js';
 import { toast } from '../Toast.js';
@@ -25,6 +28,14 @@ import { escapeHTML } from '../../utils/sanitize.js';
 const NAMES = { band: 'La banda', voiceless: 'Original sin voz', karaoke: 'Karaoke' };
 const SMART_PAUSE_MS = 4500;
 const SMART_PAUSE_KEY = 'tc_smart_pause';
+const LISTEN_KEY = 'tc_sing_listen';
+const GUIDE_KEY = 'tc_sing_guide';
+/** En pausa, el micrófono se suelta solo pasado este rato. */
+const MIC_REST_MS = 40000;
+/** Señal de cada consejo: se entiende de reojo, sin leer. */
+const MARKS = { up: 'up', down: 'down', good: 'check', loud: 'wave', breath: 'breath', wait: 'voice', key: 'warning', steady: 'wave', listen: 'ear', sing: 'voice', fair: 'loop', low: 'loop' };
+const saved = key => { try { return localStorage.getItem(key); } catch { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, String(value)); } catch { /* solo se pierde la preferencia */ } };
 // Medio segundo de voz sostenida: con menos no hay nada que resumir.
 const HEARD_FRAMES = 25;
 // Un trozo sin letra más largo se puede saltar.
@@ -54,9 +65,14 @@ export class SingStage {
     this.player = null;
     this.micProblem = '';
     this.voiceText = '';
-    try { this.smartPause = localStorage.getItem(SMART_PAUSE_KEY) === 'true'; } catch { this.smartPause = false; }
-    this.settings = new SingSettingsSheet(this);
-    this.music = new SingMusicSheet(this);
+    this.smartPause = saved(SMART_PAUSE_KEY) === 'true';
+    /** Escuchar mientras se canta: lo normal, salvo que se haya apagado a propósito. */
+    this.wantsMic = saved(LISTEN_KEY) !== 'false';
+    /** Que un piano toque la melodía por debajo. */
+    this.guideNotes = saved(GUIDE_KEY) === 'true';
+    this.coach = new SingCoach({ margin: () => vocalCoachEngine.centsTolerance || 50 });
+    this.practice = new PhrasePractice(this);
+    this.settings = new SingSheet(this);
     this.marker = new LyricMarker(this);
     this.unsubs = [
       events.on('vocalCoach:pitch', pitch => this.heard(pitch)),
@@ -86,44 +102,51 @@ export class SingStage {
       <section class="sing-stage" id="singStageWorkspace" aria-label="Cantar">
         <div class="sing-top">
           ${segmented('singBase', 'Con qué cantas', ['band', 'voiceless', 'karaoke'].map(id => [id, NAMES[id]]), base)}
-          <div class="sing-now">
-            <p id="singBaseStatus" role="status"></p>
-            <button type="button" class="sing-link" id="btnSingMusic" aria-haspopup="dialog">Cambiar</button>
-          </div>
-          <p class="sing-guess" id="singGuess" hidden><span></span> <button type="button" class="sing-link" id="btnMarkLyricsNow" aria-haspopup="dialog">Ponerla a tiempo</button></p>
           <p class="sing-error" id="karaokeBackingError" role="alert" hidden></p>
         </div>
 
         <div class="sing-main">
           <div class="sing-lane" id="singLane" hidden>
             <canvas id="pitchLaneCanvas" aria-hidden="true"></canvas>
-            <p class="sing-score" id="singScoreBox"><strong id="singLiveScore">—</strong> <span id="singLiveScoreLabel"></span></p>
+            <p class="sing-score" id="singScoreBox" hidden><span class="sr-only">Notas acertadas: </span><strong id="singLiveScore"></strong></p>
           </div>
           <div class="sing-view">
             <div class="sing-body">
               <div class="sing-setup" id="singSetup" hidden></div>
-              <div class="sing-lyrics" id="singLyrics" role="group" aria-label="Letra de la canción"></div>
+              <div class="sing-lyrics" id="singLyrics" role="group" aria-label="Letra de la canción">
+                <div class="sing-intro">
+                  <p><span id="singBaseStatus" role="status"></span> <button type="button" class="sing-link" id="btnSingMusic" aria-haspopup="dialog">Cambiar</button></p>
+                  <p id="singGuess" hidden><span></span> <button type="button" class="sing-link" id="btnMarkLyricsNow" aria-haspopup="dialog">Ponerla a tiempo</button></p>
+                </div>
+              </div>
             </div>
-            <button type="button" class="sing-skip" id="btnSingSkip" hidden>Saltar a la letra</button>
           </div>
         </div>
 
-        <div class="sing-voice" id="singVoice" hidden>
-          <strong class="sing-note" id="singNote" aria-hidden="true">—</strong>
+        <div class="sing-coach" id="singVoice" hidden>
+          <span class="sing-coach-mark" id="singCoachMark" aria-hidden="true"></span>
+          <p class="sing-coach-text" id="singerPitchNoteLabel"></p>
           <span class="sing-cents" aria-hidden="true"><i id="singCentsNeedle"></i></span>
-          <span class="sing-voice-text" id="singerPitchNoteLabel"></span>
-          <button type="button" class="sing-link" id="btnFinishVocalSession" hidden>Ver cómo vas</button>
+          <strong class="sing-note" id="singNote" aria-hidden="true"></strong>
+          <div class="sing-coach-actions" id="singCoachActions" hidden>
+            <button type="button" class="sing-round" id="btnPhraseAgain" aria-label="Repetir la frase" title="Repetir la frase">${glyph('undo', 20)}</button>
+            <button type="button" class="sing-round" id="btnPhraseNext" aria-label="Siguiente frase" title="Siguiente frase">${glyph('next', 20)}</button>
+          </div>
+          <button type="button" class="sing-pill" id="btnFinishVocalSession" hidden>Ver cómo vas</button>
+          <button type="button" class="sing-pill is-primary" id="btnMicInvite" hidden>Encender</button>
         </div>
         <p class="sr-only" id="karaokeMicStatus" role="status"></p>
 
         <div class="sing-transport" role="group" aria-label="Controles de canto">
           <div class="sing-time">
+            <button type="button" id="btnSingRestart" aria-label="Volver al principio">${glyph('restart', 20)}</button>
             <output id="karaokeTime">0:00</output>
             <input type="range" id="karaokeSeek" aria-label="Posición en la canción" min="0" max="1" step="0.1" value="0">
             <span id="karaokeLength">0:00</span>
+            <button type="button" class="sing-skip" id="btnSingSkip" aria-label="Saltar a la letra" hidden>Saltar</button>
           </div>
           <div class="sing-buttons">
-            <button type="button" id="btnSingRestart" class="sing-button">${glyph('restart', 24)}<span>Al inicio</span></button>
+            <button type="button" id="btnSingPhrases" class="sing-button" aria-pressed="false">${glyph('loop', 24)}<span>Por frases</span></button>
             <button type="button" id="btnKaraokeMic" class="sing-button" aria-pressed="false">${glyph('voice', 24)}<span>Micrófono</span></button>
             <button type="button" id="btnSingPlayPause" class="sing-play" aria-label="Reproducir"></button>
             <button type="button" id="btnSingKey" class="sing-button" aria-haspopup="dialog"><b id="singKeyName"></b><span>Tono</span></button>
@@ -142,13 +165,16 @@ export class SingStage {
   mount(container) {
     this.root = container.querySelector('.sing-stage');
     if (!this.root) return;
-    this.shown = null; this.setupKey = null; this.second = -1; this.previewing = false; this.skipping = false;
-    this.lyrics = new SungLyrics(this.$('#singLyrics'), { onJump: line => this.jumpTo(line) });
+    this.shown = null; this.setupKey = null; this.second = -1; this.previewing = false; this.skipping = false; this.advice = null; this.verdict = null;
+    this.coach.reset();
+    this.lyrics = new SungLyrics(this.$('#singLyrics'), { onJump: line => this.jumpTo(line), head: this.$('.sing-intro') });
     this.lane = new PitchLaneCanvas(this.$('#pitchLaneCanvas'), {
       clock: () => this.engine.lyricTimeMs,
       rate: () => this.engine.playbackRate,
+      noteLabel: name => this.view.chordLabel(name),
       onScore: summary => this.showScore(summary),
-      onTip: tip => { this.tip = tip; this.showVoice(); },
+      onHeard: heard => this.advise(heard),
+      onPhrase: phrase => this.phraseDone(phrase),
       onFrame: ms => this.frame(ms),
     });
     this.lane.setTranspose(this.engine.effectiveTranspose);
@@ -164,6 +190,7 @@ export class SingStage {
 
   /** Suelta la pantalla. La música y el micrófono los para `stop()`. */
   unmount() {
+    this.practice.leave();
     this.lane?.stop(); this.lyrics?.destroy(); this.player?.destroy();
     this.lane = this.lyrics = this.player = this.root = null;
   }
@@ -172,10 +199,14 @@ export class SingStage {
     const { engine } = this;
     const on = (selector, type, action) => this.$(selector).addEventListener(type, action);
     this.root.querySelector('[data-segmented="singBase"]').addEventListener('change', event => void this.setBase(event.target.value));
-    on('#btnSingMusic', 'click', () => this.music.open());
+    on('#btnSingMusic', 'click', () => this.settings.open('music'));
     on('#btnSingSettings', 'click', () => this.settings.open());
     on('#btnMarkLyricsNow', 'click', () => void this.marker.open());
-    on('#btnSingKey', 'click', () => this.settings.open());
+    on('#btnSingKey', 'click', () => this.settings.open('music'));
+    on('#btnSingPhrases', 'click', () => void this.practice.toggle());
+    on('#btnPhraseAgain', 'click', () => void this.practice.again());
+    on('#btnPhraseNext', 'click', () => void this.practice.forward());
+    on('#btnMicInvite', 'click', () => void this.toggleMic());
     on('#btnSingPlayPause', 'click', () => (this.playing || engine.starting ? this.pause() : void this.play()));
     on('#btnSingRestart', 'click', () => this.restart());
     on('#btnKaraokeMic', 'click', () => void this.toggleMic());
@@ -255,25 +286,28 @@ export class SingStage {
 
   /** Pone en pantalla lo que diga el motor. */
   sync() {
-    this.settings.sync(); this.music.sync(); this.marker.sync();
+    this.settings.sync(); this.marker.sync();
     if (!this.mounted) return;
     const { engine, root, video } = this;
     const ready = engine.ready && !video;
     root.classList.toggle('is-video', Boolean(video));
     root.classList.toggle('is-playing', engine.playing);
     root.classList.toggle('has-key', engine.usesBand);
+    root.classList.toggle('is-wordless', ready && this.notes.length > 0 && !engine.timeline?.lyricLines.length);
 
     for (const { id, why } of engine.bases) {
       const input = root.querySelector(`input[name="singBase"][value="${id}"]`);
       input.checked = id === engine.base;
-      input.parentElement.classList.toggle('is-off', Boolean(why));
+      // Lo que esta canción no puede hacer no se ofrece, salvo que ya se esté en ello: entonces se explica debajo.
+      input.parentElement.hidden = Boolean(why) && id !== engine.base;
     }
     const status = this.$('#singBaseStatus');
     // Mientras se afina el porcentaje cambia a cada momento: en voz alta solo se lee el final.
     status.setAttribute('aria-busy', String(engine.loading || engine.tuning !== null));
     put(status, this.statusText());
-    status.parentElement.hidden = !status.textContent && !ready;
-    this.$('#btnSingMusic').hidden = !ready;
+    status.parentElement.hidden = !status.textContent;
+    status.parentElement.classList.toggle('is-busy', ready && engine.tuning !== null && engine.starting);
+    this.$('#btnSingMusic').hidden = !ready || engine.tuning !== null;
     const error = this.$('#karaokeBackingError');
     error.hidden = !engine.error;
     put(error, engine.error);
@@ -335,12 +369,13 @@ export class SingStage {
     if (this.video || (this.shown && key.every((part, i) => part === this.shown[i] || (Array.isArray(part) && !part.length && !this.shown[i]?.length)))) return;
     this.shown = key;
     if (!ready) { this.lyrics.show(timeline, { still: true }); return; }
-    this.lane.setNotes(this.notes);
+    this.lane.setNotes(this.notes, timeline?.lyricLines);
+    this.practice.changed();
     this.lyrics.show(timeline, {
       notes: this.lane.targetBlocks.filter(block => !block.isInterlude),
       noteState: block => this.lane.noteState(block),
       beatMs: 60000 / engine.baseTempoBpm,
-      empty: 'Esta canción no trae la letra. La música suena igual.',
+      empty: this.notes.length ? (navigator.onLine === false ? 'Sin conexión no podemos traer la letra. Las notas sí son las de la canción.' : 'No tenemos la letra de esta canción, pero sí sus notas.') : 'Esta canción no trae la letra. La música suena igual.',
     });
     this.lyrics.jumped(engine.lyricTimeMs);
   }
@@ -425,9 +460,12 @@ export class SingStage {
     if (this.marker.isOpen) { this.marker.tick(ms); return; }
     if (!this.mounted || this.video || !this.engine.ready || this.previewing) return;
     this.lyrics.update(ms, { playing: this.playing });
+    this.practice.tick(ms);
+    if (this.playing && (this.guideNotes || this.practice.isListening)) this.practice.guide(ms);
     this.showTime();
-    const skip = this.playing && this.lyrics.wait(ms).ms > SKIP_MS * this.engine.playbackRate;
-    if (skip !== this.skipping) { this.skipping = skip; this.$('#btnSingSkip').hidden = !skip; }
+    // En un trozo largo sin letra, el final de la barra se cambia por un botón para saltárselo.
+    const skip = this.playing && !this.practice.on && this.lyrics.wait(ms).ms > SKIP_MS * this.engine.playbackRate;
+    if (skip !== this.skipping) { this.skipping = skip; this.$('#btnSingSkip').hidden = !skip; this.$('#karaokeLength').hidden = skip; }
   }
 
   /** Mientras se arrastra la barra se ve por dónde se va; la música salta al soltarla. */
@@ -475,6 +513,10 @@ export class SingStage {
   async play() {
     if (!this.mounted || this.video) return;
     const { lane } = this;
+    clearTimeout(this.micTimer);
+    // El micrófono antes que la música: el iPhone cambia de modo de audio una sola vez y no se corta la entrada.
+    if (this.wantsMic && microphone.isAllowed && !vocalCoachEngine.isRunning) { this.engine.wake(); await this.startMic(); if (this.lane !== lane) return; }
+    this.coach.reset(); this.advice = null; this.verdict = null;
     if (await this.engine.play()) {
       if (this.lane !== lane) { this.engine.pause(); return; }
       lane.seek(this.engine.lyricTimeMs);
@@ -489,7 +531,15 @@ export class SingStage {
     this.lane?.pause();
     vocalCoachEngine.setPlaybackActive(false);
     clearTimeout(this.smartTimer); this.smartTimer = null;
+    this.advice = null;
+    this.restMic();
     this.showVoice();
+  }
+
+  /** En pausa no hace falta escuchar: si se alarga, el micrófono se suelta y vuelve solo con el play. */
+  restMic() {
+    clearTimeout(this.micTimer);
+    if (vocalCoachEngine.isRunning) this.micTimer = setTimeout(() => { if (!this.playing && vocalCoachEngine.isRunning) { vocalCoachEngine.stop(); this.sync(); } }, MIC_REST_MS);
   }
 
   seek(ms) {
@@ -502,6 +552,7 @@ export class SingStage {
   }
 
   restart() {
+    this.practice.leave();
     vocalCoachEngine.resetSessionStats();
     this.summaryShown = false;
     this.seek(0);
@@ -510,6 +561,7 @@ export class SingStage {
 
   /** Al tocar una línea, la música entra un compás antes: da tiempo a coger aire y tono. */
   jumpTo(line) {
+    if (this.practice.on) { void this.practice.goTo(line.startTime); return; }
     const { engine } = this;
     const bar = engine.usesBand ? engine.bandLine.beatMs * engine.bandLine.beatsPerBar : 60000 / engine.baseTempoBpm * 4;
     this.seek(line.startTime - bar + (engine.usesBand ? 0 : engine.offsetMs));
@@ -517,6 +569,7 @@ export class SingStage {
 
   finished() {
     this.pause();
+    if (this.practice.on) { this.practice.ended(); return; }
     if (this.marker.isOpen) { this.marker.finished(); return; }
     if (this.heardEnough) this.showSummary();
     this.sync();
@@ -524,17 +577,19 @@ export class SingStage {
 
   /** Pausa y suelta el micrófono sin irse de la pantalla: la app queda tapada o se va a ver el resumen. */
   rest() {
+    this.practice.halt();
     this.pause();
+    clearTimeout(this.micTimer);
     vocalCoachEngine.stop();
     this.sync();
   }
 
   /** Para todo: se sale de cantar o de la canción. */
   stop() {
-    this.settings.close(); this.music.close(); void this.marker.close();
+    this.settings.close(); void this.marker.close();
     this.rest();
     vocalCoachEngine.setTargetNote(null);
-    this.micProblem = ''; this.tip = null;
+    this.micProblem = ''; this.advice = null; this.verdict = null;
     this.unmount();
   }
 
@@ -542,10 +597,15 @@ export class SingStage {
 
   get heardEnough() { return (vocalCoachEngine.sessionStats.totalSingingFrames || 0) >= HEARD_FRAMES; }
 
+  /** Encender o apagar el micrófono se recuerda: a partir de ahí se escucha, o no, siempre que se cante. */
   async toggleMic() {
-    if (vocalCoachEngine.isRunning) { vocalCoachEngine.stop(); this.sync(); return; }
+    if (vocalCoachEngine.isRunning) { this.listenAlways(false); vocalCoachEngine.stop(); this.advice = null; this.sync(); return; }
+    this.listenAlways(true);
     await this.startMic();
+    this.restMic();
   }
+
+  listenAlways(on) { this.wantsMic = on; save(LISTEN_KEY, on); }
 
   async startMic() {
     const { song } = this;
@@ -559,18 +619,22 @@ export class SingStage {
   }
 
   showMic() {
-    const on = vocalCoachEngine.isRunning;
-    const waiting = Boolean(vocalCoachEngine.starting);
-    const mic = this.$('#btnKaraokeMic');
+    const on = vocalCoachEngine.isRunning; const waiting = Boolean(vocalCoachEngine.starting); const mic = this.$('#btnKaraokeMic');
     mic.disabled = waiting;
     mic.setAttribute('aria-pressed', String(on));
     mic.setAttribute('aria-label', waiting ? 'Esperando permiso del micrófono' : on ? 'Apagar el micrófono' : 'Encender el micrófono');
     put(mic.querySelector('span'), waiting ? 'Esperando' : on ? 'Te oigo' : 'Micrófono');
     put(this.$('#karaokeMicStatus'), waiting ? 'Esperando permiso del micrófono' : on ? 'Micrófono encendido' : this.micProblem ? '' : 'Micrófono apagado');
-    const voice = this.$('#singVoice');
-    voice.hidden = !on && !this.micProblem;
-    voice.classList.toggle('has-problem', Boolean(this.micProblem) && !on);
-    this.$('#btnFinishVocalSession').hidden = this.playing || !this.heardEnough;
+    // La invitación sale hasta que se enciende una vez o se dice que no; después ya se sabe que está ahí.
+    const invites = !on && !waiting && !this.micProblem && this.wantsMic && !microphone.isAllowed && this.engine.ready && !this.practice.on;
+    const bar = this.$('#singVoice');
+    bar.hidden = !on && !this.micProblem && !invites && !this.practice.on;
+    bar.classList.toggle('has-problem', Boolean(this.micProblem) && !on);
+    bar.classList.toggle('is-invite', invites);
+    this.$('#btnMicInvite').hidden = !invites;
+    this.$('#btnFinishVocalSession').hidden = this.playing || !this.heardEnough || this.practice.on;
+    this.$('#btnSingPhrases').setAttribute('aria-pressed', String(this.practice.on));
+    this.$('#btnSingPhrases').disabled = !this.engine.ready || !this.practice.phrases.length;
     this.showVoice();
   }
 
@@ -582,31 +646,55 @@ export class SingStage {
     this.showVoice();
   }
 
+  /** En cada fotograma, con la música en marcha: qué decirle a quien canta. */
+  advise({ time, note, sung, level, rest }) {
+    if (this.practice.isListening) return;
+    const { hasMelody } = this.lane; const wait = hasMelody ? rest : this.lyrics.wait(time).ms / this.engine.playbackRate;
+    const tip = this.coach.hear({ now: performance.now(), note, singing: hasMelody ? Boolean(note) : this.lyrics.singing, rest: wait, sung, level, fits: hasMelody ? null : midi => this.engine.fits(midi, time) });
+    if (tip === this.advice) return;
+    this.advice = tip;
+    if (note || this.lyrics.singing) this.verdict = null;
+    this.showVoice();
+  }
+
+  /** Una frase que acaba de terminar. Si no da tiempo a leerlo antes de la siguiente, no se dice nada. */
+  phraseDone({ notes, lateMs, side, rest }) {
+    const verdict = SingCoach.phrase(notes, { lateMs, side });
+    if (this.practice.on) { this.practice.judged(verdict); return; }
+    if (!verdict || rest < 900) return;
+    this.verdict = { ...verdict, until: performance.now() + Math.min(2800, rest - 250) };
+    this.showVoice();
+  }
+
   showVoice() {
     if (!this.mounted || this.$('#singVoice').hidden) return;
-    const pitch = vocalCoachEngine.isRunning ? this.pitch : null;
     const reference = Boolean(this.lane?.hasMelody);
+    // Entre nota y nota no hay con qué comparar: la aguja descansa.
+    const isIdle = this.playing && (reference ? !this.lane.heardNow().note : !this.lyrics.singing); const pitch = vocalCoachEngine.isRunning && !isIdle ? this.pitch : null;
     const cents = pitch ? Math.max(-50, Math.min(50, reference ? pitch.centsOffset ?? 0 : pitch.cents ?? 0)) : 0;
-    const margin = reference ? vocalCoachEngine.centsTolerance || 50 : 15;
-    const tuned = Boolean(pitch) && Math.abs(reference ? pitch.centsOffset ?? 0 : cents) <= margin;
-    put(this.$('#singNote'), pitch ? `${this.view.chordLabel(pitch.note)}` : '—');
+    const margin = reference ? vocalCoachEngine.centsTolerance || 50 : 15; const tuned = Boolean(pitch) && Math.abs(reference ? pitch.centsOffset ?? 0 : cents) <= margin;
+    put(this.$('#singNote'), pitch ? `${this.view.chordLabel(pitch.note)}` : '');
     const needle = this.$('#singCentsNeedle');
     needle.style.left = `${50 + cents}%`;
     needle.parentElement.classList.toggle('is-active', Boolean(pitch));
     needle.parentElement.classList.toggle('is-tuned', tuned);
-    const text = this.voiceMessage(pitch, { cents, tuned, reference });
-    // El texto cambia como mucho dos veces por segundo: más deprisa no hay quien lo lea.
+    const { tone, text } = this.voiceMessage(pitch, { cents, tuned, reference }); const bar = this.$('#singVoice'); const actions = this.$('#singCoachActions');
+    actions.hidden = !this.practice.on;
+    if (bar.dataset.tone !== tone) { bar.dataset.tone = tone; this.$('#singCoachMark').innerHTML = MARKS[tone] ? glyph(MARKS[tone], 24) : ''; }
+    // Fuera de los consejos, el texto cambia como mucho dos veces por segundo: más deprisa no hay quien lo lea.
     const now = performance.now();
-    if (text !== this.voiceText && (now - (this.voiceAt || 0) > 450 || !pitch)) { this.voiceText = text; this.voiceAt = now; put(this.$('#singerPitchNoteLabel'), text); }
+    if (text !== this.voiceText && (now - (this.voiceAt || 0) > 450 || !pitch || tone)) { this.voiceText = text; this.voiceAt = now; put(this.$('#singerPitchNoteLabel'), text); }
   }
 
   voiceMessage(pitch, { cents, tuned, reference }) {
-    if (!vocalCoachEngine.isRunning) return this.micProblem;
-    if (this.tip?.text && this.playing) return this.tip.text;
-    if (!pitch) return this.playing || this.video ? 'Canta: aquí sale tu nota' : reference ? 'Dale al play y canta' : 'Prueba tu voz: canta una nota';
-    if (tuned) return reference ? 'En la nota' : 'Afinada';
-    const far = Math.abs(cents) > 30;
-    return `${far ? '' : 'Un pelín '}${cents < 0 ? (far ? 'Baja' : 'baja') : far ? 'Alta' : 'alta'}`;
+    if (this.practice.on) { const said = this.practice.message; if (said) return said; }
+    if (!vocalCoachEngine.isRunning) return { tone: '', text: this.micProblem || (this.practice.on ? '' : 'Con el micrófono te voy diciendo cómo mejorar') };
+    if (this.verdict && performance.now() < this.verdict.until) return this.verdict;
+    if (this.playing) return this.advice || { tone: '', text: pitch ? '' : 'Te escucho' };
+    if (!pitch) return { tone: '', text: this.video ? 'Canta: aquí sale tu nota' : reference ? 'Dale al play y canta' : 'Prueba tu voz: canta una nota' };
+    if (tuned) return { tone: 'good', text: reference ? 'En la nota' : 'Afinada' };
+    const near = Math.abs(cents) <= 30 ? 'Un pelín ' : '';
+    return cents < 0 ? { tone: 'up', text: near ? `${near}baja` : 'Baja' } : { tone: 'down', text: near ? `${near}alta` : 'Alta' };
   }
 
   /** Pausa sola si se deja de cantar, para quien ensaya con el móvil lejos. */
@@ -620,22 +708,20 @@ export class SingStage {
     }, SMART_PAUSE_MS);
   }
 
+  setGuideNotes(on) { this.guideNotes = Boolean(on); save(GUIDE_KEY, this.guideNotes); if (on) this.practice.wakeGuide(); else this.practice.hush(); this.sync(); }
+
   setSmartPause(on) {
     this.smartPause = Boolean(on);
-    try { localStorage.setItem(SMART_PAUSE_KEY, String(this.smartPause)); } catch { /* solo se pierde la preferencia */ }
+    save(SMART_PAUSE_KEY, this.smartPause);
     this.sync();
   }
 
-  /** Melodía cantada hasta ahora y notas acertadas. */
-  showScore(summary) {
-    if (!this.mounted || !summary.hasMelody) return;
-    const { percent } = summary;
-    put(this.$('#singLiveScore'), percent == null ? '—' : `${percent}%`);
-    put(this.$('#singLiveScoreLabel'), !summary.listening ? 'Enciende el micrófono para puntuar'
-      : percent == null ? `${summary.totalNotes} notas por cantar` : `${summary.hitNotes} de ${summary.passedNotes} notas`);
-    this.$('#singScoreBox').classList.toggle('is-good', (percent ?? 0) >= 70);
-    // Quien canta sin micrófono no necesita que se lo recuerden encima de las notas.
-    this.$('#singScoreBox').hidden = !summary.listening && this.playing;
+  /** La parte de la melodía que se lleva acertada. Hasta que no se canta algo, no hay nada que enseñar. */
+  showScore({ hasMelody, listening, percent }) {
+    if (!this.mounted) return;
+    const box = this.$('#singScoreBox'); box.hidden = !hasMelody || percent == null || (!listening && this.playing) || this.practice.on;
+    put(this.$('#singLiveScore'), percent == null ? '' : `${percent} %`);
+    box.classList.toggle('is-good', (percent ?? 0) >= 70);
   }
 
   async showSummary({ onClose } = {}) {

@@ -684,6 +684,19 @@ export class LyricsChordsView extends Component {
       ${/standard|est[aá]ndar/i.test(tuning) ? '' : `<span class="lyrics-song-tuning">Afinación: ${escapeHTML(tuning)}</span>`}`;
   }
 
+  /** Lo que se puede hacer con la canción, todo en una fila y con las mismas palabras en todas partes. */
+  modes({ singing, scoring, hasText }) {
+    const { currentSong: song } = this;
+    const options = [
+      { on: hasText, mode: 'play', id: 'btnModePlay', text: song?.data ? 'Letra' : 'Tocar', isHere: !singing && !scoring },
+      { on: Boolean(song?.data), mode: 'score', id: 'btnToggleScoreView', text: 'Partitura', isHere: scoring },
+      { on: hasText, mode: 'sing', id: 'btnModeSing', text: 'Cantar', isHere: singing },
+      { on: hasText, mode: 'learn', id: 'btnLearnSong', text: 'Aprender', label: 'Aprender esta canción con un profesor' },
+      { on: hasPlayableChords(song), mode: 'along', id: 'btnOpenPlayAlong', text: 'Play Along', label: 'Play Along: sigue los acordes y el rasgueo con la banda' },
+    ].filter(({ on }) => on);
+    return options.length < 2 ? '' : `<nav class="song-modes" aria-label="Qué hacer con la canción">${options.map(({ mode, id, text, label, isHere }) => `<button type="button" id="${id}" data-mode="${mode}" ${isHere ? 'aria-current="page"' : ''} ${label ? `aria-label="${label}"` : ''}>${text}</button>`).join('')}</nav>`;
+  }
+
   /** Repinta la letra. Cantando no: la música, la línea y la nota siguen donde estaban. */
   refresh() {
     if (!this.sing.mounted) { this.render(); return; }
@@ -737,7 +750,7 @@ ${this.isStageMode ? `
             <div class="song-head-bar">
               <button class="song-head-btn" id="btnBackToExplore" type="button" aria-label="Volver a explorar">${glyph('back', 22)}</button>
               <div class="song-head-titles">
-                <h1 class="lyrics-song-title">${safeTitle}</h1>
+                <h1 class="lyrics-song-title" title="${safeTitle}">${safeTitle}</h1>
                 <p class="lyrics-song-meta-line">${this.metaLine()}</p>
               </div>
               <div class="song-head-tools">
@@ -745,19 +758,7 @@ ${this.isStageMode ? `
               </div>
             </div>
 
-            <div class="song-head-modes" ${scoring && !rawLyrics.trim() ? 'hidden' : ''}>
-              ${this.currentSong?.data && !singing ? `<button id="btnToggleScoreView" class="btn-open-playalong" type="button">${glyph(scoring ? 'file' : 'score', 20)}${scoring ? 'Letra y acordes' : 'Partitura'}</button>` : ''}
-              ${scoring ? '' : `<button id="btnPlaySingToggle" class="tc-mode-switch ${this.performanceMode === 'sing' ? 'is-sing' : 'is-play'}" type="button" role="switch" aria-checked="${this.performanceMode === 'sing'}" aria-label="Modo cantar">
-                <span class="btn-mode-toggle ${this.performanceMode === 'play' ? 'active' : ''}" data-mode="play">Tocar</span>
-                <span class="btn-mode-toggle ${this.performanceMode === 'sing' ? 'active' : ''}" data-mode="sing">Cantar</span>
-              </button>`}
-              ${!singing && !scoring && hasPlayableChords(this.currentSong) ? `
-              <button id="btnOpenPlayAlong" class="btn-open-playalong" type="button" aria-label="Abrir Play Along: sigue los acordes y el rasgueo con banda">
-                <span class="pa-mini-cells" aria-hidden="true"><i></i><i></i><i></i></span>
-                Play Along
-              </button>` : ''}
-              ${!singing && !scoring ? `<button id="btnLearnSong" class="btn-open-playalong" type="button" aria-label="Aprender esta canción con un profesor">${glyph('note', 20)}Aprender</button>` : ''}
-            </div>
+            ${this.modes({ singing, scoring, hasText: Boolean(rawLyrics.trim()) })}
           </header>`}
 
           ${singing ? this.sing.render() : ''}
@@ -818,12 +819,6 @@ ${this.isStageMode ? `
       } else leave();
     });
 
-    // --- Toggle Real Deslizante Tocar / Cantar ---
-    const handleToggleMode = async (targetMode) => {
-      if (targetMode === this.performanceMode) return;
-      await this.setPerformanceMode(targetMode);
-    };
-
     this.container.querySelector('#btnLearnSong')?.addEventListener('click', () => this.learn());
     this.container.querySelector('#btnOpenPlayAlong')?.addEventListener('click', async () => {
       this.autoScroller.stop();
@@ -836,26 +831,13 @@ ${this.isStageMode ? `
         onClose: () => this.container?.querySelector('#btnOpenPlayAlong')?.focus({ preventScroll: true }),
       });
     });
-    const playSingToggle = this.container.querySelector('#btnPlaySingToggle');
-    playSingToggle?.addEventListener('click', (e) => {
-      const labelClicked = e.target.closest('[data-mode]');
-      let nextMode;
-      if (labelClicked) {
-        const clickedMode = labelClicked.dataset.mode;
-        // If clicking the currently active mode, toggle to the other mode
-        nextMode = clickedMode === this.performanceMode 
-          ? (this.performanceMode === 'play' ? 'sing' : 'play')
-          : clickedMode;
-      } else {
-        nextMode = this.performanceMode === 'play' ? 'sing' : 'play';
-      }
-      handleToggleMode(nextMode);
-    });
-
-
-    this.container.querySelector('#btnToggleScoreView')?.addEventListener('click', () => {
-      this.setViewMode(this.viewMode === 'score' ? 'lyrics' : 'score');
-      this.container.querySelector('#btnToggleScoreView')?.focus({ preventScroll: true });
+    this.container.querySelector('.song-modes')?.addEventListener('click', event => {
+      const button = event.target.closest('button'); const mode = button?.dataset.mode;
+      if (!['play', 'score', 'sing'].includes(mode) || button.hasAttribute('aria-current')) return;
+      if (mode === 'sing') void this.setPerformanceMode('sing');
+      else if (this.performanceMode === 'sing') { this.viewMode = mode === 'score' ? 'score' : 'lyrics'; this.lastView = this.viewMode; void this.setPerformanceMode('play'); }
+      else this.setViewMode(mode === 'score' ? 'score' : 'lyrics');
+      this.container.querySelector(`#${button.id}`)?.focus({ preventScroll: true });
     });
 
     this.container.querySelector('#btnToggleYouTube')?.addEventListener('click', () => this.openVideoSheet());

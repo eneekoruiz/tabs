@@ -20,7 +20,7 @@ body.pa-open { overflow: hidden; }
   display: grid;
   grid-template-rows: auto auto auto 1fr auto auto auto;
   grid-template-columns: minmax(0, 1fr);
-  padding: max(10px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
+  padding: max(10px, var(--safe-top)) 14px max(10px, var(--safe-bottom));
   gap: 8px;
   min-height: 0;
 }
@@ -305,7 +305,7 @@ body.pa-open { overflow: hidden; }
   overflow-y: auto;
   background: var(--tc-paper, #f3ede2);
   border-radius: 22px 22px 0 0;
-  padding: 16px 16px max(18px, env(safe-area-inset-bottom));
+  padding: 16px 16px max(18px, var(--safe-bottom));
   display: grid;
   gap: 14px;
 }

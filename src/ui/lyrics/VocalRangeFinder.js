@@ -134,7 +134,6 @@ export class VocalRangeFinder {
   }
 
   mount() {
-    this._ensureStyles();
     const overlay = document.createElement('div');
     overlay.className = 'vrf-overlay';
     overlay.setAttribute('role', 'dialog');
@@ -475,14 +474,6 @@ export class VocalRangeFinder {
     VocalRangeFinder.instance = null;
   }
 
-  _ensureStyles() {
-    if (document.querySelector('link[data-vrf-styles]')) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = new URL('../../../assets/css/components/vocal-range-finder.css', import.meta.url).href;
-    link.dataset.vrfStyles = 'true';
-    document.head.appendChild(link);
-  }
 }
 
 export default VocalRangeFinder;

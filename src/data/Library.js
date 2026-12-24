@@ -38,13 +38,7 @@ export function artistKey(name) {
   return full.replace(/^the /, '').split(' ').filter(word => !/^(and|y|e|et|n)$/.test(word)).join(' ') || full;
 }
 
-async function readJson(name) {
-  // Las hojas van comprimidas; el índice hace falta entero nada más abrir.
-  if (name !== 'index.json') return readPacked(new URL(name, ROOT));
-  const response = await fetch(new URL(name, ROOT));
-  if (!response.ok) throw new Error(`No se ha podido leer la biblioteca (${response.status}).`);
-  return response.json();
-}
+const readJson = name => readPacked(new URL(name, ROOT));
 
 export class Library {
   constructor({ read = readJson } = {}) {

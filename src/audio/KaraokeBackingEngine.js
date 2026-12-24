@@ -16,12 +16,17 @@ import { parseVocalReference, withoutHolds } from './VocalReference.js';
 import { preparePlayback } from './AudioSession.js';
 import { BandPlayer } from './band/BandPlayer.js';
 import { bandModel, bandTimeline } from './band/BandSong.js';
+import { bandFromMelody } from './band/MelodyBand.js';
+import { fitMelody, followVoice, isGoodFit, spellNotes } from './MelodyFit.js';
+import { findMelody } from '../data/PublicVocalReferences.js';
 import { fetchTiming, measuredModel, storedTiming } from '../playalong/SongTiming.js';
 import { findSyncedLyrics } from '../data/SyncedLyrics.js';
 import { fitLines, snapLines } from './voice/LyricSync.js';
 import { notesWithin } from './voice/VoiceAnalysis.js';
 import { voiceJobs } from './voice/VoiceJobs.js';
 import { canRemoveVoice } from './voice/VoiceRemover.js';
+import { mod12, parseChord } from '../tools/chord/ChordTheory.js';
+import { sheetKey } from '../data/catalog/HarmonyCheck.js';
 
 export const BASES = Object.freeze(['band', 'voiceless', 'karaoke']);
 
@@ -61,10 +66,11 @@ const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ } };
 
 export class KaraokeBackingEngine {
-  constructor({ store = new KaraokeBackingStore(), jobs = voiceJobs, findLyrics = findSyncedLyrics, onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
+  constructor({ store = new KaraokeBackingStore(), jobs = voiceJobs, findLyrics = findSyncedLyrics, seekMelody = findMelody, onChange = () => {}, onEnded = () => {}, createBand = hooks => new BandPlayer(hooks) } = {}) {
     this.store = store;
     this.jobs = jobs;
     this.findLyrics = findLyrics;
+    this.seekMelody = seekMelody;
     this.leaveJobs = jobs.subscribe((job, event, result) => { if (job.key === this.songKey) void this.jobChanged(event, result); });
     this.onChange = onChange;
     this.onEnded = onEnded;
@@ -179,7 +185,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, lateSheet: false, seekingLyrics: false, loading: true, error: '',
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, lateSheet: false, seekingLyrics: false, loading: true, error: '', found: null,
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -193,6 +199,7 @@ export class KaraokeBackingEngine {
         if (token !== this.generation) return;
         if (legacy?.blob || legacy?.lyricCues?.length) this.legacyRecord = legacy;
       } else this.applyRecord(record);
+      await this.bringMelody(token);
       await this.openTake(token);
     } catch (error) {
       if (token === this.generation && error.name !== 'AbortError') {
@@ -203,13 +210,43 @@ export class KaraokeBackingEngine {
     }
   }
 
-  /** Compases y tiempos de la hoja. */
+  /** Compases y tiempos de la hoja. Si se conoce la melodía, la banda y sus notas van a la vez. */
   readSheet() {
-    const { song } = this;
-    this.model = bandModel(song);
-    this.bandLine = this.model ? bandTimeline(this.model) : null;
+    const { song } = this; const sheet = bandModel(song); const tuned = this.withMelody(sheet);
+    this.model = tuned?.model || sheet;
+    this.bandLine = tuned?.timeline || (this.model ? bandTimeline(this.model) : null);
+    this.bandNotes = tuned?.notes || [];
     this.baseTempoBpm = this.model?.tempo || getKaraokeTempo(song?.tempo);
     this.readRecording();
+  }
+
+  /** La melodía escrita: la de quien canta, si ha puesto una, o la que haya escrito la comunidad. */
+  get writtenMelody() { return this.song?.vocalMelody?.length ? this.song.vocalMelody : this.found?.notes || []; }
+
+  /** Busca si alguien ha escrito la melodía de esta canción. Las preparadas ya la traen. */
+  async bringMelody(token = this.generation) {
+    const { song } = this; if (!song?.title || song.vocalMelody?.length) return;
+    const found = await this.seekMelody(song).catch(() => null); if (!found || token !== this.generation) return;
+    const { playbackRate } = this; this.found = found; this.readSheet(); this.tempoBpm = this.boundTempo(this.baseTempoBpm * playbackRate);
+    if (this.model && this.base === 'karaoke' && !this.record?.blob) this.base = 'band';
+  }
+
+  /** La banda y la melodía en el mismo compás: sobre la hoja, si se sabe lo que dura cada acorde; si no, a la medida de la melodía. */
+  withMelody(sheet) {
+    const { song, writtenMelody: notes } = this; if (!notes.length || song.practicePackId) return null;
+    const lyrics = keptLines(song.fetchedLyrics); const key = [sheet && song.lyricsChords, notes, lyrics?.length]; if (this.tuned?.key.every((part, i) => part === key[i])) return this.tuned.result;
+    const fit = sheet?.exact ? fitMelody(notes, sheet) : null;
+    const result = isGoodFit(fit) ? { model: sheet, timeline: this.lineUp(bandTimeline(sheet), fit.lines), notes: fit.notes }
+      : bandFromMelody(notes, { model: sheet, tempo: Number(song.tempo) || null, timeSignature: song.timeSignature, lines: lyrics?.length ? lyrics : (sheet?.lyricLines || []).map(({ text }) => ({ text })) });
+    this.tuned = { key, result };
+    return result;
+  }
+
+  /** Las líneas que han encontrado sus notas empiezan y acaban con ellas, no con el compás. */
+  lineUp(timeline, sung) {
+    const lyricLines = timeline.lyricLines.map((line, i) => sung.get(i) || line).sort((a, b) => a.startTime - b.startTime);
+    lyricLines.forEach((line, i) => { const next = lyricLines[i + 1]; if (next && line.startTime + line.duration > next.startTime) lyricLines[i] = { ...line, duration: Math.max(200, next.startTime - line.startTime) }; });
+    return { ...timeline, lyricLines };
   }
 
   /**
@@ -236,12 +273,17 @@ export class KaraokeBackingEngine {
     this.timingFrom = mine ? 'marks' : pack ? 'pack' : given === net || given === kept ? 'net' : given.length ? 'own' : '';
     const lines = mine ? (activity ? snapLines(mine, activity) : mine) : this.fitted ? fit.lines : given.filter(line => line.text);
     const written = song?.vocalMelody || [], from = mine ? own || [] : given;
-    const heardNotes = () => notesWithin(heard?.notes || [], lines);
-    if (!song || this.usesBand) this.notes = [];
+    // La melodía de la comunidad va sobre la voz que se oye, si es la misma versión: está más limpia que la que se deduce de la grabación.
+    const heardNotes = () => followVoice(this.found?.notes, heard?.notes) || notesWithin(heard?.notes || [], lines);
+    if (!song) this.notes = [];
+    else if (this.usesBand) this.notes = this.bandNotes || [];
     else if (!written.length) this.notes = heardNotes();
     else if (!mine && !this.fitted) this.notes = written;
     // Una melodía escrita para otra versión se mueve con sus líneas; si no son las mismas, valen más las que se oyen.
     else this.notes = from.filter(line => WORDS.test(line.text)).length === lines.length ? moveNotes(written, from, lines) : heardNotes();
+    // Las que se oyen en la voz no traen letra: se les pone, para que se encienda palabra a palabra.
+    this.melodyIsHeard = this.notes.length > 0 && !this.usesBand && !this.notes.some(({ text }) => text);
+    if (this.melodyIsHeard && lines.length) this.notes = spellNotes(this.notes, lines);
     // Sin tiempos, la letra avanza al ritmo medido de la canción.
     this.recordingLine = lines.length || !this.model ? buildKaraokeTimeline({ ...song, lyricCues: lines, vocalMelody: this.notes }) : bandTimeline(measuredModel(song));
   }
@@ -270,9 +312,6 @@ export class KaraokeBackingEngine {
     this.notify();
     return true;
   }
-
-  /** De dónde salen las notas que se puntúan: escritas a mano, o de la voz de la propia grabación. */
-  get melodyIsHeard() { return this.notes.length > 0 && this.notes[0].text === ''; }
 
   /** Busca los tiempos de la letra para la grabación abierta, si no los trae y hay conexión. */
   async seekLyrics() {
@@ -331,7 +370,21 @@ export class KaraokeBackingEngine {
     void this.seekLyrics();
   }
 
-  prepareMedia(blob) {
+  /**
+   * Abre un audio. Algunas versiones de Safari no saben leer del almacén un archivo grande (no dicen cuánto dura, o no
+   * contestan): entonces se copia a la memoria y se vuelve a intentar.
+   */
+  async prepareMedia(blob) {
+    try { return await this.openAudio(blob, 5000); }
+    catch (error) {
+      if (error.name === 'AbortError') throw error;
+      const token = this.generation; const copy = new Blob([await blob.arrayBuffer()], { type: blob.type });
+      if (token !== this.generation) throw new DOMException('Carga cancelada', 'AbortError');
+      return this.openAudio(copy, 15000);
+    }
+  }
+
+  openAudio(blob, patience) {
     return new Promise((resolve, reject) => {
       const audio = new Audio();
       const media = { audio, url: URL.createObjectURL(blob) };
@@ -347,7 +400,7 @@ export class KaraokeBackingEngine {
       };
       const cancel = () => finish(new DOMException('Carga cancelada', 'AbortError'));
       this.cancelCandidate = cancel;
-      const timer = setTimeout(() => finish(new Error('El audio no responde. Prueba otro archivo.')), 15000);
+      const timer = setTimeout(() => finish(new Error('El audio no responde. Prueba otro archivo.')), patience);
       audio.preload = 'auto';
       audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) && audio.duration > 0
         ? null : new Error('El archivo no contiene una pista de audio reproducible.'));
@@ -394,6 +447,25 @@ export class KaraokeBackingEngine {
     this.seek(start ? start + (this.usesBand ? 0 : this.offsetMs) : 0);
     void this.saveSettings();
     return this.ready;
+  }
+
+  /** Dentro del toque, deja el audio despierto: después de esperar al micrófono, el iPhone no dejaría empezar a sonar. */
+  wake() { if (this.usesBand) this.prepareBand()?.wake(); }
+
+  /** Si una nota cabe en el acorde que suena o en el tono de la canción. */
+  fits(midi, ms) {
+    const { chords } = this; if (!chords.length) return true;
+    let low = 0; let high = chords.length; while (low < high) { const mid = (low + high) >> 1; if (chords[mid].time <= ms) low = mid + 1; else high = mid; }
+    const pitch = mod12(midi - this.effectiveTranspose); const { pitches = [], bassPc = null } = parseChord(chords[Math.max(0, low - 1)].chord) || {};
+    return this.scale.has(pitch) || pitches.includes(pitch) || pitch === bassPc || !pitches.length;
+  }
+
+  /** Las notas del tono de la hoja; en menor, también la sensible. */
+  get scale() {
+    const text = this.song?.lyricsChords || ''; if (this.scaleOf?.text === text) return this.scaleOf.notes;
+    const key = sheetKey(text); const steps = !key ? [...Array(12).keys()] : key.mode === 'minor' ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11];
+    this.scaleOf = { text, notes: new Set(steps.map(step => mod12(step + (key?.tonic || 0)))) };
+    return this.scaleOf.notes;
   }
 
   /** Línea de la letra que toca en un momento: la última que ha empezado (−1 antes de la primera). */

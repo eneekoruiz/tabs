@@ -5,6 +5,8 @@
  * Antes de cada entrada tras un trozo instrumental, unos puntos marcan los pulsos que faltan.
  */
 
+import { countSyllables } from '../../playalong/PlayAlongModel.js';
+
 // Altura a la que se lee: un poco por encima del centro, con más por venir que ya cantado.
 const READ_AT = .3;
 const HANDS_OFF_MS = 3000;
@@ -23,13 +25,15 @@ export function sungUntil(line, next) {
   return next && line.duration - needs > 5000 ? line.startTime + needs : end;
 }
 
+const letters = text => String(text).replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+
 export class SungLyrics {
   /**
    * @param {HTMLElement} host lista con desplazamiento propio
-   * @param {{onJump?: (line: object, index: number) => void}} hooks
+   * @param {{onJump?: (line: object, index: number) => void, head?: HTMLElement|null}} hooks `head`: lo que va encima de la primera línea y se va con ella
    */
-  constructor(host, { onJump = () => {} } = {}) {
-    this.host = host;
+  constructor(host, { onJump = () => {}, head = null } = {}) {
+    this.host = host; this.head = head;
     this.items = [];
     this.focus = -1;
     this.singing = false;
@@ -68,11 +72,13 @@ export class SungLyrics {
     let before = 0;
     this.items = lines.map((line, index) => {
       const end = sungUntil(line, lines[index + 1]);
-      const item = { line, start: line.startTime, end, gap: line.startTime - before >= GAP_MS, notes: notes.filter(n => n.startTime >= line.startTime - 40 && n.startTime < line.startTime + line.duration) };
+      const own = notes.filter(n => n.startTime >= line.startTime - 40 && n.startTime < line.startTime + line.duration);
+      // Solo se enciende nota a nota si las notas dicen la línea entera; si no, la letra desaparecería al llegar a ella.
+      const item = { line, start: line.startTime, end, gap: line.startTime - before >= GAP_MS, notes: letters(own.map(({ text }) => text || '').join('')) === letters(line.text) ? own : [] };
       before = end;
       return item;
     });
-    this.host.replaceChildren(...this.items.map((item, index) => this.draw(item, index)));
+    this.host.replaceChildren(...(this.head ? [this.head] : []), ...this.items.map((item, index) => this.draw(item, index)));
     if (!this.items.length && empty) { const p = document.createElement('p'); p.className = 'sing-lyrics-empty'; p.textContent = empty; this.host.append(p); }
     this.focus = -1; this.away = false; this.lit = 0;
     this.host.scrollTop = 0;
@@ -124,7 +130,7 @@ export class SungLyrics {
     if (index !== this.focus || singing !== this.singing) this.mark(index, singing);
     const item = this.items[index];
     if (item.dots) this.countIn(item, singing ? -1 : (item.start - ms) / this.beatMs);
-    if (item.notes.length) this.colour(item);
+    if (item.notes.length) this.colour(item); else if (singing) this.pace(item, ms);
     // La última sílaba de una línea termina a veces cuando ya ha empezado la siguiente.
     const before = this.items[index - 1];
     if (before?.syllables && !before.settled) { this.colour(before); before.settled = ms > before.line.startTime + before.line.duration + 1000; }
@@ -167,11 +173,23 @@ export class SungLyrics {
     }
   }
 
+  /** Sin las notas, las palabras se encienden según se llega a ellas: por su compás, si se sabe, o repartidas por la línea. */
+  pace(item, ms) {
+    if (!item.words) {
+      const tokens = item.line.text.split(/(\s+)/).filter(Boolean); const spoken = tokens.filter(token => token.trim()); const known = item.line.words || [];
+      const weights = spoken.map(word => Math.max(1, countSyllables(word))); const total = weights.reduce((sum, weight) => sum + weight, 0) || 1; let before = 0;
+      const times = known.length === spoken.length ? known.map(({ time }) => time) : weights.map(weight => { const time = item.start + (item.end - item.start) * .92 * before / total; before += weight; return time; });
+      let next = 0; item.words = [];
+      item.text.replaceChildren(...tokens.map(token => { const el = document.createElement('span'); el.textContent = token; if (token.trim()) { el.className = 'tc-word'; item.words.push({ el, time: times[next++] }); } return el; }));
+    }
+    for (const word of item.words) { const isSung = word.time <= ms + 60; if (isSung !== word.isSung) { word.isSung = isSung; word.el.classList.toggle('is-sung', isSung); } }
+  }
+
   /** Al saltar, lo que se va a cantar otra vez vuelve a estar en blanco. */
   jumped(ms) {
     this.away = false;
     for (const item of this.items) {
-      if (item.syllables && item.end > ms) { item.text.textContent = item.line.text; item.syllables = null; item.settled = false; }
+      if ((item.syllables || item.words) && item.end > ms) { item.text.textContent = item.line.text; item.syllables = null; item.words = null; item.settled = false; }
       if (item.dots) this.countIn(item, -1);
     }
     this.focus = -1;

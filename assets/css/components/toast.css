@@ -2,7 +2,7 @@
 .toast-container {
   position: fixed;
   z-index: 99999;
-  inset: auto 0 calc(var(--toast-bottom, 84px) + env(safe-area-inset-bottom)) 0;
+  inset: auto 0 calc(var(--toast-bottom, 84px) + var(--safe-bottom)) 0;
   padding: 0 12px;
   pointer-events: none;
 }

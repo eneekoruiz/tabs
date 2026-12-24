@@ -50,9 +50,11 @@ export function bandTimeline(model) {
     if (last && slot.held && last.chord === slot.chord) last.duration += duration;
     else chords.push({ time, duration, chord: slot.chord });
   }
+  // Cuándo empieza cada palabra: con eso se enciende la letra a la vez que la banda llega a ella.
+  const wordsOf = ({ startBar, endBar }) => model.bars.slice(startBar, endBar).flatMap(({ index, lyrics }) => lyrics.flatMap(({ cell, span, text }) => text.split(' ').map((word, i, all) => ({ text: word, time: (index * cellsPerBar + cell + span * i / all.length) / cellsPerBeat * beatMs }))));
   return {
     beatMs, beatsPerBar, chords,
-    lyricLines: model.lyricLines.map(line => ({ startTime: at(line.startBar), duration: at(line.endBar - line.startBar), text: line.text })),
+    lyricLines: model.lyricLines.map(line => ({ startTime: at(line.startBar), duration: at(line.endBar - line.startBar), text: line.text, words: wordsOf(line) })),
     durationMs: at(model.bars.length), timingIsEstimated: !model.timed,
   };
 }

@@ -10,11 +10,32 @@ import { gzipSync } from 'node:zlib';
 import { PACKS } from '../../src/data/OfflinePackList.js';
 
 /** Los datos grandes se publican comprimidos y con otro nombre; los lee `src/data/Packed.js`. */
-const PACKED = /^assets\/data\/(?:library\/\d+|vocal-references\/[0-9a-f]{40})\.json$/;
+const PACKED = /^assets\/data\/(?:library\/(?:\d+|index)|vocal-references\/[0-9a-f]{40})\.json$/;
 export const publishedName = path => (PACKED.test(path) ? path.replace(/\.json$/, '.bin') : path);
 /** Lo que se publica de un archivo del repositorio. Siempre sale igual: si no, se volvería a bajar sin haber cambiado. */
 export async function publishedBody(root, path) {
   const body = await readFile(join(root, path)); return PACKED.test(path) ? gzipSync(body, { level: 9 }) : body;
+}
+
+const fingerprint = body => createHash('sha256').update(body).digest('hex').slice(0, 12);
+
+const SHEET = /[ \t]*<link rel="stylesheet" href="(assets\/css\/[^"?]+)[^>]*>\n?/g;
+/**
+ * Los estilos se publican en una sola hoja que lleva su huella en el nombre. Una copia guardada de otra versión no
+ * tiene ese nombre, así que la app no puede salir con los estilos de ayer y el código de hoy.
+ * @returns {Promise<{page: string, name: string, styles: Buffer}>} la página, con esa hoja en vez de las sueltas
+ */
+export async function pageAndStyles(root) {
+  const html = await readFile(join(root, 'index.html'), 'utf8'); const sheets = [];
+  for (const [, path] of html.matchAll(SHEET)) {
+    const text = await readFile(join(root, path), 'utf8'); const home = dirname(path);
+    sheets.push(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n').trim()
+      .replace(/url\((["']?)(\.{1,2}\/[^"')]+)\1\)/g, (_, quote, target) => `url("${relative('assets/css', join(home, target)).replaceAll('\\', '/')}")`));
+  }
+  const styles = Buffer.from(sheets.join('\n')); const name = `assets/css/app.${fingerprint(styles)}.css`; let isFirst = true;
+  // Si la conexión falla justo ahí, se vuelve a pedir: sin estilos no se entiende nada.
+  const page = html.replace(SHEET, () => { const link = isFirst ? `  <link rel="stylesheet" href="${name}" onerror="this.onerror=null;this.href+='?otra'">\n` : ''; isFirst = false; return link; });
+  return { page, name, styles };
 }
 
 const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bnew URL\(\s*)['"](\.{1,2}\/[^'"]+\.(?:js|css))['"]/g;
@@ -30,8 +51,9 @@ async function walk(directory) {
 
 /**
  * @param {string} root carpeta del repositorio
- * @returns {Promise<{files: Array<{path: string, source: string, pack: string, bytes: number, hash: string}>, problems: string[]}>}
- *   `path`, como en la web y sin barra delante; `source`, el archivo del repositorio; `hash`, el principio del SHA-256 de su contenido.
+ * @returns {Promise<{files: Array<{path: string, source: string, pack: string, bytes: number, hash: string, body?: Buffer}>, problems: string[]}>}
+ *   `path`, como en la web y sin barra delante; `source`, el archivo del repositorio; `hash`, el principio del SHA-256 de su contenido;
+ *   `body`, solo en lo que se hace al publicar y no está en el repositorio.
  */
 export async function offlineFiles(root) {
   const packOf = new Map(); const problems = [];
@@ -45,8 +67,10 @@ export async function offlineFiles(root) {
   add('app', 'index.html'); add('app', 'manifest.json'); add('app', 'assets/data/library/index.json');
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
   for (const { src } of manifest.icons || []) if (local(src)) add('app', src.replace(/^\.\//, ''));
-  const html = await readFile(join(root, 'index.html'), 'utf8');
-  for (const [, source] of html.matchAll(/(?:href|src)=["']([^"']+)["']/g)) if (local(source)) add('app', source.split('?')[0].replace(/^\.\//, ''));
+  const { page, name, styles } = await pageAndStyles(root); const made = new Map([['index.html', Buffer.from(page)], [name, styles]]); packOf.set(name, 'app');
+  if (styles.includes(0)) problems.push('Alguna hoja de estilos está dañada: contiene bytes nulos');
+  for (const [, source] of page.matchAll(/(?:href|src)=["']([^"']+)["']/g)) if (local(source)) add('app', source.split('?')[0].replace(/^\.\//, ''));
+  for (const [, target] of styles.toString().matchAll(/url\("(\.{1,2}\/[^"]+)"\)/g)) add('app', join('assets/css', target).replaceAll('\\', '/'));
 
   // Los módulos y hojas de estilo que se pueden llegar a cargar, siguiendo sus import desde el arranque.
   const seen = new Set();
@@ -63,7 +87,7 @@ export async function offlineFiles(root) {
       else if (!web(next).startsWith('assets/vendor/')) { add('app', web(next)); await follow(next); }
     }
   };
-  for (const path of [...packOf.keys()]) if (/\.(?:js|css)$/.test(path)) await follow(join(root, path));
+  for (const path of [...packOf.keys()]) if (/\.(?:js|css)$/.test(path) && !made.has(path)) await follow(join(root, path));
 
   const all = async (pack, folder, wanted = () => true) => { for (const file of await walk(join(root, folder))) if (wanted(web(file))) add(pack, web(file)); };
   await all('partituras', 'assets/vendor/alphatab', path => /\.(?:js|mjs|woff2?|sf2|sf3)$/.test(path));
@@ -81,8 +105,8 @@ export async function offlineFiles(root) {
 
   const order = new Map(PACKS.map(({ id }, at) => [id, at]));
   const files = await Promise.all([...packOf].map(async ([path, pack]) => {
-    const body = await publishedBody(root, path);
-    return { path: publishedName(path), source: path, pack, bytes: body.length, hash: createHash('sha256').update(body).digest('hex').slice(0, 12) };
+    const body = made.get(path) || await publishedBody(root, path);
+    return { path: publishedName(path), source: path, pack, bytes: body.length, hash: fingerprint(body), ...(made.has(path) && { body }) };
   }));
   files.sort((a, b) => order.get(a.pack) - order.get(b.pack) || (a.path < b.path ? -1 : 1));
   return { files, problems };

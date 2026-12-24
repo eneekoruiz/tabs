@@ -30,18 +30,8 @@ export class BottomNav extends Component {
     this.recordingSurface = null;
     this.recordingTime = '00:00';
 
-    this.ensureRecordingStyles();
     this.initEvents();
     this.render();
-  }
-
-  ensureRecordingStyles() {
-    if (document.querySelector('link[data-recording-preview-styles]')) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = new URL('../../assets/css/components/recording-preview.css', import.meta.url).href;
-    link.dataset.recordingPreviewStyles = 'true';
-    document.head.appendChild(link);
   }
 
   initEvents() {

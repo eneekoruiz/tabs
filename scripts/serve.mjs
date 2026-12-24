@@ -9,7 +9,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { offlineFiles, publishedBody, publishedName, workerWithFiles } from './offline/files.mjs';
+import { offlineFiles, pageAndStyles, publishedBody, publishedName, workerWithFiles } from './offline/files.mjs';
 
 const port = Number(process.argv[2] || 3000);
 const root = resolve(process.argv[3] || fileURLToPath(new URL('..', import.meta.url)));
@@ -21,6 +21,8 @@ const TYPES = {
 /** La lista se hace una vez, la primera que se pide. */
 let worker = null;
 const workerSource = () => (worker ||= offlineFiles(root).then(({ files }) => workerWithFiles(root, files)));
+/** Las hojas de estilo que se han dado: la de ahora y las de antes de tocar un archivo. */
+const sheets = new Map();
 
 createServer(async (request, response) => {
   const send = (status, headers = {}, body = '') => { response.writeHead(status, { 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...headers }); response.end(request.method === 'HEAD' ? undefined : body); };
@@ -28,7 +30,12 @@ createServer(async (request, response) => {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     if (path === '/sw.js') { send(200, { 'Content-Type': TYPES['.js'] }, await workerSource()); return; }
     // Una dirección sin extensión es una pantalla de la app.
-    const file = join(root, extname(path) ? path : 'index.html');
+    if (!extname(path) || path === '/index.html') {
+      const { page, name, styles } = await pageAndStyles(root); sheets.set(`/${name}`, styles);
+      send(200, { 'Content-Type': TYPES['.html'] }, page); return;
+    }
+    if (sheets.has(path)) { send(200, { 'Content-Type': TYPES['.css'] }, sheets.get(path)); return; }
+    const file = join(root, path);
     if (!file.startsWith(root + sep)) { send(403); return; }
     const source = path.slice(1).replace(/\.bin$/, '.json');
     if (path.endsWith('.bin') && publishedName(source) === path.slice(1) && await stat(join(root, source)).catch(() => null)) { send(200, { 'Content-Type': 'application/octet-stream' }, await publishedBody(root, source)); return; }

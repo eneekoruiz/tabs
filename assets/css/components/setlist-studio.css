@@ -436,15 +436,15 @@
 
 body.setlist-rehearsal-active .view-container.active-view {
   box-sizing: border-box;
-  padding-bottom: calc(180px + env(safe-area-inset-bottom)) !important;
-  scroll-padding-bottom: calc(180px + env(safe-area-inset-bottom));
+  padding-bottom: calc(180px + var(--safe-bottom)) !important;
+  scroll-padding-bottom: calc(180px + var(--safe-bottom));
 }
 
 .setlist-rehearsal-dock {
   position: fixed;
   z-index: 920;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(82px + env(safe-area-inset-bottom));
+  right: max(16px, var(--safe-right));
+  bottom: calc(82px + var(--safe-bottom));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -562,8 +562,8 @@ body.theme-ivory .rehearsal-dock-actions .danger {
 
 @media (max-width: 520px) {
   body.setlist-rehearsal-active .view-container.active-view {
-    padding-bottom: calc(220px + env(safe-area-inset-bottom)) !important;
-    scroll-padding-bottom: calc(220px + env(safe-area-inset-bottom));
+    padding-bottom: calc(220px + var(--safe-bottom)) !important;
+    scroll-padding-bottom: calc(220px + var(--safe-bottom));
   }
 
   .setlist-studio-header {
@@ -602,8 +602,8 @@ body.theme-ivory .rehearsal-dock-actions .danger {
   }
 
   .setlist-rehearsal-dock {
-    right: max(8px, env(safe-area-inset-right));
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    right: max(8px, var(--safe-right));
+    bottom: calc(76px + var(--safe-bottom));
     grid-template-columns: 1fr;
     gap: 8px;
     width: calc(100vw - 16px);

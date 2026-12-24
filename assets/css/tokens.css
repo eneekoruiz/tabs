@@ -2,6 +2,12 @@
    Design Tokens & Variables Globales - Studio PRO / Luxury Dark & Light
    ========================================================================== */
 :root {
+  /* Lo que tapan el reloj, la cámara y la raya de abajo del móvil. Con nombre propio para poder probarlo en cualquier pantalla. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   /* Curvas Físicas de Alto Rendimiento (Apple / Linear Grade) */
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);      /* Entrada rápida y asentamiento ultra suave */
   --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);        /* Aceleración inmediata en cierre */

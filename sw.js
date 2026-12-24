@@ -120,6 +120,9 @@ async function answer(request, path) {
   } catch (error) {
     const older = await store.match(keyOf(path, hash), { ignoreSearch: true });
     if (older) return range ? slice(older, range) : older;
+    // El servidor ya tiene otra versión: mejor esa que nada, y se busca la nueva para que se ponga cuanto antes.
+    const newer = await fetch(request).catch(() => null);
+    if (newer?.ok) { self.registration.update().catch(() => {}); return newer; }
     return new Response('', { status: 503, statusText: 'Sin conexion' });
   }
 }

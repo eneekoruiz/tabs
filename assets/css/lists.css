@@ -33,7 +33,7 @@
   position: fixed;
   z-index: 60;
   right: 0;
-  bottom: calc(68px + env(safe-area-inset-bottom));
+  bottom: calc(68px + var(--safe-bottom));
   left: 0;
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) 52px 48px;
