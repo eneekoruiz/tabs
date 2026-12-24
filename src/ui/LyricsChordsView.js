@@ -821,14 +821,14 @@ ${this.isStageMode ? `
     };
 
     this.container.querySelector('#btnOpenPlayAlong')?.addEventListener('click', async () => {
-      const trigger = this.container.querySelector('#btnOpenPlayAlong');
       this.autoScroller.stop();
       this.songMetronome?.stop?.();
       const { openPlayAlong } = await import('./PlayAlongView.js');
       openPlayAlong(this.currentSong, {
         transpose: this.transposeSemitones,
         instrument: this.currentInstrument,
-        onClose: () => trigger?.isConnected && trigger.focus(),
+        // Con la ventana abierta la canción se ha podido volver a pintar: el botón es otro.
+        onClose: () => this.container?.querySelector('#btnOpenPlayAlong')?.focus({ preventScroll: true }),
       });
     });
     const playSingToggle = this.container.querySelector('#btnPlaySingToggle');

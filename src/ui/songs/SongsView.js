@@ -13,7 +13,7 @@ import { ChordProParser } from '../lyrics/ChordProParser.js';
 import { PlacedView } from '../PlacedView.js';
 import { appHistory } from '../AppHistory.js';
 import { glyph } from '../Glyphs.js';
-import { openSong, showSong } from '../OpenSong.js';
+import { openSong, savedSong, showSong } from '../OpenSong.js';
 import { toggleRow } from '../Controls.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { openAddSong } from './AddSong.js';
@@ -105,7 +105,8 @@ export class SongsView extends PlacedView {
     this.isReady = true;
     this.input.placeholder = `Busca entre ${number(songs.catalogue.size)} canciones`;
     this.search();
-    if (this.place) this.openPage(this.place);
+    // «Para cantar» no usa la biblioteca: ya está abierta y puede que se esté eligiendo algo en ella.
+    if (this.place && !this.place.karaoke) this.openPage(this.place);
   }
 
   failed() {
@@ -217,6 +218,8 @@ export class SongsView extends PlacedView {
     const { session } = this; const { song } = session;
     // Las canciones de karaoke traen su grabación aparte: se abren con lo que se guardó de ellas.
     if (/^(practice|vocal|online-karaoke)-/.test(String(song.id)) || song.contentSource === 'youtube_ai') { showSong({ ...song, _practiceRecovery: session }); return; }
+    // Si ya no está guardada (se borró, o no había sitio), se sigue con la copia de la última vez.
+    if (song.lyricsChords && await savedSong(song).catch(() => song) === null) { showSong({ ...song, _practiceRecovery: session }); return; }
     await openSong({ id: song.id, title: song.title, artist: song.artist, recovery: session });
   }
 
@@ -240,7 +243,7 @@ export class SongsView extends PlacedView {
   }
 
   closePage() {
-    this.pageList?.destroy(); this.pageList = null;
+    this.pageList?.destroy(); this.pageList = null; this.letter = '';
     super.closePage();
   }
 
@@ -274,6 +277,7 @@ export class SongsView extends PlacedView {
     const inOrder = songs.artists().map(artist => ({ ...artist, sort: plain(artist.name).replace(/^(the|los|las|el|la) (?=.)/, '') }));
     const initial = ({ sort }) => (/^[a-z]/.test(sort) ? sort[0].toUpperCase() : '#');
     const show = letter => {
+      this.letter = letter;
       chosen = letter ? inOrder.filter(artist => initial(artist) === letter).sort((a, b) => (a.sort < b.sort ? -1 : 1)) : [...inOrder].sort((a, b) => b.popularity - a.popularity || b.count - a.count).slice(0, 240);
       list.innerHTML = ''; shown = 0; grow();
       this.page.querySelectorAll('[data-letter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.letter === letter)));
@@ -282,7 +286,8 @@ export class SongsView extends PlacedView {
       const letter = event.target.closest('[data-letter]'); const artist = event.target.closest('[data-artist]');
       if (letter) show(letter.dataset.letter); else if (artist) this.go({ artist: artist.dataset.artist }); else if (event.target === more) grow();
     };
-    show('');
+    // Al volver de un artista se sigue en la misma letra.
+    show(this.letter || '');
   }
 
   /** «Con los acordes que sabes»: se marcan y la lista cambia al momento. */

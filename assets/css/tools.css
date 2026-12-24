@@ -33,6 +33,11 @@
 .tool-group { margin-top: 28px; }
 .tool-group h2 { margin-bottom: 2px; font: 600 1.32rem/1.25 var(--tc-serif); letter-spacing: -.012em; }
 
+/* En un móvil el nombre no cabe al lado del dibujo: va debajo. */
+@media (max-width: 460px) {
+  .main-tool { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; min-height: 96px; }
+}
+
 @media (min-width: 681px) {
   .main-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .main-tool { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 128px; padding: 14px; }

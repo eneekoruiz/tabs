@@ -368,7 +368,9 @@ export class SongSearch {
 
     const words = wanted.split(' '); const copied = new Set([...this.copies.values()].map(copy => copy.position)); const fames = this.fames(); let corrected; let found = [];
     // A igual parecido, primero lo que se puede tocar y lo más conocido.
-    const weigh = (score, i) => score + (this.catalogue.value('kind', i) & KIND.chords ? 14 : 0) + fames[i] * .3 + (copied.has(i) ? 8 : 0);
+    // Quien escribe el título y el artista quiere esa, aunque haya otra más conocida con las mismas palabras.
+    const isWhole = i => { const title = this.titles.line(i); const artist = this.artistNames.line(this.catalogue.artistAt[i]); return wanted === `${title} ${artist}` || wanted === `${artist} ${title}`; };
+    const weigh = (score, i) => score + (words.length > 1 && isWhole(i) ? 60 : 0) + (this.catalogue.value('kind', i) & KIND.chords ? 14 : 0) + fames[i] * .3 + (copied.has(i) ? 8 : 0);
     const take = (scores, factor = 1, seen = null) => { for (let i = 0; i < scores.length; i += 1) if (scores[i] && accepts(i) && !seen?.has(i)) found.push([weigh(scores[i] * factor, i), i]); };
     const first = this.scoreAll(wanted, words); take(first.scores);
     let mine = this.scoreOwn(own, wanted, words).filter(([score]) => score);

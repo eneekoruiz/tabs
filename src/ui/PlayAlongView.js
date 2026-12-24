@@ -113,7 +113,7 @@ export class PlayAlongView {
     if (!timing || !this.root) return;
     this.recordingTiming = timing;
     if (this.engine.isPlaying) { this._timingPending = true; return; }
-    this._rebuild(false);
+    this._rebuild(this.settingsOpen);
     const status = this.root.querySelector('#paStatus');
     if (status) status.textContent = 'Ritmo ajustado a la grabación original.';
   }
@@ -449,7 +449,7 @@ export class PlayAlongView {
     this.playBtn.setAttribute('aria-pressed', String(playing));
     this.root.classList.toggle('is-playing', playing);
     // La medida de la grabación llegó mientras sonaba: se aplica al parar, sin saltos.
-    if (!playing && this._timingPending) { this._timingPending = false; this._rebuild(false); }
+    if (!playing && this._timingPending) { this._timingPending = false; this._rebuild(this.settingsOpen); }
   }
 
   _onEnded() {
@@ -497,8 +497,7 @@ export class PlayAlongView {
     saveSongPrefs(this.song, { pattern: id });
     this.engine.setPattern(next.cells);
     // Solo cambian las flechas: rehacer las celdas sin perder la posición.
-    const settingsOpen = !this.root.querySelector('#paSettings').hidden;
-    this._rerenderKeepingState(settingsOpen);
+    this._rerenderKeepingState(this.settingsOpen);
   }
 
   _setTempo(value) {
@@ -519,6 +518,9 @@ export class PlayAlongView {
       this.root.querySelector('#paTap')?.focus();
     }
   }
+
+  /** Lo que llega por su cuenta (el ritmo medido) no cierra los ajustes si se están tocando. */
+  get settingsOpen() { return !this.root.querySelector('#paSettings').hidden; }
 
   _rebuild(keepSettingsOpen) {
     const wasPlaying = this._build();

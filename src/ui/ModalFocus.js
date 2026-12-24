@@ -49,11 +49,18 @@ export function trapModalFocus(root, { onClose, returnFocus, initialFocus, isScr
       }
     }
   };
+  // Al volver a pintarse, lo que tenía el foco desaparece y las teclas ya no llegan a la ventana.
+  const onLostKey = event => {
+    if (event.defaultPrevented || opened.at(-1) !== modal || (document.activeElement && document.activeElement !== document.body)) return;
+    if (event.key === 'Tab') { event.preventDefault(); (focusable()[0] || root).focus(); } else onKeyDown(event);
+  };
   root.tabIndex = -1;
   root.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keydown', onLostKey);
   (initialFocus || focusable()[0] || root)?.focus?.({ preventScroll: true });
   return (restore = true) => {
     root.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('keydown', onLostKey);
     if (opened.includes(modal)) opened.splice(opened.indexOf(modal), 1);
     const target = typeof returnFocus === 'function' ? returnFocus() : returnFocus || previous;
     if (restore && target?.isConnected) target?.focus?.({ preventScroll: true });

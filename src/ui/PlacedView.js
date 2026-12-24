@@ -43,8 +43,14 @@ export class PlacedView extends Component {
     const before = this.left.get(key);
     this.container.scrollTop = returned || !place ? before?.top || 0 : 0;
     if (!isNew) return;
-    const target = (returned || !place) && before?.focus?.isConnected ? before.focus : (place ? this.page : this.home).querySelector('h1');
-    target?.focus({ preventScroll: true });
+    const screen = place ? this.page : this.home;
+    const target = (returned || !place) && before?.focus ? this.sameButton(before.focus, screen) : null;
+    (target || screen.querySelector('h1'))?.focus({ preventScroll: true });
+  }
+
+  /** El botón que se tocó; si la pantalla se ha vuelto a pintar, el que ocupa ahora su sitio. */
+  sameButton(button, screen) {
+    return button.isConnected ? button : [...screen.querySelectorAll('button')].find(other => other.outerHTML === button.outerHTML);
   }
 
   /** La cabecera de una pantalla abierta encima: volver, su nombre y, si hace falta, un botón. */
