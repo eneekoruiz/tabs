@@ -3,12 +3,13 @@
  * @description Los filtros de Canciones: los que caben a la vista como botones y los demás en una hoja.
  */
 import { songs } from '../../data/SongSearch.js';
+import { readAsk } from '../../data/AskSongs.js';
 import { normalizeSongText as plain } from '../../data/catalog/SongIdentity.js';
 import { Sheet } from '../Sheet.js';
 import { segmented, toggleRow } from '../Controls.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 
-export const NO_FILTERS = Object.freeze({ level: null, spanish: false, offline: false, favorites: false, measured: false, genre: '', key: '' });
+export const NO_FILTERS = Object.freeze({ level: null, spanish: false, offline: false, favorites: false, measured: false, genre: '', key: '', pace: '', few: false });
 
 /** Los que se encienden sin abrir la hoja. */
 export const CHIPS = [
@@ -30,7 +31,7 @@ export const genreName = genre => GENRES[genre] || genre;
 export const keyName = key => `${NOTES[key.replace(/m$/, '')] || key} ${key.endsWith('m') ? 'menor' : 'mayor'}`;
 export const isFiltering = filters => Object.keys(NO_FILTERS).some(name => filters[name] !== NO_FILTERS[name]);
 /** Los que solo se ven al abrir la hoja: el botón dice cuántos hay puestos. */
-export const hiddenFilters = filters => [filters.genre, filters.key, filters.measured, filters.level === 1].filter(Boolean).length;
+export const hiddenFilters = filters => [filters.genre, filters.key, filters.measured, filters.pace, filters.few, filters.level === 1].filter(Boolean).length;
 
 const ALTERED = { sostenido: '#', '#': '#', '♯': '#', bemol: 'b', b: 'b', '♭': 'b' };
 const LATIN = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', si: 'B' };
@@ -45,6 +46,12 @@ export function readKey(text) {
   return [root, SAME[root], { 'C#': 'Db', 'G#': 'Ab', Db: 'C#', Ab: 'G#' }[root]].filter(Boolean).map(name => name + minor).find(name => keys?.includes(name)) || '';
 }
 
+/** «Rock · fáciles · en español»: lo que piden unos filtros, en palabras. */
+export function describeFilters(filters) {
+  const parts = [filters.genre && genreName(filters.genre), filters.level === 0 && 'fáciles', filters.level === 1 && 'dificultad media o menos', filters.pace === 'slow' && 'lentas', filters.pace === 'fast' && 'rápidas', filters.spanish && 'en español', filters.key && `en ${keyName(filters.key)}`, filters.few && 'cuatro acordes o menos', filters.offline && 'sin conexión', filters.measured && 'para tocar con la banda', filters.favorites && 'favoritas'].filter(Boolean);
+  const text = parts.join(' · '); return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Filtros que piden las palabras escritas: buscar «fáciles», «en mi menor» o «reggae» también es buscar. */
 export function readWishes(query) {
   const text = plain(query).replace(/^canciones /, ''); const wishes = [];
@@ -53,6 +60,10 @@ export function readWishes(query) {
   const key = readKey(query); if (key) wishes.push({ text: `Ver las canciones en ${keyName(key)}`, change: { key } });
   const genre = Object.keys(GENRES).find(name => plain(name) === text || plain(GENRES[name]) === text);
   if (genre) wishes.push({ text: `Ver todo el género ${genreName(genre)}`, change: { genre } });
+  // Lo pedido con palabras: si se entiende entero, sale arriba con todo lo que ha entendido.
+  const ask = wishes.length ? null : readAsk(query);
+  if (ask?.like) { const { songs: [song] } = songs.search({ query: ask.like, limit: 1 }); if (song) wishes.push({ text: `Parecidas a ${song.title}, de ${song.artist}`, place: { like: song.title, by: song.artist } }); }
+  else if (ask && !ask.rest && (!ask.change.key || songs.catalogue.keys?.includes(ask.change.key))) wishes.push({ text: describeFilters(ask.change), change: ask.change });
   return wishes;
 }
 
@@ -76,6 +87,8 @@ export function openFilters({ filters, count, onChange, returnFocus }) {
         <optgroup label="Mayores">${options(keys.filter(key => !key.endsWith('m')).sort((a, b) => order(a) - order(b)), now.key, key => `${keyName(key)} · ${key}`)}</optgroup>
         <optgroup label="Menores">${options(keys.filter(key => key.endsWith('m')).sort((a, b) => order(a) - order(b)), now.key, key => `${keyName(key)} · ${key}`)}</optgroup></select></label>
     </div>
+    ${segmented('filterPace', 'Ritmo', [['', 'Todas'], ['slow', 'Lentas'], ['fast', 'Rápidas']], now.pace)}
+    ${toggleRow('filterFew', 'Cuatro acordes o menos', '', now.few)}
     ${toggleRow('filterSpanish', 'En español', '', now.spanish)}
     ${toggleRow('filterOffline', 'Completas sin conexión', 'La letra y los acordes ya están en el dispositivo', now.offline)}
     ${toggleRow('filterMeasured', 'Para tocar con la banda', 'Se sabe cuánto dura cada acorde en el disco', now.measured)}
@@ -87,10 +100,10 @@ export function openFilters({ filters, count, onChange, returnFocus }) {
     body.querySelector('[data-clear]').disabled = !isFiltering(now);
   };
   const set = change => { now = { ...now, ...change }; onChange(now); show(); };
-  const switches = { filterSpanish: 'spanish', filterOffline: 'offline', filterMeasured: 'measured', filterFavorites: 'favorites' };
+  const switches = { filterFew: 'few', filterSpanish: 'spanish', filterOffline: 'offline', filterMeasured: 'measured', filterFavorites: 'favorites' };
   body.addEventListener('change', event => {
     const { name, value } = event.target;
-    if (name === 'filterLevel') set({ level: value === '' ? null : Number(value) }); else if (name) set({ [name]: value });
+    if (name === 'filterPace') set({ pace: value }); else if (name === 'filterLevel') set({ level: value === '' ? null : Number(value) }); else if (name) set({ [name]: value });
   });
   body.addEventListener('click', event => {
     const row = event.target.closest('.tc-switch-row');
@@ -98,7 +111,7 @@ export function openFilters({ filters, count, onChange, returnFocus }) {
     if (event.target.closest('[data-done]')) sheet.close();
     if (!event.target.closest('[data-clear]')) return;
     set({ ...NO_FILTERS });
-    field('genre').value = ''; field('key').value = ''; body.querySelector('[name="filterLevel"][value=""]').checked = true;
+    field('genre').value = ''; field('key').value = ''; body.querySelectorAll('[name="filterLevel"][value=""], [name="filterPace"][value=""]').forEach(input => { input.checked = true; });
     body.querySelectorAll('.tc-switch-row').forEach(other => other.setAttribute('aria-checked', 'false'));
   });
   show();

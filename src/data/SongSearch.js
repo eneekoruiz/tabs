@@ -115,6 +115,11 @@ class TextList {
   }
 }
 
+/** Pulsos por minuto: hasta aquí es lenta, desde aquí es rápida. */
+const SLOW = 84; const FAST = 126;
+/** Con cuatro acordes o menos. */
+const isShort = chords => Boolean(chords) && chords.split(' ').length <= 4;
+
 export class SongSearch {
   constructor({ catalogue = library, store = db } = {}) {
     this.catalogue = catalogue;
@@ -329,12 +334,13 @@ export class SongSearch {
   }
 
   /** Si una canción de la biblioteca cumple los filtros; se le pasa su sitio en el índice. */
-  filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline }) {
+  filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline, pace, few }) {
     const { catalogue } = this; const genreNumber = genre ? catalogue.genres.indexOf(genre) : 0; const keyNumber = key ? catalogue.keys.indexOf(key) : 0; const artistNumber = artist ? catalogue.artistNumber(artist) : 0;
     const marks = (spanish ? MARK.spanish : 0) | (pack ? MARK[pack] : 0); const liked = favorites ? new Set([...this.copies.values()].filter(copy => copy.isFavorite).map(copy => copy.position)) : null;
     const levels = position => { const value = catalogue.value('levels', position); return instrument === 'ukulele' ? value % 3 : Math.floor(value / 3); };
     const needsChords = chords || level !== null || known; const complete = KIND.lyrics | KIND.chords; const brought = offline ? new Set([...this.copies.values()].filter(copy => copy.hasLyrics).map(copy => copy.position)) : null;
-    return position => (!needsChords || catalogue.value('kind', position) & KIND.chords) && (!genre || catalogue.value('genre', position) === genreNumber) && (!key || catalogue.value('key', position) === keyNumber)
+    const isPaced = position => { const tempo = catalogue.value('tempo', position); return tempo > 0 && (pace === 'slow' ? tempo <= SLOW : tempo >= FAST); };
+    return position => (!pace || isPaced(position)) && (!few || isShort(catalogue.chords[position])) && (!needsChords || catalogue.value('kind', position) & KIND.chords) && (!genre || catalogue.value('genre', position) === genreNumber) && (!key || catalogue.value('key', position) === keyNumber)
       && (!artist || catalogue.artistAt[position] === artistNumber) && (!marks || (catalogue.value('marks', position) & marks) === marks) && (level === null || levels(position) <= level)
       && (!liked || liked.has(position)) && (!measured || catalogue.value('kind', position) & KIND.measured) && (!brought || (catalogue.value('kind', position) & complete) === complete || brought.has(position)) && (!known || catalogue.chords[position].split(' ').every(name => known.has(name)));
   }
@@ -351,14 +357,16 @@ export class SongSearch {
    * @param {boolean} [options.spanish] solo canciones en español
    * @param {string} [options.pack] una de las listas de `MARK`
    * @param {Set<string>} [options.known] solo las que se tocan con estos acordes
+   * @param {'slow'|'fast'|''} [options.pace] lentas o rápidas
+   * @param {boolean} [options.few] con cuatro acordes o menos
    * @param {boolean} [options.measured] solo las que tienen medido lo que dura cada acorde
    * @param {boolean} [options.offline] solo las que tienen ya letra y acordes en el dispositivo
    * @returns {{songs: object[], total: number, corrected?: string}}
    */
-  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, measured = false, offline = false, limit = 60 } = {}) {
+  search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, measured = false, offline = false, pace = '', few = false, limit = 60 } = {}) {
     if (!this.isOpen) return { songs: [], total: 0 };
-    const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline });
-    const own = this.added.filter(song => !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
+    const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline, pace, few });
+    const own = this.added.filter(song => (!pace || (song.tempo > 0 && (pace === 'slow' ? song.tempo <= SLOW : song.tempo >= FAST))) && (!few || isShort(String(song.chords || ''))) && !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
       && (!(chords || level !== null || known) || song.chords) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
     const show = position => this.view(this.catalogue.at(position)); const wanted = plain(query);
     if (!wanted) {
@@ -385,6 +393,17 @@ export class SongSearch {
     }
     const all = [...mine.map(([score, song]) => [score + 26, song]), ...found].sort((a, b) => b[0] - a[0]);
     return { songs: all.slice(0, limit).map(([, item]) => (typeof item === 'number' ? show(item) : item)), total: all.length, corrected };
+  }
+
+  /** Las que más se parecen a una: del mismo género e idioma, con acordes, tempo y tono parecidos. Las conocidas, antes. */
+  similar(song, limit = 60) {
+    const { catalogue } = this; const genre = catalogue.genres.indexOf(song.genre); const chords = new Set(String(song.chords || '').split(' ').filter(Boolean)); const fames = this.fames(); const isSpanish = Boolean(song.marks & MARK.spanish); const found = [];
+    for (let i = 0; i < catalogue.size; i += 1) {
+      if (i === song.position || catalogue.value('genre', i) !== genre || !(catalogue.value('kind', i) & KIND.chords) || Boolean(catalogue.value('marks', i) & MARK.spanish) !== isSpanish) continue;
+      const own = catalogue.chords[i].split(' '); const shared = own.filter(name => chords.has(name)).length; const tempo = catalogue.value('tempo', i);
+      const pace = song.tempo && tempo ? Math.max(0, 1 - Math.abs(Math.log2(tempo / song.tempo)) * 2) : .3; found.push([shared / Math.max(own.length, chords.size, 1) * 46 + pace * 24 + (catalogue.keys[catalogue.value('key', i)] === song.key ? 8 : 0) + fames[i] * .45, i]);
+    }
+    const best = found.sort((a, b) => b[0] - a[0]).slice(0, 200); return { songs: best.slice(0, limit).map(([, i]) => this.view(catalogue.at(i))), total: best.length };
   }
 
   /** Los sitios de la biblioteca, de la canción más a la menos conocida, con ventaja para las que traen acordes. */

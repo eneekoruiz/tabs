@@ -48,9 +48,10 @@ jobs:
           npm run test:band
           npm run test:voice
           npm run test:learn
+          node --test tests/sing-coach.unit.mjs tests/song-score.unit.mjs tests/song-import.unit.mjs
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: Verify offline cache assets
         run: node scripts/verify-offline-assets.mjs
@@ -65,6 +66,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: chromium-results
+          name: browser-results
           path: test-results/
           retention-days: 7

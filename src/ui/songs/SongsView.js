@@ -7,6 +7,7 @@ import { events } from '../../core/EventBus.js';
 import { songs } from '../../data/SongSearch.js';
 import { SessionRecovery } from '../../data/SessionRecovery.js';
 import { SONG_LISTS, listSongs, listsForToday } from '../../data/SongLists.js';
+import { ASK_IDEAS, readAsk } from '../../data/AskSongs.js';
 import { LEARNED, playableChords, readKnownChords, saveKnownChords } from '../../data/KnownChords.js';
 import { normalizeSongText as plain } from '../../data/catalog/SongIdentity.js';
 import { ChordProParser } from '../lyrics/ChordProParser.js';
@@ -20,7 +21,7 @@ import { openAddSong } from './AddSong.js';
 import { KeepBar } from '../lists/KeepBar.js';
 import { KaraokeList } from './KaraokeList.js';
 import { RecentSearches } from './RecentSearches.js';
-import { CHIPS, genreName, hiddenFilters, isFiltering, NO_FILTERS, openFilters, readWishes } from './SongFilters.js';
+import { CHIPS, describeFilters, genreName, hiddenFilters, isFiltering, NO_FILTERS, openFilters, readWishes } from './SongFilters.js';
 import { notation, SongList } from './SongList.js';
 
 const TYPING_MS = 90;
@@ -125,7 +126,10 @@ export class SongsView extends PlacedView {
     const { isSearching } = this; let corrected;
     this.begin.hidden = isSearching;
     this.total = this.list.show(limit => { const found = songs.search({ ...this.options(), limit }); corrected = found.corrected; return found; });
-    this.home.querySelector('#songsFoundTitle').textContent = !isSearching ? 'Las más conocidas' : corrected ? `Canciones con «${corrected}»` : this.query.trim() ? 'Canciones' : 'Con estos filtros';
+    // Ninguna se llama así, pero se entiende lo que se pide: se enseña directamente.
+    const ask = !this.total && this.query.trim() ? readAsk(this.query) : null; const isAsked = Boolean(ask && !ask.rest && !ask.like);
+    if (isAsked) this.total = this.list.show(limit => songs.search({ ...this.options({ ...this.filters, ...ask.change }), query: '', limit }));
+    this.home.querySelector('#songsFoundTitle').textContent = !isSearching ? 'Las más conocidas' : isAsked && this.total ? describeFilters(ask.change) : corrected ? `Canciones con «${corrected}»` : this.query.trim() ? 'Canciones' : 'Con estos filtros';
     this.home.querySelector('#songsStatus').textContent = isSearching ? (this.total ? plural(this.total, 'canción', 'canciones') : 'No hay ninguna') : '';
     this.showChips(); this.showShortcuts(corrected); this.showEnd();
   }
@@ -134,7 +138,7 @@ export class SongsView extends PlacedView {
   showShortcuts(corrected) {
     const query = this.query.trim(); const artists = query ? songs.matchArtists(corrected || query) : [];
     this.shortcuts.innerHTML = [
-      ...(query ? readWishes(query) : []).map(({ text, change }) => `<button type="button" class="way is-short" data-wish='${escapeHTML(JSON.stringify(change))}'>${glyph('filters', 20)}<span><strong>${escapeHTML(text)}</strong></span>${glyph('next', 20)}</button>`),
+      ...(query ? readWishes(query) : []).map(({ text, change, place }) => `<button type="button" class="way is-short" ${place ? 'data-place' : 'data-wish'}='${escapeHTML(JSON.stringify(place || change))}'>${glyph('filters', 20)}<span><strong>${escapeHTML(text)}</strong></span>${glyph('next', 20)}</button>`),
       ...artists.map(({ name, count }) => `<button type="button" class="way is-short" data-artist="${escapeHTML(name)}">${glyph('list', 20)}<span><strong>${escapeHTML(name)}</strong><small>${plural(count, 'canción', 'canciones')}</small></span>${glyph('next', 20)}</button>`),
     ].join('');
   }
@@ -195,10 +199,12 @@ export class SongsView extends PlacedView {
     const place = hit('[data-place]'); if (place) this.go(JSON.parse(place.dataset.place));
   }
 
+  /** Al tocar el buscador vacío: lo buscado hace poco y, para dar ideas, lo que se le puede pedir. */
   showRecents(visible) {
-    const list = visible ? this.recents.read() : []; const host = this.home.querySelector('.recent-searches');
-    host.hidden = !list.length;
-    host.innerHTML = list.length ? `<h2>Buscado hace poco</h2><div>${list.map(({ query }) => `<button type="button" class="chip" data-query="${escapeHTML(query)}">${escapeHTML(query)}</button>`).join('')}<button type="button" class="text-button" data-forget-searches>Borrar</button></div>` : '';
+    const list = visible ? this.recents.read() : []; const host = this.home.querySelector('.recent-searches'); const chip = query => `<button type="button" class="chip" data-query="${escapeHTML(query)}">${escapeHTML(query)}</button>`;
+    host.hidden = !visible; if (!visible) { host.innerHTML = ''; return; }
+    host.innerHTML = `${list.length ? `<h2>Buscado hace poco</h2><div>${list.map(({ query }) => chip(query)).join('')}<button type="button" class="text-button" data-forget-searches>Borrar</button></div>` : ''}
+      <h2>O pídelo con tus palabras</h2><div>${ASK_IDEAS.map(chip).join('')}</div>`;
   }
 
   showConnection() {
@@ -241,6 +247,7 @@ export class SongsView extends PlacedView {
     if (!this.isReady) { this.page.innerHTML = `${this.head('Un momento')}<p class="list-wait">Abriendo la biblioteca…</p>`; return; }
     if (place.list) this.openList(place.list);
     else if (place.artist) this.openArtist(place.artist);
+    else if (place.like) this.openLike(place.like, place.by);
     else if (place.genre) this.openGenre(place.genre);
     else if (place.genres) this.openGenres();
     else if (place.artists) this.openArtists();
@@ -261,6 +268,12 @@ export class SongsView extends PlacedView {
     this.keepBar(`list-${id}`, () => listSongs(id, 200).songs);
     this.pageList = new SongList(this.page.querySelector('.found-list'));
     this.pageList.show(limit => listSongs(id, limit));
+  }
+
+  /** Canciones que se parecen a una. */
+  openLike(title, artist) {
+    const song = songs.find(title, artist); this.page.innerHTML = `${this.head(`Parecidas a ${title}`, 'Del mismo género, con acordes y ritmo parecidos')}<div class="found-list"></div>`;
+    this.pageList = new SongList(this.page.querySelector('.found-list')); if (song) this.pageList.show(limit => songs.similar(song, limit)); else this.pageList.empty('Esa canción no está en la biblioteca.');
   }
 
   /** Todos los géneros, con el que más canciones tiene primero. */
