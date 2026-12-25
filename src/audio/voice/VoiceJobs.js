@@ -29,6 +29,11 @@ function keepAwake() {
   return () => { over = true; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}); };
 }
 
+const DONE_KEY = 'tc_voiceless';
+/** Las canciones a las que ya se les ha quitado la voz en este dispositivo, de la última a la primera. */
+export const voicelessSongs = () => { try { const list = JSON.parse(localStorage.getItem(DONE_KEY)); return Array.isArray(list) ? list : []; } catch { return []; } };
+function keepDone({ title, artist = '' }) { try { localStorage.setItem(DONE_KEY, JSON.stringify([{ title, artist }, ...voicelessSongs().filter(song => song.title !== title || song.artist !== artist)].slice(0, 500))); } catch { /* sin almacenamiento, solo se pierde la lista */ } }
+
 export class VoiceJobs {
   constructor({ store = new KaraokeBackingStore(), remove = removeVoice, study = studyVoice, findLyrics = findSyncedLyrics } = {}) {
     Object.assign(this, { store, remove, study, findLyrics });
@@ -91,7 +96,7 @@ export class VoiceJobs {
       ]);
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
       result = { voiceless: { blob, name: job.source.name, seconds, ...heard }, ...(cues === undefined ? {} : { cues: cues || { lines: [] } }) };
-      await this.store.updateSettings(job.place, result);
+      await this.store.updateSettings(job.place, result); keepDone(job.song);
     } catch (error) {
       event = 'error';
       result = error?.name === 'QuotaExceededError'

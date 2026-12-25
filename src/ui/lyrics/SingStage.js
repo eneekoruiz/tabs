@@ -18,6 +18,7 @@ import { OnlineKaraokePlayer } from './OnlineKaraokePlayer.js';
 import { LyricMarker } from './LyricMarker.js';
 import { PitchLaneCanvas } from './PitchLaneCanvas.js';
 import { SungLyrics } from './SungLyrics.js';
+import { jobText } from './voiceJobText.js';
 import { PhrasePractice } from './PhrasePractice.js';
 import { SingSheet } from './SingSheets.js';
 import { segmented } from '../Controls.js';
@@ -42,16 +43,6 @@ const HEARD_FRAMES = 25;
 const SKIP_MS = 11000;
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, '0')}`;
 const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
-const timeLeft = seconds => (seconds < 1.5 ? 'casi está' : seconds < 55 ? `quedan unos ${Math.ceil(seconds)} s` : seconds < 90 ? 'queda cerca de 1 min' : `quedan unos ${Math.round(seconds / 60)} min`);
-/** Cómo va lo de quitar la voz, en palabras. */
-const jobText = ({ phase, done, secondsLeft }) => ({
-  queue: 'Espera a que termine la canción anterior',
-  load: done > 0 && done < 1 ? `Preparando la herramienta, solo la primera vez… ${Math.round(done * 100)} %` : 'Preparando la herramienta…',
-  open: 'Abriendo la canción…',
-  work: `${Math.round(done * 100)} %${secondsLeft === null ? '' : ` · ${timeLeft(secondsLeft)}`}`,
-  save: 'Guardando la música…',
-  listen: 'Escuchando la voz para poner la letra a tiempo…',
-}[phase]);
 const put = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
 
 export class SingStage {

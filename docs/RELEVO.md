@@ -25,8 +25,12 @@ Su móvil mezclaba dos versiones: el service worker antiguo servía el CSS viejo
 - «Aprender → Cantar» (`src/ui/tools/LearnTool.js`) abre esa misma pantalla en modo Por frases. La pantalla de voz duplicada se ha borrado de `LearnStage`, `Judge`, `Ear`, `Piece`.
 - **Melodías escritas** (563) con la banda: `src/audio/MelodyFit.js` coloca notas y letra; `src/audio/band/MelodyBand.js` hace una banda a la medida de la melodía cuando la hoja no es exacta.
 - **Micrófono**: `src/audio/AudioSession.js` (`microphone`, `isMicrophoneOpen`), `src/ui/MicrophoneWelcome.js`. En iOS, una app instalada pierde el permiso en cada arranque: es de WebKit (bugs 215884 y 327237). Se evita en Ajustes › Apps › Safari › Micrófono › Permitir.
-- **Sin voz ya hechas**: 20 de las 37 canciones libres (`assets/practice/*/instrumental.*`). Para añadir más: separar con UVR-MDX-NET-Inst_HQ_3 y `node scripts/add-voice-free.mjs <carpeta>`. **Solo canciones con licencia libre**: las comerciales no se pueden publicar sin voz; esas se hacen en el propio móvil.
+- **Sin voz ya hechas**: la mayoría de las 37 canciones libres (`assets/practice/*/instrumental.*`). Para añadir más: separar con UVR-MDX-NET-Inst_HQ_3 y `node scripts/add-voice-free.mjs <carpeta>`. **Solo canciones con licencia libre**: las comerciales no se pueden publicar sin voz; esas se hacen en el propio móvil.
 - Biblioteca de 99.917 canciones comprimida y letras en bloque.
+- **Partitura en todas las canciones con acordes** (`src/score/SongScore.js`): melodía con letra (si está escrita), piano a dos manos y guitarra en tablatura, en alphaTex, a todo el ancho.
+- **Géneros**, «Parecidas a…», ritmo y número de acordes, y **pedir canciones con palabras** («rock fácil en español», «lentas en sol»): `src/data/AskSongs.js`, `SongFilters.js`, `SongsView.js`.
+- **Traer canciones** de Spotify, Apple Music, YouTube Music, Shazam, Last.fm… (CSV, JSON, M3U, XML o texto pegado): `src/data/SongImport.js`, `src/ui/lists/ImportSongs.js`.
+- Fila **Micrófono** en Ajustes y cabeceras más bajas.
 
 ## Lo que falta
 
@@ -49,12 +53,17 @@ Ver el apartado «Pendiente» al final; se actualiza en cada subida.
 
 ## Pendiente
 
-- [ ] Partitura a pantalla completa y con contenido correcto (`src/ui/score/*`, `ScorePlayer.js`, `ScoreEngine.js`, `SmartScoreGenerator.js`).
-- [ ] Pantalla de «Original sin voz» mientras se genera, y poder elegir varios archivos a la vez.
-- [ ] Cabeceras compactas en el resto de pantallas («Para cantar» es demasiado alta).
-- [ ] Fila «Micrófono» en Ajustes (`openMicrophoneHelp` ya existe).
-- [ ] Géneros en la lista de canciones (`src/ui/songs/SongFilters.js`; el índice ya trae `genres` y la columna `genre`).
-- [ ] Importar CSV (Spotify/Exportify, TuneMyMusic, Last.fm…) y casarlo con la biblioteca.
-- [ ] Ayudante para encontrar canciones y gestor de archivos propios.
-- [ ] CI con Chromium, Firefox y WebKit y un detector automático de solapes; prueba automática de actualización desde una versión antigua.
-- [ ] Pruebas e2e que usan identificadores antiguos: `app.spec.js`, `iron-man`, `neural-dsp-looper`, `offline-app`, `progressive-workspace`, `smart-band-arcade`, `tool-lifecycle`, `tools-accessibility`, `studio-experience`, `voice-removal`, `catalog-audit`, `helpers/journeys.js` (`#btnPlaySingToggle`, `.btn-mode-toggle`, `#singMusic`, `#btnCloseSingMusic` ya no existen).
+- [ ] Terminar de comprobar «Para cantar › Mías» (quitar la voz a varios archivos propios a la vez): `src/ui/songs/KaraokeList.js`, `src/data/AudioTags.js`, `src/audio/voice/VoiceJobs.js`.
+- [ ] Pruebas e2e antiguas que usan identificadores que ya no existen: `app.spec.js`, `iron-man`, `neural-dsp-looper`, `offline-app`, `progressive-workspace`, `smart-band-arcade`, `tool-lifecycle`, `tools-accessibility`, `studio-experience`, `voice-removal`, `catalog-audit`, `helpers/journeys.js`. Cambios: `#btnPlaySingToggle` y `.btn-mode-toggle` → `#btnModePlay`, `#btnModeSing`, `#btnToggleScoreView` dentro de `nav.song-modes`; `#singMusic` y `#btnCloseSingMusic` → `#singSettings` y `#btnCloseSingSettings` (pestañas Música, Letra y notas, Micrófono); las páginas de herramientas se cierran con `[data-back]` y las hojas con `.tc-sheet-close`.
+- [ ] Prueba automática de actualización (`tests/update.spec.js`): abrir la app con una versión, publicar otra y comprobar que nunca se mezclan CSS y HTML de dos versiones. `playwright.config.js` ya la espera en iPhone, Safari, Firefox y Android.
+- [ ] Pasar `tests/screens.spec.js` (detector de solapes de `tests/helpers/screen-audit.js`) también con el tema oscuro, y añadirle las herramientas una a una.
+- [ ] Gestor de archivos propios: ver, renombrar y borrar partituras, audios y versiones sin voz guardadas, con lo que ocupa cada una.
+- [ ] Las 6 canciones libres cuya pista sin voz venía en `.ogg` no suenan en iPhones antiguos: convertirlas a MP3.
+- [ ] Tras publicar, repetir en el iPhone de Eneko: abrir, tocar «Actualizar» si sale, y mirar cantar, partitura y aprender.
+
+## Ideas para después
+
+- Subir la precisión del encaje de letra cuando no hay conexión (ahora acierta 95 % de las líneas con letra sincronizada y 68 % solo con la hoja): usar también los acordes que suenan en cada línea para elegir el desfase.
+- Lista de canciones parecidas desde los tres puntos de cada canción (`songs.similar` ya existe).
+- Retos de canto por semanas y resumen de progreso (los datos ya están en `src/learn/Progress.js`).
+- Un profesor que responda preguntas con IA necesitaría un servicio de pago y conexión: decidirlo con Eneko.

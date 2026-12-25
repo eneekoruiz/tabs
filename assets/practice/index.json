@@ -305,8 +305,11 @@
       "notes": 390,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-monkey-shines",
@@ -317,8 +320,11 @@
       "notes": 101,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-mr-fancy-pants",
@@ -329,8 +335,11 @@
       "notes": 256,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-my-beige-bear",
@@ -341,8 +350,11 @@
       "notes": 309,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-not-about-you",
@@ -353,8 +365,11 @@
       "notes": 320,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-re-your-brains",
@@ -365,8 +380,11 @@
       "notes": 525,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-shop-vac",
@@ -377,8 +395,11 @@
       "notes": 509,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-skullcrusher-mountain",
@@ -389,8 +410,11 @@
       "notes": 570,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-that-spells-dna",
@@ -401,8 +425,11 @@
       "notes": 500,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-the-future-soon",
@@ -413,8 +440,11 @@
       "notes": 519,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-when-you-go",
