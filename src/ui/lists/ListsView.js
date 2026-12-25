@@ -17,6 +17,7 @@ import { escapeHTML } from '../../utils/sanitize.js';
 import { openAddSong } from '../songs/AddSong.js';
 import { optionsButton, SongList } from '../songs/SongList.js';
 import { openAddToSetlist, openNewSetlist } from './SetlistSheets.js';
+import { openImportSongs } from './ImportSongs.js';
 import { KeepBar } from './KeepBar.js';
 import { SetlistPage } from './SetlistPage.js';
 import { countAndTime } from './setlistText.js';
@@ -56,13 +57,15 @@ export class ListsView extends PlacedView {
         <div class="found-head"><h2 id="setlistsTitle">Repertorios</h2></div>
         <p class="lists-about">Las canciones de un concierto o un ensayo, en orden y con su cejilla a mano.</p>
         <div class="more-ways setlists"></div>
-        <button type="button" class="tc-button" id="btnCreateSetlist" aria-haspopup="dialog">${glyph('plus', 20)}Nuevo repertorio</button>
+        <div class="lists-actions"><button type="button" class="tc-button" id="btnCreateSetlist" aria-haspopup="dialog">${glyph('plus', 20)}Nuevo repertorio</button>
+        <button type="button" class="tc-button" id="btnImportSongs" aria-haspopup="dialog">${glyph('import', 20)}Traer canciones de otro sitio</button></div>
       </section>`;
     this.home.addEventListener('click', event => {
       const list = event.target.closest('[data-list]'); const setlist = event.target.closest('[data-setlist]');
       if (list) this.go({ list: list.dataset.list });
       else if (setlist) this.go({ setlist: Number(setlist.dataset.setlist) });
       else if (event.target.closest('#btnAddOwnSong')) openAddSong();
+      else if (event.target.closest('#btnImportSongs')) openImportSongs({ returnFocus: event.target.closest('button') });
       else if (event.target.closest('#btnCreateSetlist')) openNewSetlist({ onCreate: created => this.go({ setlist: created.id }) });
     });
     this.refresh(); this.showSetlists();

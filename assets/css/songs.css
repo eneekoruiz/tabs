@@ -21,14 +21,14 @@
 
 /* ---------- Cabeceras ---------- */
 
-.songs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0 8px; }
-.songs-head h1 { font: 600 2rem/1.1 var(--tc-serif); letter-spacing: -.02em; }
+.songs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 4px; }
+.songs-head h1 { font: 600 1.72rem/1.1 var(--tc-serif); letter-spacing: -.02em; }
 .songs-head h1 em { color: var(--tc-pencil); font-weight: 500; }
 .songs-head .icon-button { margin-right: -10px; }
 
-.page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px; align-items: start; margin-left: -12px; padding: 14px 0 12px; }
-.page-head h1 { padding-top: 6px; font: 600 1.62rem/1.15 var(--tc-serif); letter-spacing: -.016em; overflow-wrap: anywhere; text-wrap: balance; }
-.page-head p { margin-top: 4px; color: var(--tc-ink-3); font-size: .95rem; line-height: 1.4; text-wrap: pretty; }
+.page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px; align-items: start; margin-left: -12px; padding: 8px 0; }
+.page-head h1 { padding-top: 8px; font: 600 1.45rem/1.15 var(--tc-serif); letter-spacing: -.016em; overflow-wrap: anywhere; text-wrap: balance; }
+.page-head p { margin-top: 2px; color: var(--tc-ink-3); font-size: .95rem; line-height: 1.4; text-wrap: pretty; }
 .page-head > .icon-button:last-child { margin-right: -10px; }
 
 /* ---------- Buscador y filtros ---------- */
@@ -203,7 +203,7 @@
 .known-chords fieldset > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .known-chords .chip { min-width: 54px; justify-content: center; }
 
-.karaoke-about { margin: 12px 0 0; color: var(--tc-ink-2); font-size: .95rem; line-height: 1.45; }
+.karaoke-about { margin: 8px 0 0; color: var(--tc-ink-2); font-size: .89rem; line-height: 1.35; }
 
 /* ---------- Formularios dentro de una ventana ---------- */
 
@@ -272,3 +272,16 @@
 @media (forced-colors: active) {
   .chip:is(.is-on, [aria-pressed="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
+
+/* ---------- Traer canciones de otro sitio ---------- */
+
+.import-songs .tc-button { width: 100%; margin-top: 14px; }
+.import-songs .field textarea { min-height: 112px; }
+.import-problem { padding: 10px 12px; border-left: 3px solid var(--tc-pencil); background: var(--tc-paper-2); font-size: .95rem; line-height: 1.4; }
+.import-count { margin: 0 0 14px; padding-top: 14px; font-size: 1.02rem; }
+.import-count strong { font: 600 1.4rem/1.2 var(--tc-serif); }
+.import-how { margin-top: 18px; border-top: 1px solid var(--tc-line); }
+.import-how summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; cursor: pointer; }
+.import-how ul { padding-left: 1.1em; }
+.import-how li { padding: 4px 0; color: var(--tc-ink-2); font-size: .93rem; line-height: 1.4; }
+.lists-actions { display: flex; flex-wrap: wrap; gap: 10px; }

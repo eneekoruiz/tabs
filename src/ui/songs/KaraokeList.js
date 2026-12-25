@@ -30,17 +30,17 @@ async function openMelody(reference) {
 
 const KINDS = {
   recorded: {
-    name: 'Con grabación', about: 'Con licencia libre: la grabación de verdad y la melodía nota a nota.',
+    name: 'Grabación', about: 'La grabación de verdad, sin la voz o con ella, y la melodía nota a nota.',
     list: async () => (await getReadyKaraokes()).map(pack => ({ ...pack, note: pack.files.instrumental ? 'sin voz' : 'con voz' })),
     load: song => loadReadyKaraoke({ packId: song.id }),
   },
   video: {
-    name: 'Con vídeo', about: 'El vídeo de karaoke de YouTube, dentro de la app. Hace falta internet.',
+    name: 'Vídeo', about: 'El vídeo de karaoke de YouTube. Hace falta internet.',
     list: async () => (await getOnlineKaraokeCatalog()).matches.map(track => ({ ...track, note: 'vídeo' })),
     load: song => loadOnlineKaraoke(song.videoId),
   },
   melody: {
-    name: 'Con notas', about: 'La banda te acompaña y ves las notas que hay que cantar. Las escribió la comunidad de UltraSinger.',
+    name: 'Con notas', about: 'Canciones conocidas: la banda te acompaña y ves qué notas cantar.',
     list: async () => (await getPublicVocalReferences()).map(reference => ({ ...reference, note: 'notas' })),
     load: openMelody,
   },

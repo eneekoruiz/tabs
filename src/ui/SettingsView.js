@@ -8,7 +8,10 @@ import { chordEngine } from '../tools/ChordEngine.js';
 import { backupSyncEngine } from '../data/BackupSyncEngine.js';
 import { formatMinutes, practiceTrackerService } from '../data/PracticeTrackerService.js';
 import { escapeHTML } from '../utils/sanitize.js';
+import { microphone } from '../audio/AudioSession.js';
 import { segmented, toggleRow } from './Controls.js';
+import { openImportSongs } from './lists/ImportSongs.js';
+import { openMicrophoneHelp, openMicrophoneWelcome } from './MicrophoneWelcome.js';
 import { OfflinePanel } from './OfflinePanel.js';
 import { openCredits } from './CreditsSheet.js';
 import { THEMES, saveTheme, storedTheme } from './Theme.js';
@@ -36,6 +39,7 @@ export class SettingsView extends Component {
           ${segmented('settingsInstrument', 'Instrumento', [['guitar', 'Guitarra'], ['ukulele', 'Ukelele'], ['piano', 'Piano']], read('app_instrument', 'guitar'))}
           ${segmented('settingsAccidentals', 'Notas alteradas', [['auto', 'Según el tono'], ['sharps', 'C♯ G♯', 'Sostenidos'], ['flats', 'D♭ A♭', 'Bemoles']], read('app_accidental_preference', 'auto'))}
           ${segmented('settingsTuning', 'La del afinador', [['440', '440 Hz'], ['432', '432 Hz']], read('app_master_tuning', '440'))}
+          <button type="button" class="settings-link" id="btnSettingsMic" aria-haspopup="dialog"><span><strong>Micrófono</strong><small>${microphone.isAllowed ? 'Activado. Escucha solo mientras cantas, tocas o afinas' : microphone.isDenied ? 'Bloqueado. Toca para ver cómo permitirlo' : 'Actívalo para que la app te corrija al cantar y al tocar'}</small></span><i aria-hidden="true"></i></button>
           ${toggleRow('btnSettingsLeftHanded', 'Toco en zurdo', 'Da la vuelta a los mástiles y a los diagramas', read('app_lefthanded') === 'true')}
         </section>
         <section class="settings-group" aria-labelledby="settingsLook">
@@ -49,6 +53,7 @@ export class SettingsView extends Component {
           <div class="settings-buttons">
             <button type="button" class="tc-button" id="btnExportBackup">Guardar una copia</button>
             <button type="button" class="tc-button" id="btnImportBackup">Restaurar</button>
+            <button type="button" class="tc-button" id="btnImportSongs" aria-haspopup="dialog">Traer canciones de otro sitio</button>
             <input type="file" id="fileBackupInput" accept=".agytab,.json,.tabsbackup" aria-label="Archivo de la copia" hidden>
           </div>
           <label class="settings-field" for="inpSettingsName">Tu nombre<small>Sale en la portada de los cancioneros en PDF</small>
@@ -92,6 +97,8 @@ export class SettingsView extends Component {
     if (button.id === 'btnSettingsSounds') write('app_ui_sound_muted', String(!flip()));
     if (button.id === 'btnExportBackup') void backupSyncEngine.exportFullBackup();
     if (button.id === 'btnImportBackup') this.container.querySelector('#fileBackupInput').click();
+    if (button.id === 'btnSettingsMic') { if (microphone.isAllowed || microphone.isDenied) openMicrophoneHelp(); else openMicrophoneWelcome(); }
+    if (button.id === 'btnImportSongs') openImportSongs({ returnFocus: button });
     if (button.id === 'btnOpenCredits') openCredits({ returnFocus: button });
     if (button.id === 'btnOpenAnalyticsFromSettings') events.emit('ui:openTool', 'analytics');
   }

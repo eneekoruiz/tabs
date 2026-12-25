@@ -15,6 +15,7 @@ const PATHS = {
   metronome: '<path d="M7 20 10 4h4l3 16zM6 20h12"/><path d="m12 15 5-8"/>',
   stand: '<path d="M5 4h14l-1.2 9H6.200z"/><path d="M12 13v7m-3.500 0h7"/><path d="M9 7.500h6M9.200 10h5.600"/>',
   tuner: '<path d="M4 16a8 8 0 0 1 16 0"/><path d="m12 16 3-6M12 5v1.500M6.300 8l1 1M17.700 8l-1 1"/>',
+  import: '<path d="M12 4v11M7.500 10.800 12 15.300l4.500-4.500M5 19.500h14"/>',
   record: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500" fill="currentColor" stroke="none"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>',
   share: '<path d="M12 15V4m-4 4 4-4 4 4"/><path d="M6 12v7h12v-7"/>',

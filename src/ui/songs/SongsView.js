@@ -20,7 +20,7 @@ import { openAddSong } from './AddSong.js';
 import { KeepBar } from '../lists/KeepBar.js';
 import { KaraokeList } from './KaraokeList.js';
 import { RecentSearches } from './RecentSearches.js';
-import { CHIPS, hiddenFilters, isFiltering, NO_FILTERS, openFilters, readWishes } from './SongFilters.js';
+import { CHIPS, genreName, hiddenFilters, isFiltering, NO_FILTERS, openFilters, readWishes } from './SongFilters.js';
 import { notation, SongList } from './SongList.js';
 
 const TYPING_MS = 90;
@@ -76,6 +76,7 @@ export class SongsView extends PlacedView {
         <nav class="more-ways" aria-label="Otras formas de buscar">
           ${this.way('known', 'chord', 'Con los acordes que sabes', 'Elígelos y salen las canciones que ya puedes tocar')}
           ${this.way('karaoke', 'voice', 'Para cantar', 'Karaoke con grabación, con vídeo o con la melodía escrita')}
+          ${this.way('genres', 'record', 'Por género', 'Rock, pop, latina, metal, folk…')}
           ${this.way('artists', 'list', 'Artistas', 'De la A a la Z')}
         </nav>
       </div>
@@ -236,10 +237,12 @@ export class SongsView extends PlacedView {
   openPage(place) {
     this.keep?.destroy(); this.keep = null;
     this.pageList?.destroy(); this.pageList = null;
-    if (place.karaoke) { this.pageList = new KaraokeList(this.page, this.head('Para cantar', 'Aquí la app ya trae la música o la melodía. En las demás canciones elige «Cantar» y la toca la banda.')); return; }
+    if (place.karaoke) { this.pageList = new KaraokeList(this.page, this.head('Para cantar')); return; }
     if (!this.isReady) { this.page.innerHTML = `${this.head('Un momento')}<p class="list-wait">Abriendo la biblioteca…</p>`; return; }
     if (place.list) this.openList(place.list);
     else if (place.artist) this.openArtist(place.artist);
+    else if (place.genre) this.openGenre(place.genre);
+    else if (place.genres) this.openGenres();
     else if (place.artists) this.openArtists();
     else if (place.known) this.openKnown();
   }
@@ -258,6 +261,24 @@ export class SongsView extends PlacedView {
     this.keepBar(`list-${id}`, () => listSongs(id, 200).songs);
     this.pageList = new SongList(this.page.querySelector('.found-list'));
     this.pageList.show(limit => listSongs(id, limit));
+  }
+
+  /** Todos los géneros, con el que más canciones tiene primero. */
+  openGenres() {
+    const list = songs.genres().filter(({ name }) => name).sort((a, b) => b.count - a.count);
+    this.page.innerHTML = `${this.head('Por género')}
+      <ul class="artist-list" role="list">${list.map(({ name, count }) => `<li><button type="button" class="artist-row" data-genre="${escapeHTML(name)}"><strong>${escapeHTML(genreName(name))}</strong><span>${number(count)}</span></button></li>`).join('')}</ul>`;
+    this.page.onclick = event => { const row = event.target.closest('[data-genre]'); if (row) this.go({ genre: row.dataset.genre }); };
+  }
+
+  /** Las canciones de un género, de la más conocida a la menos, con los mismos filtros rápidos que en la portada. */
+  openGenre(genre) {
+    let filters = { ...NO_FILTERS, genre };
+    this.page.innerHTML = `${this.head(genreName(genre), '<span data-genre-count></span>')}<div class="song-chips">${CHIPS.map(({ id, text }) => `<button type="button" class="chip" data-genre-chip="${id}" aria-pressed="false">${text}</button>`).join('')}</div><div class="found-list"></div>`;
+    this.pageList = new SongList(this.page.querySelector('.found-list'));
+    const show = () => { const { total } = songs.search({ ...filters, limit: 1 }); this.page.querySelector('[data-genre-count]').textContent = plural(total, 'canción', 'canciones'); if (total) this.pageList.show(limit => songs.search({ ...filters, limit })); else this.pageList.empty('Ninguna con esos filtros.'); };
+    this.page.onclick = event => { const chip = event.target.closest('[data-genre-chip]'); if (!chip) return; const { on, change } = CHIPS.find(({ id }) => id === chip.dataset.genreChip); const next = !on(filters); filters = { ...filters, ...change(next) }; chip.setAttribute('aria-pressed', String(next)); show(); };
+    show();
   }
 
   openArtist(artist) {
