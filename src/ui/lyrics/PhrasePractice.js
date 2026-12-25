@@ -66,7 +66,12 @@ export class PhrasePractice {
   }
 
   /** La frase que toca, desde el principio. */
-  begin() { this.wakeGuide(); return this.start(this.hasNotes ? 'listen' : 'sing'); }
+  async begin() {
+    this.wakeGuide(); const { stage } = this;
+    // Para decir cómo ha salido hay que oírla: se pregunta aquí, una vez, antes de que suene nada.
+    if (!this.asked && this.on) { this.asked = true; await stage.listenForPhrases(); if (!this.on || !stage.mounted) return; }
+    await this.start(this.hasNotes ? 'listen' : 'sing');
+  }
 
   /** El botón grande: para, o sigue con la frase en la que se estaba. */
   async playPause() {
@@ -122,7 +127,7 @@ export class PhrasePractice {
 
   ended() {
     if (!this.on || !this.range) return;
-    const { stage } = this; const wasListening = this.phase === 'listen'; this.range = null;
+    const { stage } = this; const wasListening = this.phase === 'listen'; this.range = null; this.isWaiting = true;
     // Entre frase y frase se sigue escuchando: volver a abrir el micrófono cada vez cortaría la entrada.
     stage.engine.pause(); stage.lane.pause(); this.hush();
     if (wasListening) { this.message = { tone: 'sing', text: 'Ahora tú' }; stage.showVoice(); this.later(() => this.start('sing'), pause.turn); return; }

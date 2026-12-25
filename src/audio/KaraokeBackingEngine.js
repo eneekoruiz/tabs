@@ -185,7 +185,7 @@ export class KaraokeBackingEngine {
     this.releaseMedia();
     Object.assign(this, {
       song, songKey: key, record: null, legacyRecord: null, offsetMs: 0, volume: VOLUME, transposeSemitones: 0,
-      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, lateSheet: false, seekingLyrics: false, loading: true, error: '', found: null,
+      bandStyle: null, bandLoaded: null, tuning: null, guide: false, lateLyrics: false, lateSheet: false, seekingLyrics: false, loading: true, error: '', found: null, wordTimes: null,
     });
     this.readSheet();
     this.tempoBpm = this.baseTempoBpm;
@@ -229,15 +229,24 @@ export class KaraokeBackingEngine {
     const found = await this.seekMelody(song).catch(() => null); if (!found || token !== this.generation) return;
     const { playbackRate } = this; this.found = found; this.readSheet(); this.tempoBpm = this.boundTempo(this.baseTempoBpm * playbackRate);
     if (this.model && this.base === 'karaoke' && !this.record?.blob) this.base = 'band';
+    void this.bringWordTimes(token);
+  }
+
+  /** Con la letra puesta en los tiempos de la grabación, cada palabra cae en su nota. Si no llega o ya se está cantando, vale la de la hoja. */
+  async bringWordTimes(token) {
+    const { song } = this; if (keptLines(song.fetchedLyrics) || globalThis.navigator?.onLine === false) return;
+    const last = this.found.notes.at(-1); const lyrics = await this.findLyrics(song, (last.startTime + last.duration) / 1000 + 8).catch(() => null);
+    if (token !== this.generation || !lyrics?.lines?.length || lyrics.lines.length < 6 || this.playing || this.starting) return;
+    const { playbackRate } = this; this.wordTimes = lyrics.lines; this.readSheet(); this.tempoBpm = this.boundTempo(this.baseTempoBpm * playbackRate); this.notify();
   }
 
   /** La banda y la melodía en el mismo compás: sobre la hoja, si se sabe lo que dura cada acorde; si no, a la medida de la melodía. */
   withMelody(sheet) {
     const { song, writtenMelody: notes } = this; if (!notes.length || song.practicePackId) return null;
-    const lyrics = keptLines(song.fetchedLyrics); const key = [sheet && song.lyricsChords, notes, lyrics?.length]; if (this.tuned?.key.every((part, i) => part === key[i])) return this.tuned.result;
-    const fit = sheet?.exact ? fitMelody(notes, sheet) : null;
+    const lyrics = keptLines(song.fetchedLyrics) || this.wordTimes; const key = [sheet && song.lyricsChords, notes, lyrics?.length, this.wordTimes]; if (this.tuned?.key.every((part, i) => part === key[i])) return this.tuned.result;
+    const timed = lyrics?.length && lyrics.every(({ startTime }) => Number.isFinite(startTime)) ? lyrics : null; const fit = sheet?.exact ? fitMelody(notes, sheet, timed) : null;
     const result = isGoodFit(fit) ? { model: sheet, timeline: this.lineUp(bandTimeline(sheet), fit.lines), notes: fit.notes }
-      : bandFromMelody(notes, { model: sheet, tempo: Number(song.tempo) || null, timeSignature: song.timeSignature, lines: lyrics?.length ? lyrics : (sheet?.lyricLines || []).map(({ text }) => ({ text })) });
+      : bandFromMelody(notes, { model: sheet, tempo: Number(song.tempo) || null, timeSignature: song.timeSignature, lines: lyrics?.length ? lyrics : sheet ? bandTimeline(sheet).lyricLines : [], linesFromSheet: !lyrics?.length });
     this.tuned = { key, result };
     return result;
   }

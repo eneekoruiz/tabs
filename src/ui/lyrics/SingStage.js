@@ -531,6 +531,9 @@ export class SingStage {
     this.sync();
   }
 
+  /** Por frases, el micrófono es lo que permite corregir: si aún no se ha contestado, se pide al empezar. */
+  async listenForPhrases() { if (this.wantsMic && !microphone.isDenied && !vocalCoachEngine.isRunning) { this.engine.wake(); await this.startMic(); } }
+
   /** El botón grande. */
   playPause() {
     if (this.practice.on) return this.practice.playPause();
@@ -699,7 +702,7 @@ export class SingStage {
   }
 
   voiceMessage(pitch, { cents, tuned, reference }) {
-    if (this.practice.on) { const said = this.practice.message; if (said) return said; }
+    if (this.practice.on) { const said = this.practice.message; if (said) return said; if (this.practice.phase === 'sing' && !(vocalCoachEngine.isRunning && (this.advice || this.verdict))) return { tone: 'sing', text: `Canta · ${this.practice.index + 1} de ${this.practice.phrases.length}` }; }
     if (!vocalCoachEngine.isRunning) return { tone: '', text: this.micProblem || (this.practice.on ? '' : 'Con el micrófono te voy diciendo cómo mejorar') };
     if (this.verdict && performance.now() < this.verdict.until) return this.verdict;
     if (this.playing) return this.advice || { tone: '', text: pitch ? '' : 'Te escucho' };

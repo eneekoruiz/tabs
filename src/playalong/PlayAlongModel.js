@@ -158,7 +158,7 @@ export function countSyllables(text, english = false) {
 // sílabas por pulso. Cada canción puede traer el suyo (syllablesPerBeat) y la duración
 // real de cada línea (lineBeats), que mandan sobre la estimación.
 export const SYLLABLES_PER_BEAT = 1.1;
-const looksEnglish = text => (String(text).match(/\b(the|you|and|your|i'm|don't|love|me|my)\b/gi) || []).length >= 4;
+export const looksEnglish = text => (String(text).match(/\b(the|you|and|your|i'm|don't|love|me|my)\b/gi) || []).length >= 4;
 
 // Reparte palabras entre celdas según su longitud (una palabra larga dura más), sin solaparse:
 // cada palabra ocupa desde su celda hasta la de la siguiente. Si hay más palabras que celdas,

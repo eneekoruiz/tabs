@@ -45,11 +45,11 @@ function pulseOf(notes, sheetTempo) {
 
 /**
  * @param {Array<{startTime: number, duration: number, midi: number}>} melody en milisegundos de la grabación
- * @param {{model?: object|null, tempo?: number|null, timeSignature?: string|null, lines?: Array<{text: string, startTime?: number}>}} [song]
- *   `model`: la rejilla de su hoja de acordes, si tiene; `lines`: la letra, con sus tiempos si se saben
+ * @param {{model?: object|null, tempo?: number|null, timeSignature?: string|null, lines?: Array<{text: string, startTime?: number}>, linesFromSheet?: boolean}} [song]
+ *   `model`: la rejilla de su hoja de acordes, si tiene; `lines`: la letra, con sus tiempos si se saben; `linesFromSheet`: esos tiempos son los de la hoja, no los de la grabación
  * @returns {{model: object, timeline: object, notes: object[], semitones: number}|null}
  */
-export function bandFromMelody(melody, { model: sheet = null, tempo = null, timeSignature = null, lines = [] } = {}) {
+export function bandFromMelody(melody, { model: sheet = null, tempo = null, timeSignature = null, lines = [], linesFromSheet = false } = {}) {
   const written = melody.filter(({ isInterlude, duration }) => !isInterlude && duration > 0).sort((a, b) => a.startTime - b.startTime); if (written.length < 8) return null;
   const meter = sheet?.meter || parseMeter(timeSignature); const N = meter.beatsPerBar; const { beatMs, phase } = pulseOf(written, sheet?.tempoKnown === false ? null : tempo || sheet?.tempo || null);
 
@@ -72,7 +72,7 @@ export function bandFromMelody(melody, { model: sheet = null, tempo = null, time
   const { cellsPerBar, cellsPerBeat } = meter; const grid = { beats, scale, N, unit, perBar, firstBeat, entry, lastBeat, meter };
   const { start, bars } = sheet && slots.length ? alongSheet(sheet, grid) : fromKey(names, specs, follows, out, grid);
   const notes = beats.map(({ from, note }) => ({ ...note, midi: note.midi + semitones, startTime: Math.round((from - start) * beatMs), duration: Math.round(note.duration) }));
-  const lyricLines = lines.length ? pairLines(lines, notes, beatMs) : []; const barMs = N * beatMs;
+  const lyricLines = lines.length ? pairLines(lines, notes, beatMs, { sheet: linesFromSheet ? sheet : null }) : []; const barMs = N * beatMs;
   const sections = sectionsOf(bars.length, notes, barMs, entry / N); bars.forEach(bar => { bar.section = sections.findIndex(({ endBar }) => bar.index < endBar); });
   const barOf = ms => Math.max(0, Math.min(bars.length - 1, Math.floor(ms / barMs)));
   const chords = [...new Set(bars.flatMap(bar => bar.slots.map(({ chord }) => chord)))];
