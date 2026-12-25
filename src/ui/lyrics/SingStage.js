@@ -207,7 +207,7 @@ export class SingStage {
     on('#btnPhraseAgain', 'click', () => void this.practice.again());
     on('#btnPhraseNext', 'click', () => void this.practice.forward());
     on('#btnMicInvite', 'click', () => void this.toggleMic());
-    on('#btnSingPlayPause', 'click', () => (this.playing || engine.starting ? this.pause() : void this.play()));
+    on('#btnSingPlayPause', 'click', () => void this.playPause());
     on('#btnSingRestart', 'click', () => this.restart());
     on('#btnKaraokeMic', 'click', () => void this.toggleMic());
     on('#btnFinishVocalSession', 'click', () => { this.pause(); this.showSummary(); });
@@ -291,7 +291,7 @@ export class SingStage {
     const { engine, root, video } = this;
     const ready = engine.ready && !video;
     root.classList.toggle('is-video', Boolean(video));
-    root.classList.toggle('is-playing', engine.playing);
+    root.classList.toggle('is-playing', engine.playing || this.practice.isRunning);
     root.classList.toggle('has-key', engine.usesBand);
     root.classList.toggle('is-wordless', ready && this.notes.length > 0 && !engine.timeline?.lyricLines.length);
 
@@ -322,7 +322,7 @@ export class SingStage {
     this.showSetup(ready);
 
     const play = this.$('#btnSingPlayPause');
-    const state = engine.starting ? 'starting' : engine.playing ? 'playing' : 'paused';
+    const state = engine.starting ? 'starting' : engine.playing || this.practice.isRunning ? 'playing' : 'paused';
     play.disabled = !ready;
     if (play.dataset.state !== state) {
       play.dataset.state = state;
@@ -342,7 +342,12 @@ export class SingStage {
     this.$('#btnSingKey').setAttribute('aria-label', `Tono: ${this.view.keyNames().sounding || 'original'}${shift ? `, ${shift > 0 ? '+' : ''}${shift} semitonos` : ''}`);
     this.lane?.setTranspose(engine.effectiveTranspose);
     this.showMic();
+    // Se ha venido a aprenderla: en cuanto hay frases, se prepara la primera.
+    if (this.wantsPhrases && ready && !engine.loading && this.practice.phrases.length) { this.wantsPhrases = false; this.practice.arm(); }
   }
+
+  /** Entra ya en «Por frases», a falta de darle al play. */
+  learnByPhrases() { this.wantsPhrases = true; this.sync(); }
 
   statusText() {
     const { engine, video } = this;
@@ -526,6 +531,13 @@ export class SingStage {
     this.sync();
   }
 
+  /** El botón grande. */
+  playPause() {
+    if (this.practice.on) return this.practice.playPause();
+    if (this.playing || this.engine.starting) { this.pause(); return null; }
+    return this.play();
+  }
+
   pause() {
     this.engine.pause();
     this.lane?.pause();
@@ -589,7 +601,7 @@ export class SingStage {
     this.settings.close(); void this.marker.close();
     this.rest();
     vocalCoachEngine.setTargetNote(null);
-    this.micProblem = ''; this.advice = null; this.verdict = null;
+    this.micProblem = ''; this.advice = null; this.verdict = null; this.wantsPhrases = false;
     this.unmount();
   }
 

@@ -12,7 +12,6 @@ const GREAT = { notes: .97, rhythm: .85 };
 /** Cómo se dice cada cosa según lo que se aprende. */
 const WORDS = {
   piano: { wait: 'Toca cada nota cuando llegue a la línea. La música te espera.', did: 'has tocado', lost: names => `Se te ha escapado ${names}.` },
-  voice: { wait: 'Escucha cada nota y cántala. La música te espera.', did: 'has cantado', lost: names => `Se te ha escapado ${names}.` },
   guitar: { wait: 'Pon cada acorde y dale un golpe. La música te espera.', did: 'ha sonado', lost: names => `No ha entrado ${names}.` },
 };
 const HANDS = { R: 'la mano derecha', L: 'la mano izquierda', RL: 'las dos manos' };

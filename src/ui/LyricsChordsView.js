@@ -229,6 +229,7 @@ export class LyricsChordsView extends Component {
       void Promise.all([this.backing.loadSong(song), online]).then(async () => {
         if (this.currentSong !== song) return;
         if (wantsVideo && song.karaokeVideoId) await this.sing.setBase('karaoke');
+        if (recovered?.byPhrases && this.performanceMode === 'sing') this.sing.learnByPhrases();
         // El sitio en el que se estaba solo vale para la misma base: cada una tiene sus tiempos.
         if (recovered?.karaokePositionMs > 0 && recovered.karaokeBase === this.backing.base) this.sing.seek(recovered.karaokePositionMs);
       });

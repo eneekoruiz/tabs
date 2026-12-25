@@ -18,7 +18,7 @@ export class PianoRoll {
 
   /**
    * @param {{at: number, speed: number, notes: object[], mine: Set<object>, marks: Map<number, string>, bars: number[], places: Map<number, {left, width}>}} view
-   *   `mine`, las que toca la persona; `marks`, cómo ha salido cada una: 'hit' o 'miss'; `fingers`, el dedo de cada una; `voice`, lo que se canta
+   *   `mine`, las que toca la persona; `marks`, cómo ha salido cada una: 'hit' o 'miss'; `fingers`, el dedo de cada una
    */
   draw(view) {
     this.last = view; const { ink, width, height, colors } = this; if (!width || !height) return;
@@ -44,12 +44,6 @@ export class PianoRoll {
         if (finger && tall > 32) { ink.globalAlpha *= .8; ink.fillText(finger, left + wide / 2, bottom - 5 - size * 1.25); }
       }
       ink.globalAlpha = 1;
-    }
-    if (view.voice !== undefined && view.voice !== null) {
-      // Lo que se está cantando, encima de la tecla a la que suena.
-      const low = places.get(Math.floor(view.voice)); const high = places.get(Math.ceil(view.voice)); if (!low || !high) return;
-      const middle = ({ left, width: wide }) => (left + wide / 2) * width; const part = view.voice - Math.floor(view.voice);
-      ink.beginPath(); ink.arc(middle(low) * (1 - part) + middle(high) * part, height - 12, 8, 0, Math.PI * 2); ink.fillStyle = view.isInTune ? colors.hit : colors.L; ink.fill();
     }
   }
 }

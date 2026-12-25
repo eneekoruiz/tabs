@@ -5,9 +5,8 @@ import { PIANO_LESSONS } from '../src/learn/Lessons.js';
 import { Coach, weakSpot } from '../src/learn/Coach.js';
 import { Judge } from '../src/learn/Judge.js';
 import { fromChords, fromLesson, fromMelody, fromMidi, keysFor, notesIn, readHand, voiceChord } from '../src/learn/Piece.js';
-import { SingJudge, offKey } from '../src/learn/Judge.js';
 import { fingersOf } from '../src/learn/Fingers.js';
-import { fromHarmony, fromStrums, simplify } from '../src/learn/Piece.js';
+import { fromStrums, simplify } from '../src/learn/Piece.js';
 import { buildPlayAlong } from '../src/playalong/PlayAlongModel.js';
 
 const lesson = id => fromLesson(PIANO_LESSONS.find(item => item.id === id));
@@ -166,30 +165,6 @@ test('un golpe con otro acorde es un fallo, y lo explica con sus nombres', () =>
   const judge = new Judge(notesIn(piece, exercise), exercise); const [first] = judge.steps; const other = piece.notes.find(note => note.midi !== first.notes[0].midi);
   assert.equal(judge.press(other.midi, 0).kind, 'wrong'); for (const step of judge.steps) judge.press(step.notes[0].midi, step.at);
   assert.equal(coach.explain(judge.result(), exercise), `Donde va Bb ha sonado ${other.label}.`);
-});
-
-test('la segunda voz siempre es del acorde y se mueve poco', () => {
-  const { notes, kind } = fromHarmony(SONG, MODEL); assert.equal(kind, 'voice');
-  const inside = { Bb: [10, 2, 5], Fm7: [5, 8, 0], Eb: [3, 7, 10], F: [5, 9, 0] };
-  notes.forEach((note, i) => { assert.ok(inside[note.chord].includes(note.midi % 12)); if (i) assert.ok(Math.abs(note.midi - notes[i - 1].midi) <= 5); });
-});
-
-test('cantar vale en cualquier octava, si la nota se mantiene', () => {
-  assert.ok(Math.abs(offKey(48.2, 60) - .2) < 1e-9); assert.ok(Math.abs(offKey(71.9, 60) + .1) < 1e-9);
-  const { notes } = lesson('cinco-notas'); const waits = new SingJudge(notes, { waits: true });
-  assert.equal(waits.sing(48, 0, .05).kind, 'near'); let answer; for (let i = 0; i < 8; i += 1) { answer = waits.sing(48.1, 0, .05); if (answer.kind === 'hit') break; }
-  assert.equal(answer.kind, 'hit'); assert.equal(waits.next, 1);
-  for (let i = 0; i < 20; i += 1) waits.sing(55, 0, .05);
-  assert.equal(waits.next, 1); assert.ok(waits.steps[1].wrong.length);
-});
-
-test('a ritmo, cantar entero da todas las notas, y callarse, ninguna', () => {
-  const { notes } = lesson('cinco-notas');
-  for (const isSinging of [true, false]) {
-    const judge = new SingJudge(notes, { waits: false, speed: 1 });
-    for (let at = 0; !judge.isDone; at += .03) { judge.sing(isSinging ? notes.findLast(note => note.at <= at).midi - 12 : null, at, .03); judge.advance(at); }
-    const { notes: score, rhythm } = judge.result(); assert.equal(score, isSinging ? 1 : 0); if (isSinging) assert.equal(rhythm, 1);
-  }
 });
 
 test('los dedos, como en un método', () => {

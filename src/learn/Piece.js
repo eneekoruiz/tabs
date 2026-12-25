@@ -1,7 +1,7 @@
 /**
  * @file Piece.js
  * @description Una pieza para aprender: sus notas y las frases en que se parte. Puede ser para piano (con la mano
- * que toca cada una), para cantar o para guitarra y ukelele (cada «nota» es un rasgueo). Sale de una lección, de los
+ * que toca cada una) o para guitarra y ukelele (cada «nota» es un rasgueo). Sale de una lección, de los
  * acordes de una canción, de una melodía o de un archivo. Los tiempos van en segundos a la velocidad original. Son
  * funciones puras.
  */
@@ -167,21 +167,6 @@ export function fromStrums(song, model, instrument, level = 'normal') {
   return finish({ ...frameOf(song, model, instrument, level), notes, chords, capo: fret, backing: backingOf(model), fewestBars: 2 });
 }
 
-/**
- * Una segunda voz para las canciones de las que no se conoce la melodía: notas largas, siempre del acorde que suena
- * y lo más cerca posible de la anterior.
- */
-export function fromHarmony(song, model) {
-  let last = 64; const notes = [];
-  for (const { chord, at, length } of changesOf(model)) {
-    const { pitches } = parseChord(chord); let best = null;
-    for (let midi = 57; midi <= 72; midi += 1) if (pitches.slice(0, 3).includes(midi % 12)) { const cost = Math.abs(midi - last) + Math.abs(midi - 64) * .15; if (!best || cost < best.cost) best = { midi, cost }; }
-    last = best.midi; notes.push({ at, length: length * .92, midi: last, hand: 'R', chord });
-  }
-  const frame = frameOf(song, model, 'voice', 'normal');
-  return finish({ ...frame, id: `harmony:${song.title}|${song.artist || ''}`, notes, backing: backingOf(model) });
-}
-
 /** La misma pieza con menos notas: la más aguda de la derecha y la más grave de la izquierda, sin carreras. */
 export function simplify(piece, { closest = .24 } = {}) {
   const notes = [];
@@ -196,11 +181,8 @@ export function simplify(piece, { closest = .24 } = {}) {
   return finish({ ...piece, id: `${piece.id}:easy`, level: 'easy', notes });
 }
 
-/**
- * Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en el centro del teclado.
- * @param {{kind?: 'piano'|'voice'}} [options]
- */
-export function fromMelody({ id, title, artist, notes: melody }, { kind = 'piano' } = {}) {
+/** Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en el centro del teclado. */
+export function fromMelody({ id, title, artist, notes: melody }) {
   const sung = melody.filter(note => !note.isInterlude); if (!sung.length) throw new Error('No hay notas que tocar.');
   const start = sung[0].startTime; const middle = [...sung].sort((a, b) => a.midi - b.midi)[sung.length >> 1].midi;
   const shift = 12 * Math.round((67 - middle) / 12);
@@ -211,7 +193,7 @@ export function fromMelody({ id, title, artist, notes: melody }, { kind = 'piano
     end = note.startTime + note.duration;
     return { at: (note.startTime - start - skipped) / 1000, length: note.duration / 1000, midi: note.midi + shift, hand: 'R' };
   });
-  return finish({ id: `${kind === 'voice' ? 'sung' : 'melody'}:${id}`, kind, title, artist, notes });
+  return finish({ id: `melody:${id}`, kind: 'piano', title, artist, notes });
 }
 
 /** Qué pistas son de piano y qué mano toca cada una. */

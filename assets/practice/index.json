@@ -95,8 +95,11 @@
       "notes": 218,
       "chart": "reference.txt",
       "files": {
-        "original": "original.ogg"
-      }
+        "original": "original.ogg",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-a-talk-with-george",
@@ -107,8 +110,11 @@
       "notes": 376,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-better",
@@ -119,8 +125,11 @@
       "notes": 408,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-big-bad-world-one",
@@ -131,8 +140,11 @@
       "notes": 340,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-chiron-beta-prime",
@@ -143,8 +155,11 @@
       "notes": 385,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-code-monkey",
@@ -155,8 +170,11 @@
       "notes": 436,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-creepy-doll",
@@ -167,8 +185,11 @@
       "notes": 508,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-dance-soterios-johnson-dance",
@@ -179,8 +200,11 @@
       "notes": 528,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-first-of-may",
@@ -191,8 +215,11 @@
       "notes": 587,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-flickr",
@@ -203,8 +230,11 @@
       "notes": 276,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-furry-old-lobster",
@@ -215,8 +245,11 @@
       "notes": 255,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-i-crush-everything",
@@ -227,8 +260,11 @@
       "notes": 394,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-i-feel-fantastic",
@@ -239,8 +275,11 @@
       "notes": 669,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-i-m-your-moon",
@@ -251,8 +290,11 @@
       "notes": 289,
       "chart": "reference.txt",
       "files": {
-        "original": "original.mp3"
-      }
+        "original": "original.mp3",
+        "instrumental": "instrumental.mp3"
+      },
+      "instrumentalChart": "reference.txt",
+      "voiceFreeWith": "UVR-MDX-NET-Inst_HQ_3"
     },
     {
       "id": "jonathan-coulton-ikea",

@@ -6,7 +6,6 @@
  * distingue acordes enteros con un micrófono de móvil. Lo que suena y no se esperaba solo se da por fallo cuando
  * es una nota clara y sola. Todo se analiza en el dispositivo.
  */
-import { PitchDetector } from '../../assets/vendor/pitchy/4.1.0/pitchy.js';
 import { closeMicrophone, openMicrophone, resumeAudio } from '../audio/AudioSession.js';
 
 /** Muestras que se miran cada vez: unas 170 ms, lo justo para separar las notas graves. */
@@ -213,15 +212,3 @@ export class StrumEar extends OpenEar {
 }
 /** Lo que tarda en saberse a qué acorde suena un golpe. */
 export const STRUM_DELAY = .16;
-
-/** Opciones: `onVoice(semitonos | null)`, a cada mirada. */
-export class VoiceEar extends OpenEar {
-  get window() { return 2048; }
-  begin(rate) { this.rate = rate; this.detector = PitchDetector.forFloat32Array(2048); this.detector.minVolumeDecibels = -45; this.recent = []; }
-  hear(samples) {
-    const [frequency, clarity] = this.detector.findPitch(samples, this.rate); const isVoice = clarity > .86 && frequency > 70 && frequency < 1100;
-    // La mediana de tres quita los saltos de octava sueltos.
-    this.recent.push(isVoice ? 69 + 12 * Math.log2(frequency / 440) : null); if (this.recent.length > 3) this.recent.shift();
-    const sung = this.recent.filter(value => value !== null).sort((a, b) => a - b); this.onVoice(sung.length > 1 ? sung[sung.length >> 1] : null);
-  }
-}

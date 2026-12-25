@@ -1,15 +1,16 @@
 /**
  * @file LearnStage.js
- * @description La pantalla de la clase: lo que hay que tocar o cantar, cayendo hacia el teclado o hacia el acorde, y,
+ * @description La pantalla de la clase: lo que hay que tocar, cayendo hacia el teclado o hacia el acorde, y,
  * entre ejercicio y ejercicio, lo que dice el profesor. Con él se sigue su plan; a tu aire se elige la mano, la
- * velocidad y el trozo. Sirve igual para piano, guitarra, ukelele y voz: solo cambian el oído y el instrumento.
+ * velocidad y el trozo. Sirve igual para piano, guitarra y ukelele: solo cambian el oído y el instrumento. Para la voz
+ * está la pantalla de cantar.
  */
 import { events } from '../../core/EventBus.js';
 import { midiController } from '../../audio/MidiController.js';
 import { describeMicrophoneProblem } from '../../audio/AudioSession.js';
 import { Coach, passed } from '../../learn/Coach.js';
-import { DELAY, PianoEar, STRUM_DELAY, StrumEar, VoiceEar } from '../../learn/Ear.js';
-import { Judge, offKey, SingJudge } from '../../learn/Judge.js';
+import { DELAY, PianoEar, STRUM_DELAY, StrumEar } from '../../learn/Ear.js';
+import { Judge } from '../../learn/Judge.js';
 import { fingersOf } from '../../learn/Fingers.js';
 import { keysFor, noteName, notesIn } from '../../learn/Piece.js';
 import { progressOf, saveProgress } from '../../learn/Progress.js';
@@ -30,10 +31,10 @@ const percent = value => `${Math.round(value * 100)} %`;
 export class LearnStage {
   /** @param {object} piece @param {{mode: 'coach'|'free'|'listen', input: 'touch'|'mic'|'midi', headphones?: boolean, place?: object, names?: string, onClose: Function}} options */
   constructor(piece, { mode, input, headphones = false, place = null, names = 'latin', onClose }) {
-    Object.assign(this, { piece, mode, input, headphones, place, names, onClose }); this.isVoice = piece.kind === 'voice'; this.isStrings = piece.kind === 'guitar' || piece.kind === 'ukulele';
+    Object.assign(this, { piece, mode, input, headphones, place, names, onClose }); this.isStrings = piece.kind === 'guitar' || piece.kind === 'ukulele';
     this.fingers = piece.kind === 'piano' ? new Map(piece.hands.flatMap(hand => [...fingersOf(piece.notes.filter(note => note.hand === hand), hand)])) : null; this.marks = new Map(); this.isRunning = false; this.releases = new Map();
     this.free = { hands: piece.hands.join(''), speed: 70, waits: true, phrase: 'all' };
-    const root = document.createElement('section'); root.className = 'piano-stage'; root.id = 'pianoStage'; root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', `${this.isVoice ? 'Cantar' : 'Tocar'} ${piece.title}`);
+    const root = document.createElement('section'); root.className = 'piano-stage'; root.id = 'pianoStage'; root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', `Tocar ${piece.title}`);
     root.innerHTML = `
       <header class="piano-top">
         <button type="button" class="icon-button" data-do="close" aria-label="Salir">${glyph('close', 22)}</button>
@@ -61,7 +62,7 @@ export class LearnStage {
     this.onHidden = () => { if (document.hidden && this.isRunning) this.pause(); }; document.addEventListener('visibilitychange', this.onHidden);
     this.unsubs = [events.on('midi:noteOn', ({ note, velocity }) => { if (this.input === 'midi') this.played(note, 'midi', velocity); }), events.on('midi:noteOff', ({ note }) => this.released(note))];
     const onNote = midi => this.played(midi, 'mic'); const expected = () => this.expected();
-    this.ear = this.isVoice ? new VoiceEar({ onVoice: sung => this.sang(sung) }) : this.isStrings ? new StrumEar({ expected, onNote, chords: this.strummable() }) : new PianoEar({ expected, onNote, onWrong: onNote });
+    this.ear = this.isStrings ? new StrumEar({ expected, onNote, chords: this.strummable() }) : new PianoEar({ expected, onNote, onWrong: onNote });
     // El audio y el micrófono tienen que pedirse dentro del toque que ha abierto esta pantalla.
     learnSound.wake(); this.ready = this.prepare();
     if (mode === 'coach') { const before = progressOf(piece.id) || {}; this.coach = new Coach(piece, { mastered: before.mastered, weak: before.weak, names }); this.offer(); }
@@ -162,7 +163,7 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
   preview(exercise) {
     const own = notesIn(this.piece, exercise, exercise.hands); this.mine = new Set(own); this.shown = notesIn(this.piece, exercise);
     this.marks.clear(); this.keys.show(this.isStrings ? own : keysFor(own)); this.at = exercise.from; this.title.textContent = exercise.title; this.about.textContent = this.piece.title === exercise.title ? this.piece.artist : this.piece.title; this.draw(exercise.speed);
-    this.root.classList.toggle('is-cramped', this.keys.whites.length > 0 && this.roll.width / this.keys.whites.length < 17); this.sung = null; this.showLine();
+    this.root.classList.toggle('is-cramped', this.keys.whites.length > 0 && this.roll.width / this.keys.whites.length < 17); this.showLine();
     if (this.isStrings) this.showChords(own[0]);
   }
 
@@ -185,8 +186,8 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
   async start(exercise) {
     if (!exercise || this.isStarting) return;
     this.isStarting = true; this.say(this.problem || 'Preparando los instrumentos…'); await this.ready; this.isStarting = false; if (this.isGone) return;
-    this.preview(exercise); this.setCard(''); this.judge = new (this.isVoice ? SingJudge : Judge)([...this.mine], exercise); this.isExample = false; this.run(exercise);
-    this.say(this.problem || (exercise.waits ? '' : this.isVoice ? 'Entra cuando la primera nota llegue abajo' : 'Entra cuando la primera nota llegue a la línea')); this.problem = '';
+    this.preview(exercise); this.setCard(''); this.judge = new Judge([...this.mine], exercise); this.isExample = false; this.run(exercise);
+    this.say(this.problem || (exercise.waits ? '' : 'Entra cuando la primera nota llegue a la línea')); this.problem = '';
   }
 
   /** El piano toca solo, para saber cómo suena. */
@@ -203,10 +204,10 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
     // Dos segundos largos para poner las manos; a ritmo, contando los pulsos de un compás.
     const lead = exercise.waits || this.isExample ? .9 : Math.max(1.8, Math.min(8, Math.ceil(beatsPerBar || 4)) * this.beat);
     this.at = exercise.from - lead * (exercise.waits || this.isExample ? exercise.speed : 1); this.clicked = Math.ceil((this.at - exercise.from) / this.beat - .01) - 1;
-    // Con quien canta o rasguea suena un piano de fondo, menos mientras la música espera.
+    // Con quien rasguea suena un piano de fondo, menos mientras la música espera.
     const backing = exercise.waits && !this.isExample ? [] : this.piece.backing.filter(note => note.at >= exercise.from - .01 && note.at < exercise.to - .01).map(note => ({ ...note, isBacking: true }));
     this.waiting = [...this.shown.filter(note => this.isExample || !this.mine.has(note)), ...backing].sort((a, b) => a.at - b.at); this.rushTo = null; this.idle = 0; this.endedAt = null;
-    this.ear.isDeaf = this.isExample; this.aim(); this.lineAt = -1; this.resume(); if (this.isVoice && this.judge?.waits) this.giveNote();
+    this.ear.isDeaf = this.isExample; this.aim(); this.lineAt = -1; this.resume();
   }
 
   resume() { this.setCard(''); this.isRunning = true; this.pauseButton.hidden = false; this.last = performance.now(); cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(now => this.tick(now)); this.root.focus({ preventScroll: true }); }
@@ -233,7 +234,7 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
     }
     if (judge) {
       const lost = judge.advance(this.at); lost.forEach(note => this.marks.set(note.id, 'miss')); if (!judge.waits && this.isStrings && judge.step) this.showChords(judge.step.notes[0]);
-      if (judge.waits && judge.step && this.at >= judge.step.at) { this.idle += passedSeconds; if (this.idle > HINT_AFTER) { this.idle = -1e9; const both = running.hands === 'RL'; if (this.isVoice) { this.idle = 0; this.giveNote(); this.say(`Canta ${noteName(judge.step.notes[0].midi, this.names)}`); } else if (this.isStrings) this.say(`Toca ${judge.step.notes[0].label}`); else this.say(`Toca ${judge.step.notes.filter(note => judge.step.left.has(note)).map(note => `${noteName(note.midi, this.names)}${both ? ` con la ${note.hand === 'L' ? 'izquierda' : 'derecha'}` : ''}`).join(' y ')}`); } }
+      if (judge.waits && judge.step && this.at >= judge.step.at) { this.idle += passedSeconds; if (this.idle > HINT_AFTER) { this.idle = -1e9; const both = running.hands === 'RL'; if (this.isStrings) this.say(`Toca ${judge.step.notes[0].label}`); else this.say(`Toca ${judge.step.notes.filter(note => judge.step.left.has(note)).map(note => `${noteName(note.midi, this.names)}${both ? ` con la ${note.hand === 'L' ? 'izquierda' : 'derecha'}` : ''}`).join(' y ')}`); } }
     }
     this.showLine(); this.draw(running.speed);
     const isOver = judge?.waits ? judge.isDone : this.at >= running.to && (!judge || judge.isDone || this.at > running.to + .3);
@@ -241,7 +242,7 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
     this.frame = requestAnimationFrame(time => this.tick(time));
   }
 
-  draw(speed) { this.roll.draw({ at: this.at, speed, notes: this.shown, mine: this.mine, marks: this.marks, bars: this.piece.bars.filter(bar => bar >= this.current.from - .01 && bar <= this.current.to + .01), places: this.keys.places, fingers: this.fingers, voice: this.sung, isInTune: this.isInTune }); }
+  draw(speed) { this.roll.draw({ at: this.at, speed, notes: this.shown, mine: this.mine, marks: this.marks, bars: this.piece.bars.filter(bar => bar >= this.current.from - .01 && bar <= this.current.to + .01), places: this.keys.places, fingers: this.fingers }); }
 
 
   sound(note, speed) {
@@ -260,26 +261,6 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
     const { lines } = this.piece; if (!lines.length) return;
     const at = this.isRunning ? this.at : this.current?.from || 0; const line = lines.find(({ at: from, to }) => at >= from - .4 && at < to - .4); if (line === this.line && this.isRunning) return;
     this.line = line; this.root.querySelector('.piano-line').textContent = line?.text || '';
-  }
-
-  /** Da la nota que hay que cantar. Mientras suena no se escucha, que no se oiga a sí misma. */
-  giveNote() {
-    const { step } = this.judge || {}; if (!step) return;
-    learnSound.note(step.notes[0].midi, { length: .7, velocity: 80 });
-    if (!this.isQuiet) return;
-    this.ear.isDeaf = true; clearTimeout(this.deaf); this.deaf = setTimeout(() => { if (!this.isExample) this.ear.isDeaf = false; this.heardAt = performance.now(); }, 900);
-  }
-
-  /** @param {number|null} voice lo que se oye cantar, en semitonos */
-  sang(voice) {
-    const now = performance.now(); const seconds = Math.min(.12, (now - (this.heardAt || now)) / 1000); this.heardAt = now; const { judge } = this;
-    if (!this.isRunning || !judge?.step) { this.sung = null; return; }
-    const answer = judge.sing(voice, this.at - .06 * this.running.speed, seconds); const target = (answer.note || judge.step.notes[0]).midi;
-    this.sung = voice === null ? null : target + offKey(voice, target); this.isInTune = answer.by !== undefined && Math.abs(answer.by) < .65;
-    if (answer.kind === 'hit') { this.marks.set(answer.note.id, 'hit'); this.idle = 0; this.away = 0; this.say(''); if (judge.waits) { this.keys.flash(answer.note.midi, 'hit'); this.rushTo = Math.max(this.at, answer.note.at); this.aim(); if (judge.step && judge.step.notes[0].midi !== answer.note.midi) this.giveNote(); } return; }
-    if (answer.kind === 'silence') return;
-    this.idle = Math.min(this.idle, 2); this.away = this.isInTune ? 0 : (this.away || 0) + seconds;
-    if (this.away > .5) this.say(answer.by < 0 ? 'Más agudo' : 'Más grave'); else if (this.isInTune && judge.waits) this.say('Ahí: mantenla');
   }
 
   /** Un golpe dado en la pantalla: vale por el acorde que toca. */
@@ -307,7 +288,6 @@ ${this.phraseChooser('pianoPhrase', free.phrase, 'Qué trozo', '<option value="a
     const { judge } = this; const { step } = judge;
     // Antes de la primera nota se puede probar el instrumento sin que cuente.
     if (!judge.waits && heardAt < this.running.from - .3 * this.running.speed) return;
-    if (this.isVoice) return;
     const answer = judge.press(midi, heardAt, { anyOctave: from !== 'touch' && !this.isStrings });
     if (answer.kind === 'hit') {
       this.marks.set(answer.note.id, 'hit'); this.keys.flash(answer.note.midi, 'hit'); this.idle = 0; if (judge.waits) this.say('');

@@ -2,7 +2,7 @@
  * @file LearnTool.js
  * @description Aprender: qué pieza, con qué instrumento y con qué dificultad. De cualquier canción sale una clase de
  * piano, de guitarra, de ukelele y de canto; además hay lecciones de piano y se pueden abrir archivos propios. Al
- * elegir una se abre su ficha y, desde ella, la pantalla de la clase.
+ * elegir una se abre su ficha y, desde ella, la pantalla de la clase. Cantar se aprende en la pantalla de cantar.
  */
 import { songs } from '../../data/SongSearch.js';
 import { findPublicVocalReferences, loadPublicVocalReference } from '../../data/PublicVocalReferences.js';
@@ -11,13 +11,14 @@ import { parseVocalReference } from '../../audio/VocalReference.js';
 import { readMidi } from '../../audio/midi/MidiFile.js';
 import { measuredModel } from '../../playalong/SongTiming.js';
 import { LEVELS, PIANO_LESSONS } from '../../learn/Lessons.js';
-import { fromChords, fromHarmony, fromLesson, fromMelody, fromMidi, fromStrums, simplify } from '../../learn/Piece.js';
+import { fromChords, fromLesson, fromMelody, fromMidi, fromStrums, simplify } from '../../learn/Piece.js';
 import { progressOf, recentPieces } from '../../learn/Progress.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { segmented, toggleRow } from '../Controls.js';
 import { glyph } from '../Glyphs.js';
 import { openSong, songAndPage } from '../OpenSong.js';
 import { LearnStage } from '../learn/LearnStage.js';
+import { sungId } from '../lyrics/PhrasePractice.js';
 
 const INPUT_KEY = 'piano_input'; const HEADPHONES_KEY = 'learn_headphones'; const WITH_KEY = 'learn_with'; const TYPING_MS = 120;
 const FILES = '.mid,.midi,.kar,.xml,.musicxml,.mxl,.gp,.gp3,.gp4,.gp5,.gpx';
@@ -26,11 +27,11 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 
 const WITH = [['piano', 'Piano'], ['guitar', 'Guitarra'], ['ukulele', 'Ukelele'], ['voice', 'Cantar']];
 const ICONS = { piano: 'keyboard', guitar: 'chord', ukulele: 'chord', voice: 'voice' };
-const LEVEL_NAMES = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil', melody: 'Melodía', harmony: 'Segunda voz' };
+const LEVEL_NAMES = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil', melody: 'Melodía' };
 const ABOUT = {
   piano: { easy: 'Una mano y acordes de tres notas.', normal: 'El bajo con la izquierda y los acordes con la derecha.', hard: 'La izquierda en arpegio y la derecha con ritmo.', melody: 'Lo que canta la voz, nota a nota.' },
   strings: { easy: 'Acordes sencillos, un golpe por compás.', normal: 'Los acordes de la canción, con sus cambios.', hard: 'Con el rasgueo entero.' },
-  voice: { easy: 'La melodía sin las notas de paso.', normal: 'La melodía, nota a nota.', harmony: 'Notas largas que encajan con los acordes, para cantar por debajo.' },
+  voice: { melody: 'Suena una frase, la cantas y te digo cómo ha ido: si vas alto, bajo o tarde. Luego, la siguiente.', chords: 'La melodía de esta canción no la tenemos escrita. La banda toca cada frase, la cantas encima y te digo si encaja con los acordes.' },
 };
 const MIC = { piano: 'Mi piano', guitar: 'Mi guitarra', ukulele: 'Mi ukelele' };
 const NOTES = { touch: 'Para probar vale, pero con el instrumento se aprende de verdad.', mic: 'Pon el móvil cerca del instrumento. Lo que oye se analiza aquí y no se envía a ningún sitio.', midi: 'Con el teclado enchufado por USB. Es la forma más precisa.' };
@@ -87,7 +88,7 @@ export class LearnTool {
     if (song) { const { id, title, artist = '' } = this.found[song]; this.go({ song: { id, title, artist } }); }
     if ('file' in button.dataset) this.host.querySelector('#pianoFile').click();
     if (button.id === 'learnHeadphones') { this.headphones = !this.headphones; button.setAttribute('aria-checked', String(this.headphones)); write(HEADPHONES_KEY, this.headphones); }
-    if (button.id === 'btnSingWhole') void openSong({ ...this.place.song, recovery: { performanceMode: 'sing' } });
+    if (button.dataset.sing) void openSong({ ...this.place.song, recovery: { performanceMode: 'sing', byPhrases: button.dataset.sing === 'phrases' } });
     if (mode) this.play(mode);
   }
 
@@ -144,12 +145,11 @@ export class LearnTool {
     const ways = {
       ...(model || melody ? { piano: [...(model ? ['easy', 'normal', 'hard'] : []), ...(melody ? ['melody'] : [])] } : {}),
       ...(model ? { guitar: ['easy', 'normal', 'hard'], ukulele: ['easy', 'normal', 'hard'] } : {}),
-      ...(model || melody ? { voice: [...(melody ? ['easy', 'normal'] : []), ...(model ? ['harmony'] : [])] } : {}),
+      ...(model || melody ? { voice: [] } : {}),
     };
     return {
       ways, hasMelody: Boolean(melody), isSong: true,
       make: (instrument, level) => {
-        if (instrument === 'voice') { if (level === 'harmony') return fromHarmony(song, model); const sung = fromMelody(melody, { kind: 'voice' }); return level === 'easy' ? simplify(sung, { closest: .4 }) : sung; }
         if (instrument === 'piano') return level === 'melody' ? fromMelody(melody) : fromChords(song, model, level);
         return fromStrums(song, model, instrument, level);
       },
@@ -158,31 +158,49 @@ export class LearnTool {
 
   /** Prepara la pieza de lo que se ha elegido y pinta su ficha. */
   choose() {
+    if (this.with === 'voice') { this.showVoice(); return; }
     const levels = this.source.ways[this.with]; const level = levels.includes(this.level) ? this.level : levels.includes('normal') ? 'normal' : levels[0]; const key = `${this.with}:${level}`;
     if (!this.made.has(key)) this.made.set(key, this.source.make(this.with, level));
     const focused = document.activeElement?.name; this.showPiece(this.made.get(key), level);
     if (focused) this.host.querySelector(`input[name="${CSS.escape(focused)}"]:checked`)?.focus({ preventScroll: true });
   }
 
+  /** Con qué se aprende: lo que permite cada canción. */
+  get instruments() { return WITH.filter(([id]) => this.source.ways[id]); }
+
+  /** Cantar se aprende en la misma pantalla en que se canta. */
+  showVoice() {
+    const { title, artist = '' } = this.place.song; const saved = progressOf(sungId({ title, artist })); const focused = document.activeElement?.name;
+    this.host.innerHTML = `
+      <div class="piano-piece">
+        <h2>${escapeHTML(title)}</h2><p>${escapeHTML(artist)}</p>
+        ${saved?.total ? `<p class="piano-saved">Te sabes ${saved.done} de ${saved.total} frases</p>` : ''}
+        ${this.instruments.length > 1 ? segmented('learnWith', 'Con qué', this.instruments, this.with) : ''}
+        <p class="field-note">${ABOUT.voice[this.source.hasMelody ? 'melody' : 'chords']}</p>
+        <button type="button" class="tc-button is-primary piano-learn" data-sing="phrases">${saved?.done && saved.done < saved.total ? 'Seguir frase a frase' : 'Aprenderla frase a frase'}</button>
+        <div class="piano-buttons"><button type="button" class="tc-button" data-sing="whole">Cantarla entera</button></div>
+      </div>`;
+    if (focused) this.host.querySelector(`input[name="${CSS.escape(focused)}"]:checked`)?.focus({ preventScroll: true });
+  }
+
   showPiece(piece, level) {
-    this.piece = piece; this.shownLevel = level; const { ways, isSong, hasMelody } = this.source; const instruments = WITH.filter(([id]) => ways[id]); const levels = ways[this.with];
-    const saved = progressOf(piece.id); const seconds = String(Math.round(piece.length % 60)).padStart(2, '0'); const isStrings = this.with === 'guitar' || this.with === 'ukulele'; const isVoice = this.with === 'voice';
+    this.piece = piece; this.shownLevel = level; const { ways, isSong } = this.source; const { instruments } = this; const levels = ways[this.with];
+    const saved = progressOf(piece.id); const seconds = String(Math.round(piece.length % 60)).padStart(2, '0'); const isStrings = this.with === 'guitar' || this.with === 'ukulele';
     const facts = [`${piece.phrases.length} ${piece.phrases.length === 1 ? 'frase' : 'frases'}`, `${Math.floor(piece.length / 60)}:${seconds}`, piece.capo ? `cejilla en el ${piece.capo}` : ''];
-    const inputs = isVoice ? [] : [['mic', MIC[this.with], `${MIC[this.with]}, por el micrófono`], ...(navigator.requestMIDIAccess && !isStrings ? [['midi', 'Teclado USB', 'Teclado MIDI']] : []), ['touch', isStrings ? 'Tocando aquí' : 'La pantalla']];
-    this.chosen = isVoice ? 'mic' : inputs.some(([id]) => id === this.input) ? this.input : 'mic';
+    const inputs = [['mic', MIC[this.with], `${MIC[this.with]}, por el micrófono`], ...(navigator.requestMIDIAccess && !isStrings ? [['midi', 'Teclado USB', 'Teclado MIDI']] : []), ['touch', isStrings ? 'Tocando aquí' : 'La pantalla']];
+    this.chosen = inputs.some(([id]) => id === this.input) ? this.input : 'mic';
     const chords = piece.chords?.slice(0, 8).map(({ shape }) => shape).join(' · ');
     this.host.innerHTML = `
       <div class="piano-piece">
         <h2>${escapeHTML(piece.title)}</h2><p>${escapeHTML([piece.artist, ...facts].filter(Boolean).join(' · '))}</p>
         ${saved?.total ? `<p class="piano-saved">Te sabes ${saved.done} de ${saved.total} frases</p>` : ''}
         ${instruments.length > 1 ? segmented('learnWith', 'Con qué', instruments, this.with) : ''}
-        ${levels.length > 1 ? segmented('learnLevel', isVoice ? 'Qué cantas' : 'Dificultad', levels.map(id => [id, isVoice && id !== 'harmony' ? (id === 'easy' ? 'Fácil' : 'Melodía') : LEVEL_NAMES[id]]), level) : ''}
-        ${isSong ? `<p class="field-note">${isVoice && !hasMelody ? 'La melodía de esta canción no la tenemos escrita. Aprendes una segunda voz: ' : ''}${isVoice && !hasMelody ? ABOUT.voice.harmony.charAt(0).toLowerCase() + ABOUT.voice.harmony.slice(1) : ABOUT[isStrings ? 'strings' : this.with][level]}${chords ? ` ${escapeHTML(chords)}${piece.chords.length > 8 ? '…' : ''}` : ''}</p>` : ''}
-        ${inputs.length ? `${segmented('pianoInput', 'Dónde tocas', inputs, this.chosen)}<p class="field-note" id="pianoInputNote">${NOTES[this.chosen]}</p>` : ''}
+        ${levels.length > 1 ? segmented('learnLevel', 'Dificultad', levels.map(id => [id, LEVEL_NAMES[id]]), level) : ''}
+        ${isSong ? `<p class="field-note">${ABOUT[isStrings ? 'strings' : this.with][level]}${chords ? ` ${escapeHTML(chords)}${piece.chords.length > 8 ? '…' : ''}` : ''}</p>` : ''}
+        ${segmented('pianoInput', 'Dónde tocas', inputs, this.chosen)}<p class="field-note" id="pianoInputNote">${NOTES[this.chosen]}</p>
         ${this.chosen === 'mic' && (isSong || piece.hands.length > 1) ? toggleRow('learnHeadphones', 'Llevo auriculares', 'Así suena el acompañamiento sin que el micrófono lo oiga', this.headphones) : ''}
         <button type="button" class="tc-button is-primary piano-learn" data-mode="coach">${saved?.done ? 'Seguir con el profesor' : 'Aprenderla con el profesor'}</button>
-        <div class="piano-buttons"><button type="button" class="tc-button" data-mode="free">${isVoice ? 'Cantar' : 'Tocar'} a mi aire</button><button type="button" class="tc-button" data-mode="listen">Escucharla</button></div>
-        ${isVoice && isSong ? '<button type="button" class="piano-skip" id="btnSingWhole">Cantarla entera con la banda</button>' : ''}
+        <div class="piano-buttons"><button type="button" class="tc-button" data-mode="free">Tocar a mi aire</button><button type="button" class="tc-button" data-mode="listen">Escucharla</button></div>
       </div>`;
   }
 
