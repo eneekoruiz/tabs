@@ -13,6 +13,8 @@ export const SPEEDS = { min: .25, max: 1.5, step: .05 };
 const untitled = ({ NotationElement }) => ({ elements: new Map([[NotationElement.ScoreTitle, false], [NotationElement.ScoreArtist, false]]) });
 /** Los colores del tema de la app con los que se dibuja la partitura. */
 const INKS = { mainGlyphColor: '--tc-ink', secondaryGlyphColor: '--tc-ink-3', scoreInfoColor: '--tc-ink', barSeparatorColor: '--tc-ink-3', staffLineColor: '--tc-ink-3', barNumberColor: '--tc-pencil' };
+/** En las que escribe la app sobran los matices, el nombre de la pista y el tempo, que ya está abajo: así caben más compases por línea. */
+const extras = ({ NotationElement }) => [NotationElement.EffectDynamics, NotationElement.EffectTempo, NotationElement.TrackNames];
 const between = (low, value, high) => Math.max(low, Math.min(high, value));
 /** Avisos de alphaTab cuando la partitura no está a la vista: es lo normal al volver a la letra. */
 const HARMLESS = /AlphaTab (?:skipped rendering because of width=0|container was invisible while autosizing)/;
@@ -85,13 +87,23 @@ export class ScoreEngine {
   get isReady() { return Boolean(this.score && this.api?.isReadyForPlayback); }
 
   /** Dibuja una partitura; si mientras se lee se pide otra, gana la última. */
-  async open(data) {
+  /** @param {{track?: number, isWritten?: boolean}} [options] `isWritten`: la ha escrito la app */
+  async open(data, { track, isWritten = false } = {}) {
     const turn = ++this.turn;
     this.close();
     const alphaTab = await loadAlphaTab();
     this.api ||= this.start(alphaTab);
+    this.isWritten = isWritten; this.track = track ?? 0; this.fit(alphaTab);
     const score = await readScore(data, this.api.settings);
-    return turn === this.turn ? this.show(score) : null;
+    return turn === this.turn ? this.show(score, track) : null;
+  }
+
+  /** Cuánto se aprieta la música en la línea. */
+  fit(alphaTab) {
+    const { settings } = this.api; const narrow = (this.container.clientWidth || innerWidth) < 600; const { isWritten } = this;
+    settings.display.scale = narrow ? (isWritten ? .72 : .8) : 1; settings.display.stretchForce = isWritten && this.track ? .7 : 1; // la primera lleva la letra, que necesita su sitio
+    for (const element of extras(alphaTab)) if (isWritten) settings.notation.elements.set(element, false); else settings.notation.elements.delete(element);
+    this.api.updateSettings();
   }
 
   /** Los colores de ahora. */
@@ -107,11 +119,11 @@ export class ScoreEngine {
     this.api.settings.fillFromJson({ display: { resources: inks } }); this.api.updateSettings(); this.api.render();
   }
 
-  show(score) {
+  show(score, track = null) {
     this.score = score;
     this.tracks = score.tracks.map((track, index) => ({ index, name: track.name?.trim() || `Pista ${index + 1}`, isTab: track.staves.some(staff => staff.isStringed && !staff.isPercussion), volume: 1, isMuted: false, isSolo: false }));
     // La que se abre es la primera con tablatura, no la voz ni la batería.
-    this.track = Math.max(0, this.tracks.findIndex(track => track.isTab));
+    this.track = track ?? Math.max(0, this.tracks.findIndex(({ isTab }) => isTab));
     this.api.customScrollHandler = STILL;
     this.api.renderScore(score, [this.track]);
     events.emit('score:loaded', { score, tracks: this.tracks });
@@ -131,7 +143,7 @@ export class ScoreEngine {
     this.drawnWith = this.inks();
     const api = new alphaTab.AlphaTabApi(this.container, {
       core: { fontDirectory: `${HOME}font/`, logLevel: alphaTab.LogLevel.Warning, includeNoteBounds: true },
-      display: { layoutMode: alphaTab.LayoutMode.Page, staveProfile: alphaTab.StaveProfile.Default, scale: narrow ? .82 : 1, resources: this.drawnWith },
+      display: { layoutMode: alphaTab.LayoutMode.Page, staveProfile: alphaTab.StaveProfile.Default, scale: narrow ? .8 : 1, resources: this.drawnWith },
       notation: untitled(alphaTab),
       player: { enablePlayer: true, soundFont: `${HOME}soundfont/sonivox.sf2`, scrollElement: this.scroller, scrollMode: alphaTab.ScrollMode.Continuous, scrollOffsetY: -90 },
     });
@@ -233,7 +245,7 @@ export class ScoreEngine {
   /** Cambia la pista que se ve; suenan todas las que no estén en silencio. */
   setTrack(index) {
     if (!this.tracks[index]) return;
-    this.track = index;
+    this.track = index; if (this.isWritten) this.fit(globalThis.alphaTab);
     this.api.renderTracks([this.score.tracks[index]]);
   }
 
@@ -270,8 +282,8 @@ export class ScoreEngine {
     document.body.append(page);
     const api = new AlphaTabApi(page.lastElementChild, {
       core: { fontDirectory: `${HOME}font/`, logLevel: LogLevel.Warning, enableLazyLoading: false },
-      display: { layoutMode: LayoutMode.Page, scale: .8, stretchForce: .8, resources: Object.fromEntries(Object.keys(INKS).map(part => [part, '#000000'])) },
-      notation: untitled(globalThis.alphaTab),
+      display: { layoutMode: LayoutMode.Page, scale: .8, stretchForce: this.isWritten ? .65 : .8, resources: Object.fromEntries(Object.keys(INKS).map(part => [part, '#000000'])) },
+      notation: { elements: new Map([...untitled(globalThis.alphaTab).elements, ...(this.isWritten ? extras(globalThis.alphaTab).map(element => [element, false]) : [])]) },
       player: { enablePlayer: false },
     });
     const drop = () => { api.destroy(); page.remove(); };

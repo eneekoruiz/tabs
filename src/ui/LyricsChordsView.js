@@ -329,7 +329,10 @@ export class LyricsChordsView extends Component {
   }
 
   /** Lo que se ve es la partitura y no la letra. */
-  get showsScore() { return this.viewMode === 'score' && this.performanceMode === 'play' && Boolean(this.currentSong?.data); }
+  get showsScore() { return this.viewMode === 'score' && this.performanceMode === 'play' && this.hasScore; }
+
+  /** La suya, si se ha añadido de un archivo; si no, la que la app escribe con sus acordes y su melodía. */
+  get hasScore() { return Boolean(this.currentSong?.data) || hasPlayableChords(this.currentSong); }
 
   /** Una partitura se abre como partitura, salvo que la última vez se dejara en la letra. */
   firstView(song, recovered) {
@@ -572,7 +575,7 @@ export class LyricsChordsView extends Component {
   }
 
   setViewMode(mode) {
-    if (mode === 'score' && !this.currentSong?.data) return;
+    if (mode === 'score' && !this.hasScore) return;
     this.viewMode = mode;
     this.queuePracticeAutosave();
     if (mode === 'score') { this.autoScroller.stop(); this.songMetronome.stop(); }
@@ -690,7 +693,7 @@ export class LyricsChordsView extends Component {
     const { currentSong: song } = this;
     const options = [
       { on: hasText, mode: 'play', id: 'btnModePlay', text: song?.data ? 'Letra' : 'Tocar', isHere: !singing && !scoring },
-      { on: Boolean(song?.data), mode: 'score', id: 'btnToggleScoreView', text: 'Partitura', isHere: scoring },
+      { on: this.hasScore, mode: 'score', id: 'btnToggleScoreView', text: 'Partitura', isHere: scoring },
       { on: hasText, mode: 'sing', id: 'btnModeSing', text: 'Cantar', isHere: singing },
       { on: hasText, mode: 'learn', id: 'btnLearnSong', text: 'Aprender', label: 'Aprender esta canción con un profesor' },
       { on: hasPlayableChords(song), mode: 'along', id: 'btnOpenPlayAlong', text: 'Play Along', label: 'Play Along: sigue los acordes y el rasgueo con la banda' },

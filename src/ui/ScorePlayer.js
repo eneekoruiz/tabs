@@ -6,6 +6,8 @@
 import { events } from '../core/EventBus.js';
 import { scoreEngine, SPEEDS } from '../score/ScoreEngine.js';
 import { smartLooperEngine } from '../audio/SmartLooperEngine.js';
+import { findMelody } from '../data/PublicVocalReferences.js';
+import { writeSongScore } from '../score/SongScore.js';
 import { saveFile } from '../utils/saveFile.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { segmented, slider, stepper, toggleRow } from './Controls.js';
@@ -66,7 +68,11 @@ export class ScorePlayer {
     this.engine.place(paper, document.getElementById('score-viewport'));
     this.say('Abriendo la partitura…');
     try {
-      await this.engine.open(song.data);
+      // Sin archivo, la escribe la app con los acordes de la canción y, si la hay, su melodía.
+      const written = song.data ? null : writeSongScore(song, { melody: song.vocalMelody?.length ? song.vocalMelody : (await findMelody(song).catch(() => null))?.notes });
+      if (!song.data && !written) throw new Error('Sin acordes no hay partitura.');
+      if (this.song !== song) return;
+      this.written = written; await this.engine.open(song.data || written.tex, written ? { track: 0, isWritten: true } : undefined);
       if (this.song === song && !this.engine.isReady) this.say('Preparando el sonido…');
     } catch (error) {
       console.warn('[ScorePlayer]', error);
@@ -161,7 +167,7 @@ export class ScorePlayer {
 
   openTracks() {
     const { engine } = this;
-    const { body } = this.openSheet({ id: 'scoreTracksSheet', className: 'score-tracks', title: 'Pistas', subtitle: 'Elige cuál se ve y cuáles se oyen', returnFocus: () => this.$('#btnScoreTracks') });
+    const { body } = this.openSheet({ id: 'scoreTracksSheet', className: 'score-tracks', title: 'Pistas', subtitle: this.written ? `Elige cuál se ve y cuáles se oyen. ${this.written.hasMelody ? 'La melodía la ha escrito la comunidad; el piano y la guitarra son un arreglo de la app.' : 'Es un arreglo de la app con los acordes de la canción.'}` : 'Elige cuál se ve y cuáles se oyen', returnFocus: () => this.$('#btnScoreTracks') });
     body.innerHTML = engine.tracks.map(({ index, name, volume }) => `
       <fieldset class="score-track" data-track="${index}">
         <legend class="sr-only">${escapeHTML(name)}</legend>

@@ -85,6 +85,9 @@
 .song-modes [aria-current] { background: var(--tc-ink); color: var(--tc-card); }
 .song-modes button:focus-visible { outline: 2px solid var(--tc-blue); outline-offset: -4px; }
 @media (hover: hover) { .song-modes button:not([aria-current]):hover { background: var(--tc-paper-2); } }
+/* Con cinco, la letra baja un punto antes que tocar los bordes. */
+@media (max-width: 479px) { .song-modes:has(> :nth-child(5)) button { padding: 0 3px; font-size: .84rem; letter-spacing: -.01em; } }
+@media (max-width: 374px) { .song-modes:has(> :nth-child(5)) button { font-size: .75rem; } }
 @media (max-width: 359px) { .song-modes button { padding: 0 4px; font-size: .84rem; } }
 
 /* ---------- Acordes de la canción ---------- */

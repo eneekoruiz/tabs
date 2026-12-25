@@ -58,7 +58,7 @@ body:has(.shows-score.active-view) { --toast-bottom: 124px; }
   max-width: 1100px;
   min-height: 0;
   margin: 0 auto;
-  padding: 4px 12px 48px;
+  padding: 0 0 48px;
   overflow: visible;
   border: 0;
   border-radius: 0;
@@ -78,7 +78,8 @@ body:has(.shows-score.active-view) { --toast-bottom: 124px; }
 .score-player { width: 100%; max-width: 760px; margin: 0 auto; padding: 2px 20px calc(8px + var(--safe-bottom)); }
 #scorePlayer { flex: none; border-top: 1.5px solid var(--tc-ink); background: var(--tc-card); color: var(--tc-ink); }
 .score-status { padding-top: 8px; color: var(--tc-ink-2); font-size: .9rem; line-height: 1.35; text-align: center; }
-.sing-time.score-time { grid-template-columns: 6.4em minmax(0, 1fr) 3.4em; font-size: .88rem; }
+.sing-time.score-time { grid-template-columns: auto minmax(0, 1fr) auto; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.score-time :is(output, span) { white-space: nowrap; }
 .score-time output { color: var(--tc-ink); font-weight: 600; }
 
 /* ---------- Sus ventanas ---------- */
