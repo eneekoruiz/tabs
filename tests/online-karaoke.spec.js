@@ -79,7 +79,7 @@ test('provider playback errors produce an actionable message and the player is d
   await openOnline(page);
   await expect(page.locator('#onlineKaraokeStatus')).toContainText('código 101');
   await expect(page.locator('#singSetup').getByRole('link', { name: 'Abrir en YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=I5mHTcJ5GfY');
-  await page.locator('#btnPlaySingToggle').click();
+  await page.locator('#btnModeSing').click();
   await expect(page.locator('#onlineKaraokeIframe')).toHaveCount(0);
   expect(await page.evaluate(() => window.__providerDestroyed)).toBe(1);
 });
@@ -103,7 +103,7 @@ test('recorded human voice gives free pitch while online karaoke does not invent
     expect(evidence.reference).toBe(false); expect(evidence.target).toBeNull(); expect(evidence.testing).toBe(false);
     await expect(page.locator('#singNote')).toHaveText(/^[A-G]|^(Do|Re|Mi|Fa|Sol|La|Si)/);
     await expect(page.locator('#singLane')).toBeHidden();
-    await page.locator('#btnPlaySingToggle').click();
+    await page.locator('#btnModeSing').click();
     expect(await page.evaluate(async()=>{const {vocalCoachEngine:e}=await import('/src/audio/VocalCoachEngine.js');return e.isRunning;})).toBe(false);
     await expect(page.locator('#onlineKaraokeIframe')).toHaveCount(0);
     await info.attach('real-voice-online.json',{body:JSON.stringify(evidence),contentType:'application/json'});

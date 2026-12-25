@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { choose, openSinging, openSingMusic, openSingSettings, openSongOptions, pauseSinging, playSinging, seekKaraoke, useBand } from './helpers/journeys.js';
+import { choose, openSinging, openSingLyrics, openSingMusic, openSingSettings, openSongOptions, pauseSinging, playSinging, seekKaraoke, useBand } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120000);
@@ -34,17 +34,17 @@ test('karaoke: real audio clock, LRC import, tempo, seek, pause and persisted re
   await page.locator('#karaokeBackingFile').setInputFiles({ name: 'ensayo.wav', mimeType: 'audio/wav', buffer: silentWav() });
   await expect(page.locator('#singBaseStatus')).toContainText('ensayo.wav');
   await expect(page.locator('input[name="singBase"][value="karaoke"]')).toBeChecked();
-  await openSingMusic(page);
+  await openSingLyrics(page);
   await expect(page.locator('#karaokeTimingNote')).toContainText('avanza por cálculo');
   await expect(page.locator('#karaokeTimingNote')).toContainText('no se puntúa');
-  await page.locator('#btnCloseSingMusic').click();
+  await page.locator('#btnCloseSingSettings').click();
   await page.locator('#karaokeLyricsFile').setInputFiles({ name: 'ensayo.lrc', mimeType: 'text/plain', buffer: Buffer.from('[00:01.25]Primera frase\n[00:04.00]Segunda frase\n[00:09.50]Final') });
   await expect(page.locator('.sing-line').first()).toHaveText('Primera frase');
-  await openSingMusic(page);
+  await openSingLyrics(page);
   await expect(page.locator('#karaokeTimingNote')).toContainText('lleva sus tiempos');
   for (let i = 0; i < 5; i += 1) await page.locator('#btnLyricsLater').click();
   await expect(page.locator('#karaokeOffset')).toHaveText('0,5 s');
-  await page.locator('#btnCloseSingMusic').click();
+  await page.locator('#btnCloseSingSettings').click();
   await openSingSettings(page);
   for (let i = 0; i < 10; i += 1) await page.locator('#btnSingSlower').click();
   await expect(page.locator('#lblSingSpeed')).toHaveText('50 %');
@@ -75,12 +75,12 @@ test('karaoke: real audio clock, LRC import, tempo, seek, pause and persisted re
   await openSinging(page);
   await expect(page.locator('#singBaseStatus')).toContainText('ensayo.wav');
   await expect(page.locator('.sing-line').first()).toHaveText('Primera frase');
-  await openSingSettings(page);
+  await openSingMusic(page);
   await expect(page.locator('#lblSingSpeed')).toHaveText('50 %');
   await page.locator('#btnCloseSingSettings').click();
-  await openSingMusic(page);
+  await openSingLyrics(page);
   await expect(page.locator('#karaokeOffset')).toHaveText('0,5 s');
-  await page.locator('#btnCloseSingMusic').click();
+  await page.locator('#btnCloseSingSettings').click();
   await seekKaraoke(page, 5);
   // Sin haber cantado no hay nada que resumir.
   await expect(page.locator('#btnFinishVocalSession')).toBeHidden();
@@ -150,7 +150,7 @@ test('the band follows the key, a recording keeps its own, and the practice sess
     window.playedShifts = [];
     voices.play = (event, when, beat, shift) => { if (event.p === undefined) window.playedShifts.push(shift); return play(event, when, beat, shift); };
   });
-  await openSingSettings(page);
+  await openSingMusic(page);
   await page.locator('#btnSingKeyUp').click();
   await page.locator('#btnSingKeyUp').press('Enter');
   await expect(page.locator('[data-hint="key"]')).toHaveText('+2 semitonos');

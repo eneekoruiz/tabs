@@ -100,7 +100,7 @@ export async function openTool(page, name) {
  */
 export async function openSinging(page) {
   await page.route('https://lrclib.net/**', route => route.abort());
-  await page.locator('#btnPlaySingToggle').click();
+  await page.locator('#btnModeSing').click();
   await expect(page.locator('#singStageWorkspace')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__ACTIVE_LYRICS_VIEW__?.backing.loading)).toBe(false);
 }
@@ -122,16 +122,16 @@ export async function pauseSinging(page) {
   await expect(page.locator('#btnSingPlayPause')).toHaveAttribute('data-state', 'paused');
 }
 
-export async function openSingSettings(page) {
+export async function openSingSettings(page, panel = 'voice') {
   await page.locator('#btnSingSettings').click();
-  await expect(page.getByRole('dialog', { name: 'Ajustes de canto' })).toBeVisible();
+  await expect(page.locator('#singSettings')).toBeVisible();
+  await choose(page, 'singPanel', panel);
 }
 
 /** Lo que suena: la banda o la grabación, según la base elegida. */
-export async function openSingMusic(page) {
-  await page.locator('#btnSingMusic').click();
-  await expect(page.locator('#singMusic')).toBeVisible();
-}
+export const openSingMusic = page => openSingSettings(page, 'music');
+/** De dónde salen la letra y las notas, y sus tiempos. */
+export const openSingLyrics = page => openSingSettings(page, 'lyrics');
 
 export async function seekKaraoke(page, seconds) {
   const range = page.locator('#karaokeSeek');

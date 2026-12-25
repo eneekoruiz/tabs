@@ -44,6 +44,11 @@ Ver el apartado «Pendiente» al final; se actualiza en cada subida.
 - `tests/helpers/singer.js` (`installSinger`) simula a alguien cantando la nota correcta, también en WebKit.
 - Prueba siempre en **WebKit a 393×793**, no solo en Chromium con el navegador limpio: así se escapó el fallo.
 
+## Qué está comprobado y qué no
+
+- Comprobado: todas las unitarias; compilación y archivos sin conexión; en WebKit, el detector de solapes sin avisos a 375×667, 393×793, 430×932, 793×393 y 820×1180 en portada, listas, ajustes, canción, partitura, cantar, por frases, aprender y clase de piano (tema claro).
+- Sin comprobar: la suite e2e entera, Firefox, el tema oscuro con el detector, escritorio en WebKit, y **nada en un iPhone de verdad**. A 320×568 el detector avisa en cantar; en la captura no se ve solape, pero la pantalla queda muy justa.
+
 ## Trampas
 
 - No subir letras, melodías ni grabaciones comerciales nuevas al repositorio.
@@ -53,8 +58,8 @@ Ver el apartado «Pendiente» al final; se actualiza en cada subida.
 
 ## Pendiente
 
-- [ ] Terminar de comprobar «Para cantar › Mías» (quitar la voz a varios archivos propios a la vez): `src/ui/songs/KaraokeList.js`, `src/data/AudioTags.js`, `src/audio/voice/VoiceJobs.js`.
-- [ ] Pruebas e2e antiguas que usan identificadores que ya no existen: `app.spec.js`, `iron-man`, `neural-dsp-looper`, `offline-app`, `progressive-workspace`, `smart-band-arcade`, `tool-lifecycle`, `tools-accessibility`, `studio-experience`, `voice-removal`, `catalog-audit`, `helpers/journeys.js`. Cambios: `#btnPlaySingToggle` y `.btn-mode-toggle` → `#btnModePlay`, `#btnModeSing`, `#btnToggleScoreView` dentro de `nav.song-modes`; `#singMusic` y `#btnCloseSingMusic` → `#singSettings` y `#btnCloseSingSettings` (pestañas Música, Letra y notas, Micrófono); las páginas de herramientas se cierran con `[data-back]` y las hojas con `.tc-sheet-close`.
+- [ ] Quedan 7 canciones libres sin versión sin voz: jonathan-coulton-when-you-go, joshua-morin-on-the-run, shearer-consequence-of-dawn, shearer-in-my-hand, steven-dunston-northern-star, systemabsturz-verdachtig, the-wasteland-wailers-dare-master. Se hacen con `scripts/separate-voice-batch.py` (modelo UVR-MDX-NET-Inst_HQ_3 en ONNX, unos 3 min cada una sin GPU; las rutas del guion apuntan a `/tmp/sep`) y se añaden con `node scripts/add-voice-free.mjs <carpeta>`.
+- [ ] **Lo primero:** pasar `npx playwright test` entera. No se ha terminado de pasar con estos cambios: de 112 pruebas elegidas se ejecutaron las 20 primeras, sin fallos, y se paró. Los recorridos (`tests/helpers/journeys.js`) y los identificadores viejos ya están cambiados, pero sin comprobar. Pueden fallar por identificadores que ya no existen: `app.spec.js`, `iron-man`, `neural-dsp-looper`, `offline-app`, `progressive-workspace`, `smart-band-arcade`, `tool-lifecycle`, `tools-accessibility`, `studio-experience`, `voice-removal`, `catalog-audit`, `helpers/journeys.js`. Cambios: `#btnPlaySingToggle` y `.btn-mode-toggle` → `#btnModePlay`, `#btnModeSing`, `#btnToggleScoreView` dentro de `nav.song-modes`; `#singMusic` y `#btnCloseSingMusic` → `#singSettings` y `#btnCloseSingSettings` (pestañas Música, Letra y notas, Micrófono); las páginas de herramientas se cierran con `[data-back]` y las hojas con `.tc-sheet-close`.
 - [ ] Prueba automática de actualización (`tests/update.spec.js`): abrir la app con una versión, publicar otra y comprobar que nunca se mezclan CSS y HTML de dos versiones. `playwright.config.js` ya la espera en iPhone, Safari, Firefox y Android.
 - [ ] Pasar `tests/screens.spec.js` (detector de solapes de `tests/helpers/screen-audit.js`) también con el tema oscuro, y añadirle las herramientas una a una.
 - [ ] Gestor de archivos propios: ver, renombrar y borrar partituras, audios y versiones sin voz guardadas, con lo que ocupa cada una.

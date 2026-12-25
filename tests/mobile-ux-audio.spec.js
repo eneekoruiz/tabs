@@ -84,9 +84,9 @@ test.describe('📱 Mobile UX & Acoustic Audio Engine — Suite E2E', () => {
     await firstCard.click();
     await waitForSong(page);
 
-    await page.waitForSelector('#btnPlaySingToggle', { timeout: 10000 });
+    await page.waitForSelector('#btnModeSing', { timeout: 10000 });
     // Cambiar a modo cantar
-    await page.locator('#btnPlaySingToggle').click();
+    await page.locator('#btnModeSing').click();
 
     // Cantar con la canción parada no cuenta para la nota final; sonando, sí.
     const scored = await page.evaluate(async () => {

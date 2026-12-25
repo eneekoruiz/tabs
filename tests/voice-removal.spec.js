@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
-import { choose, openSinging, openSingMusic, pauseSinging, playSinging } from './helpers/journeys.js';
+import { choose, openSinging, openSingLyrics, openSingMusic, pauseSinging, playSinging } from './helpers/journeys.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -59,7 +59,7 @@ test('a song of your own loses its voice here and is ready to sing', async ({ pa
   expect(Math.abs(await engine(page, 'durationMs') - duration)).toBeLessThan(120);
   expect(await engine(page, 'currentTimeMs')).toBeGreaterThan(600);
   await choose(page, 'singGuide', 'off');
-  await page.locator('#btnCloseSingMusic').click();
+  await page.locator('#btnCloseSingSettings').click();
   await expect(page.locator('#btnSingPlayPause')).toHaveAttribute('data-state', 'playing');
   await pauseSinging(page);
 
@@ -113,7 +113,7 @@ test('your recording gets its lyrics in time and the melody it sings, measured a
   expect(result.onTime, JSON.stringify(result)).toBeGreaterThan(.85);
   expect(result.heard, JSON.stringify(result)).toBeGreaterThan(.75);
   expect(result.right, JSON.stringify(result)).toBeGreaterThan(.8);
-  await openSingMusic(page);
+  await openSingLyrics(page);
   await expect(page.locator('#karaokeTimingNote')).toContainText('colocada escuchando tu grabación');
   await expect(page.locator('#karaokeTimingNote')).toContainText('puede haber alguna mal');
 });
@@ -169,7 +169,7 @@ test('a song nobody has timed: tap each line while it plays and the lyrics follo
   expect(off[3], off.join(' ')).toBeLessThan(125);
   expect(off[5], off.join(' ')).toBeLessThan(260);
   expect(await page.evaluate(() => { const { engine } = window.__ACTIVE_LYRICS_VIEW__.sing; return [engine.guide, engine.currentTimeMs, engine.playing]; })).toEqual([false, 0, false]);
-  await openSingMusic(page);
+  await openSingLyrics(page);
   await expect(page.locator('#karaokeTimingNote')).toContainText('como la has marcado');
   await page.locator('#btnForgetMarks').click();
   await expect(page.locator('#singGuess')).toBeVisible();

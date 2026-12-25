@@ -41,7 +41,7 @@ test('real recorded singing passes Chromium media capture and releases the micro
  } finally{await browser.close();}
 });
 for(const width of [375,768,1440])test('real song import, timed melody, seek, pause and reload at '+width+'px',async({page},testInfo)=>{
- test.setTimeout(120000);await page.setViewportSize({width,height:900});await page.goto('/');await expect(page.locator('.song-row').first()).toBeVisible({timeout:30000});await page.locator('.song-row-open').first().click();await expect(page.locator('#btnPlaySingToggle')).toBeVisible({timeout:30000});await page.locator('#btnPlaySingToggle').click();await expect(page.locator('#singStageWorkspace')).toBeVisible();
+ test.setTimeout(120000);await page.setViewportSize({width,height:900});await page.goto('/');await expect(page.locator('.song-row').first()).toBeVisible({timeout:30000});await page.locator('.song-row-open').first().click();await expect(page.locator('#btnPlaySingToggle')).toBeVisible({timeout:30000});await page.locator('#btnModeSing').click();await expect(page.locator('#singStageWorkspace')).toBeVisible();
  await page.locator('#karaokeBackingFile').setInputFiles(path.join(fixtures,'Karissa_Hobbs_-_Lets_Go_Fishin.ogg'));await expect(page.locator('#singBaseStatus')).toContainText('Karissa',{timeout:30000});await expect(page.locator('input[name="singBase"][value="karaoke"]')).toBeChecked();
  await expect(page.locator('#pitchLaneCanvas')).toBeHidden();
  const reference={units:'milliseconds',notes:[{startTime:1000,duration:1000,midi:60,text:'Controlled target'}]};

@@ -32,10 +32,10 @@ test.describe('🎤 Validación de Precisión Vocal y Resumen de Ensayo (Anti-Da
     const card = page.locator('.song-row').first();
     await card.click();
     await waitForSong(page);
-    await page.waitForSelector('#btnPlaySingToggle', { timeout: 10000 });
+    await page.waitForSelector('#btnModeSing', { timeout: 10000 });
 
     // Cambiar a modo cantar
-    await page.locator('#btnPlaySingToggle').click();
+    await page.locator('#btnModeSing').click();
     await page.waitForSelector('#singStageWorkspace', { timeout: 10000 });
 
     // Verificar en el contexto del navegador que el motor no inventa estadísticas

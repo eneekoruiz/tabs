@@ -749,11 +749,11 @@ test.describe('🎸 Tabs & Chords PRO - Suite E2E Modo Letras & Acordes Multi-In
   test('26. Un solo selector Tocar/Cantar y posiciones del acorde', async ({ page }) => {
     await openSong(page, 'Blackbird');
     // Tocar y Cantar están en un solo sitio, no repetidos en el menú.
-    const modes = page.locator('#btnPlaySingToggle');
+    const modes = page.locator('.song-modes');
     await expect(modes).toHaveCount(1);
-    await expect(modes).toHaveAttribute('aria-checked', 'false');
-    await expect(modes.locator('[data-mode="play"]')).toHaveText('Tocar');
-    await expect(modes.locator('[data-mode="sing"]')).toHaveText('Cantar');
+    await expect(modes.locator('#btnModePlay')).toHaveAttribute('aria-current', 'true');
+    await expect(modes.locator('#btnModePlay')).toHaveText('Tocar');
+    await expect(modes.locator('#btnModeSing')).toHaveText('Cantar');
     await openSongOptions(page, { advanced: true });
     const menu = page.locator('#lyricsToolsBottomSheetOverlay');
     await expect(menu.getByText(/^(Tocar|Cantar|Modo cantar)$/)).toHaveCount(0);
