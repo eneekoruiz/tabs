@@ -46,6 +46,8 @@ export function songMetadata(record) {
     chords: ChordProParser.extractUniqueChords(text).join(' '),
     hasLyrics: LETTER.test(text.replace(/\{[^}]*\}|\[[^\]]*\]/g, '')),
     hasScore: Boolean(data?.byteLength || data?.size || data?.length),
+    hasPianoPiece: Boolean(record.pianoPiece?.right || record.pianoPiece?.left),
+    hasGuitarPiece: Boolean(record.guitarPiece?.tab || typeof record.guitarPiece === 'string'),
     contentSource: metadata.contentSource || (data || lyricsChords ? 'user_supplied' : 'metadata_only'),
   };
 }

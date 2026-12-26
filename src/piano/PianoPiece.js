@@ -67,6 +67,25 @@ export function fromLesson(lesson) {
   return finish({ id: `lesson:${lesson.id}`, title: lesson.title, artist: lesson.artist, tempo: lesson.tempo, beatsPerBar: lesson.beatsPerBar, bars, notes: [...put('R', right.notes), ...(left ? put('L', left.notes) : [])] });
 }
 
+/**
+ * La versión nota a nota que trae una canción guardada (`song.pianoPiece`), escrita como las lecciones:
+ * `{ tempo, beatsPerBar, right, left }` en notación de `readHand`; una mano puede faltar. Es la vía para
+ * aprender una versión concreta —la de un vídeo, la de una partitura— y no la que salga de los acordes.
+ * @param {object} song una canción guardada con `pianoPiece`
+ */
+export function fromNotes(song) {
+  const spec = song?.pianoPiece;
+  if (!spec?.right && !spec?.left) throw new Error('Esta canción no trae notas de piano.');
+  const tempo = Number(spec.tempo) > 0 ? Number(spec.tempo) : 90;
+  const beat = 60 / tempo;
+  const hands = [['R', spec.right], ['L', spec.left]].filter(([, text]) => text)
+    .map(([hand, text]) => ({ hand, ...readHand(text) }));
+  const notes = hands.flatMap(({ hand, notes: list }) =>
+    list.map(({ at, length, midi }) => ({ at: at * beat, length: length * beat, midi, hand })));
+  let at = 0; const bars = hands[0].bars.map(length => { const start = at * beat; at += length; return start; });
+  return finish({ id: `notes:${song.id ?? `${song.title}|${song.artist || ''}`}`, title: song.title, artist: song.artist || '', tempo, beatsPerBar: spec.beatsPerBar || null, bars, notes, sourceUrl: song.sourceUrl || null });
+}
+
 /** Los acordes de un nombre en el piano: el bajo en la izquierda y las demás notas, juntas, en la derecha. */
 export function voiceChord(name, before = null) {
   const chord = parseChord(name); if (!chord) return null;
@@ -98,7 +117,7 @@ export function fromChords(song, model) {
     const at = index * bar + startCell * model.cellSeconds; const length = (endCell - startCell) * model.cellSeconds;
     for (const hand of ['left', 'right']) for (const midi of voiced[hand]) notes.push({ at, length, midi, hand: hand === 'left' ? 'L' : 'R', chord });
   }
-  return finish({ id: `chords:${song.title}|${song.artist || ''}`, title: song.title, artist: song.artist || '', tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar), notes });
+  return finish({ id: `chords:${song.title}|${song.artist || ''}`, title: song.title, artist: song.artist || '', tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar), notes, sourceUrl: song.sourceUrl || null });
 }
 
 /** Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en la derecha, en el centro del teclado. */

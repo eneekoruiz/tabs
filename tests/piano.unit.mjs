@@ -4,7 +4,7 @@ import test from 'node:test';
 import { PIANO_LESSONS } from '../src/piano/PianoLessons.js';
 import { PianoCoach, weakSpot } from '../src/piano/PianoCoach.js';
 import { PianoJudge } from '../src/piano/PianoJudge.js';
-import { fromChords, fromLesson, fromMelody, fromMidi, keysFor, notesIn, readHand, voiceChord } from '../src/piano/PianoPiece.js';
+import { fromChords, fromLesson, fromMelody, fromMidi, fromNotes, keysFor, notesIn, readHand, voiceChord } from '../src/piano/PianoPiece.js';
 import { buildPlayAlong } from '../src/playalong/PlayAlongModel.js';
 
 const lesson = id => fromLesson(PIANO_LESSONS.find(item => item.id === id));
@@ -137,3 +137,19 @@ test('otro día no se empieza de cero', () => {
 });
 
 test('sin fallos no hay punto flaco', () => assert.equal(weakSpot({ steps: Array.from({ length: 6 }, () => ({ missed: [], wrong: [] })) }), null));
+
+test('una canción guardada con su versión nota a nota se aprende tal cual, mano a mano', () => {
+  const song = { id: 7, title: 'Patrón de un vídeo', artist: '', pianoPiece: {
+    tempo: 120, beatsPerBar: 4,
+    right: 'D5 A4 D5 G4 | C#5 A4 C#5 G4',
+    left: 'D3 D3 D3 D3 | F#3 F#3 F#3 F#3' } };
+  const piece = fromNotes(song);
+  assert.equal(piece.id, 'notes:7');
+  assert.deepEqual(piece.hands, ['R', 'L']);
+  assert.deepEqual(piece.notes.filter(note => note.hand === 'R').map(note => note.midi), [74, 69, 74, 67, 73, 69, 73, 67]);
+  assert.deepEqual(piece.notes.filter(note => note.hand === 'L').map(note => note.midi), [50, 50, 50, 50, 54, 54, 54, 54]);
+  assert.equal(piece.tempo, 120);
+  // Una sola mano también vale, y sin notas no hay pieza.
+  assert.deepEqual(fromNotes({ title: 'Solo derecha', pianoPiece: { right: 'C4 E4 G4' } }).hands, ['R']);
+  assert.throws(() => fromNotes({ title: 'Sin notas', pianoPiece: {} }), /no trae notas/);
+});

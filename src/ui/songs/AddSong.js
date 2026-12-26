@@ -27,13 +27,22 @@ const NOTES = {
 export function openAddSong({ title = '', text = '', song = null } = {}) {
   const back = document.activeElement;
   const sheet = new Sheet({ id: 'addSong', className: 'add-song', title: song ? 'Corregir la canción' : 'Añadir una canción', subtitle: 'Se guarda en este dispositivo y funciona sin conexión', closeId: 'btnCloseImporter', returnFocus: () => back });
-  const start = { title: song?.title || title, artist: song?.artist || '', tempo: song?.tempo || '', timeSignature: song?.timeSignature || '', lyricsChords: song?.lyricsChords || '' };
+  const start = { title: song?.title || title, artist: song?.artist || '', tempo: song?.tempo || '', timeSignature: song?.timeSignature || '', lyricsChords: song?.lyricsChords || '', sourceUrl: song?.sourceUrl || '', pianoRight: song?.pianoPiece?.right || '', pianoLeft: song?.pianoPiece?.left || '', guitarTab: song?.guitarPiece?.tab || (typeof song?.guitarPiece === 'string' ? song.guitarPiece : ''), capo: song?.guitarPiece?.capo || '' };
   sheet.body.innerHTML = `
     <form id="songImporterForm">
       ${song ? '' : `<label class="song-action-row is-file">${glyph('score', 24)}<span><strong>Abrir un archivo</strong><small>Guitar Pro, MusicXML, ChordPro o texto. Puedes elegir varios</small></span><input type="file" id="importFile" multiple accept="${[...SCORE_FILES, ...TEXT_FILES].join(',')},text/plain"></label>`}
       <label class="field">Título<input type="text" id="importTitle" required maxlength="200" autocomplete="off" value="${escapeHTML(start.title)}"></label>
       <label class="field">Artista<input type="text" id="importArtist" maxlength="200" autocomplete="off" value="${escapeHTML(start.artist)}"></label>
-      <label class="field">Letra y acordes<textarea id="importLyrics" rows="9" required spellcheck="false" autocapitalize="sentences" placeholder="Pégala tal como la tengas: con los acordes encima de la letra o entre corchetes.">${escapeHTML(start.lyricsChords)}</textarea></label>
+      <label class="field">Letra y acordes<textarea id="importLyrics" rows="9" spellcheck="false" autocapitalize="sentences" placeholder="Pégala tal como la tengas: con los acordes encima de la letra o entre corchetes.">${escapeHTML(start.lyricsChords)}</textarea></label>
+      <label class="field">Vídeo de esta versión (URL, opcional)<input type="url" id="importSourceUrl" inputmode="url" maxlength="500" placeholder="https://…" value="${escapeHTML(start.sourceUrl)}"></label>
+      <details class="field"><summary>Aprenderla nota a nota (opcional)</summary>
+        <label class="field">Piano, mano derecha<textarea id="importPianoRight" rows="3" spellcheck="false" placeholder="E4 E4 F4/.5 -/2 | C3+E3/4">${escapeHTML(start.pianoRight)}</textarea></label>
+        <label class="field">Piano, mano izquierda<textarea id="importPianoLeft" rows="3" spellcheck="false" placeholder="C3/4 | G2/4">${escapeHTML(start.pianoLeft)}</textarea></label>
+        <label class="field">Guitarra, tablatura<textarea id="importGuitarTab" rows="6" spellcheck="false" placeholder="e|----8----|
+B|----9----|">${escapeHTML(start.guitarTab)}</textarea></label>
+        <label class="field">Cejilla (traste)<input type="number" id="importCapo" inputmode="numeric" min="0" max="12" value="${escapeHTML(start.capo)}"></label>
+        <p class="field-note">Con notas o tablatura, la canción entra en «Aprender piano» o «Aprender guitarra» tal cual la escribas. La letra puede ir vacía si traes notas.</p>
+      </details>
       <p id="importFormatStatus" class="field-note" role="status"></p>
       <div class="field-pair">
         <label class="field">Pulsaciones por minuto<input type="number" id="importTempo" inputmode="numeric" min="40" max="260" value="${escapeHTML(start.tempo)}"></label>
@@ -43,6 +52,7 @@ export function openAddSong({ title = '', text = '', song = null } = {}) {
     </form>`;
   const field = id => sheet.body.querySelector(`#${id}`);
   const [name, artist, sheetText, tempo, meter, status] = ['importTitle', 'importArtist', 'importLyrics', 'importTempo', 'importMeter', 'importFormatStatus'].map(field);
+  const [sourceUrl, pianoRight, pianoLeft, guitarTab, capo] = ['importSourceUrl', 'importPianoRight', 'importPianoLeft', 'importGuitarTab', 'importCapo'].map(field);
 
   /** Pasa lo pegado al formato de la app y rellena lo que esté vacío con los datos que traiga. */
   const read = written => {
@@ -71,8 +81,14 @@ export function openAddSong({ title = '', text = '', song = null } = {}) {
   field('songImporterForm').addEventListener('submit', async event => {
     event.preventDefault();
     const lyricsChords = read(sheetText.value).trim();
-    if (!name.value.trim() || !lyricsChords) { toast.show('Faltan el título o la letra', 'warning'); return; }
-    const changed = { title: name.value.trim(), artist: artist.value.trim(), tempo: Number(tempo.value) || null, timeSignature: meter.value || null, lyricsChords };
+    const pianoPiece = pianoRight.value.trim() || pianoLeft.value.trim()
+      ? { tempo: Number(tempo.value) || null, right: pianoRight.value.trim() || null, left: pianoLeft.value.trim() || null } : null;
+    const guitarPiece = guitarTab.value.trim()
+      ? { tempo: Number(tempo.value) || null, capo: Number(capo.value) || 0, tab: guitarTab.value.trim() } : null;
+    if (!name.value.trim() || (!lyricsChords && !pianoPiece && !guitarPiece)) { toast.show('Faltan el título o la letra', 'warning'); return; }
+    const url = sourceUrl.value.trim();
+    if (url && !/^https?:\/\//i.test(url)) { toast.show('La URL del vídeo tiene que empezar por http', 'warning'); return; }
+    const changed = { title: name.value.trim(), artist: artist.value.trim(), tempo: Number(tempo.value) || null, timeSignature: meter.value || null, lyricsChords, sourceUrl: url || null, pianoPiece, guitarPiece };
     try {
       const saved = { isFavorite: false, addedAt: Date.now(), data: null, contentSource: 'user', ...song, ...changed, timing: song && song.lyricsChords === lyricsChords ? song.timing : undefined };
       saved.id = await db.saveSong(saved);
