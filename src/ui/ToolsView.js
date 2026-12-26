@@ -17,6 +17,7 @@ import { toast } from './Toast.js';
 const classic = name => async () => (await import('./tools/ClassicTools.js')).classicTool(name);
 const MODULES = {
   piano: () => import('./tools/PianoTool.js'),
+  guitar: () => import('./tools/GuitarTool.js'),
   looper: () => import('./tools/SmartLooperTool.js'),
   analytics: () => import('./tools/PracticeAnalyticsTool.js'),
   ...Object.fromEntries(['metronome', 'tuner', 'dictionary', 'vocal', 'smart_band', 'ear', 'capo', 'circle', 'transcriber', 'stems', 'pedalboard', 'stage'].map(name => [name, classic(name)])),
@@ -54,7 +55,7 @@ const GROUPS = [
   ]],
 ];
 
-const TITLES = new Map([['piano', 'Aprender piano'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
+const TITLES = new Map([['piano', 'Aprender piano'], ['guitar', 'Aprender guitarra'], ...MAIN.map(([id, name]) => [id, id === 'dictionary' ? 'Diccionario de acordes' : id === 'vocal' ? 'Entrenar la voz' : name]), ...GROUPS.flatMap(([, tools]) => tools.map(([id, , name]) => [id, name]))]);
 
 export class ToolsView extends PlacedView {
   constructor(container) {
@@ -130,6 +131,7 @@ export class ToolsView extends PlacedView {
     this.home.innerHTML = `
       <header class="songs-head"><h1 tabindex="-1">Herramientas</h1></header>
       <button type="button" class="main-tool is-piano" data-tool="piano">${PIANO_ART}<span><strong>Aprender piano</strong><small>Un profesor que te escucha y va a tu paso, con tus canciones</small></span></button>
+      <button type="button" class="main-tool is-piano" data-tool="guitar">${PIANO_ART}<span><strong>Aprender guitarra</strong><small>La tablatura de tus canciones, paso a paso</small></span></button>
       <div class="main-tools">${MAIN.map(([id, name, art]) => `<button type="button" class="main-tool" data-tool="${id}">${art}<strong>${name}</strong></button>`).join('')}</div>
       ${GROUPS.map(([title, tools]) => `
         <section class="tool-group"><h2>${title}</h2>

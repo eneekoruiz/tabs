@@ -57,7 +57,10 @@ export class SongMenu {
         ['btnShareSong', 'share', 'Compartir', () => view.shareSong()],
         ['btnQuickExportPdf', 'print', 'Imprimir', () => window.print()],
       ],
-      keep: [...(view.soundingChords().length || view.currentSong.pianoPiece?.right || view.currentSong.pianoPiece?.left || view.currentSong.data ? [['btnLearnPiano', 'keyboard', 'Aprenderla al piano', () => events.emit('ui:openTool', { tool: 'piano', song: { id: view.currentSong.id, title: view.currentSong.title, artist: view.currentSong.artist || '' } })]] : []), ['btnAddToSetlist', 'list', 'Añadir a un repertorio', () => events.emit('setlist:add', view.currentSong)]],
+      keep: [...(view.soundingChords().length || view.currentSong.pianoPiece?.right || view.currentSong.pianoPiece?.left || view.currentSong.data ? [['btnLearnPiano', 'keyboard', 'Aprenderla al piano', () => events.emit('ui:openTool', { tool: 'piano', song: { id: view.currentSong.id, title: view.currentSong.title, artist: view.currentSong.artist || '' } })]] : []),
+        ...(view.currentSong.guitarPiece?.tab || typeof view.currentSong.guitarPiece === 'string' ? [['btnLearnGuitar', 'keyboard', 'Aprenderla a la guitarra', () => events.emit('ui:openTool', { tool: 'guitar', song: { id: view.currentSong.id, title: view.currentSong.title, artist: view.currentSong.artist || '' } })]] : []),
+        ...(view.currentSong.sourceUrl ? [['btnSourceVideo', 'next', 'Ver el vídeo de esta versión', () => window.open(view.currentSong.sourceUrl, '_blank', 'noopener,noreferrer')]] : []),
+        ['btnAddToSetlist', 'list', 'Añadir a un repertorio', () => events.emit('setlist:add', view.currentSong)]],
       more: [
         ['Practicar', [
           ['btnOpenLooperQuick', 'loop', 'Repetir un trozo y subir la velocidad', tool('looper')],

@@ -139,6 +139,7 @@ export class PianoTool {
       <div class="piano-piece">
         <h2>${escapeHTML(piece.title)}</h2><p>${escapeHTML([piece.artist, ...facts].filter(Boolean).join(' · '))}</p>
         ${saved?.total ? `<p class="piano-saved">Te sabes ${saved.done} de ${saved.total} frases</p>` : ''}
+        ${piece.sourceUrl ? `<p><a href="${escapeHTML(piece.sourceUrl)}" target="_blank" rel="noopener noreferrer">Ver el vídeo del que salió esta versión</a></p>` : ''}
         ${options.length > 1 ? segmented('pianoPart', 'Qué tocas', options.map(([id, { name }]) => [id, name]), part) : ''}
         ${segmented('pianoInput', 'Con qué tocas', inputs, this.input)}
         <p class="field-note" id="pianoInputNote">${NOTES[this.input]}</p>

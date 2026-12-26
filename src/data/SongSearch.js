@@ -359,7 +359,7 @@ export class SongSearch {
     if (!this.isOpen) return { songs: [], total: 0 };
     const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline });
     const own = this.added.filter(song => !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
-      && (!(chords || level !== null || known) || song.chords || song.hasPianoPiece || song.hasScore) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
+      && (!(chords || level !== null || known) || song.chords || song.hasPianoPiece || song.hasGuitarPiece || song.hasScore) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
     const show = position => this.view(this.catalogue.at(position)); const wanted = plain(query);
     if (!wanted) {
       const list = this.inOrder().filter(accepts);

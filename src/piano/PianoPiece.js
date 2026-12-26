@@ -83,7 +83,7 @@ export function fromNotes(song) {
   const notes = hands.flatMap(({ hand, notes: list }) =>
     list.map(({ at, length, midi }) => ({ at: at * beat, length: length * beat, midi, hand })));
   let at = 0; const bars = hands[0].bars.map(length => { const start = at * beat; at += length; return start; });
-  return finish({ id: `notes:${song.id ?? `${song.title}|${song.artist || ''}`}`, title: song.title, artist: song.artist || '', tempo, beatsPerBar: spec.beatsPerBar || null, bars, notes });
+  return finish({ id: `notes:${song.id ?? `${song.title}|${song.artist || ''}`}`, title: song.title, artist: song.artist || '', tempo, beatsPerBar: spec.beatsPerBar || null, bars, notes, sourceUrl: song.sourceUrl || null });
 }
 
 /** Los acordes de un nombre en el piano: el bajo en la izquierda y las demás notas, juntas, en la derecha. */
@@ -117,7 +117,7 @@ export function fromChords(song, model) {
     const at = index * bar + startCell * model.cellSeconds; const length = (endCell - startCell) * model.cellSeconds;
     for (const hand of ['left', 'right']) for (const midi of voiced[hand]) notes.push({ at, length, midi, hand: hand === 'left' ? 'L' : 'R', chord });
   }
-  return finish({ id: `chords:${song.title}|${song.artist || ''}`, title: song.title, artist: song.artist || '', tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar), notes });
+  return finish({ id: `chords:${song.title}|${song.artist || ''}`, title: song.title, artist: song.artist || '', tempo: model.tempo, beatsPerBar: model.meter.beatsPerBar, bars: model.bars.map(({ index }) => index * bar), notes, sourceUrl: song.sourceUrl || null });
 }
 
 /** Una melodía con sus tiempos en milisegundos, como las que se usan para cantar. Va en la derecha, en el centro del teclado. */
