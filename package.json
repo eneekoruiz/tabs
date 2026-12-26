@@ -33,7 +33,8 @@
     "test:band": "node --test tests/band.unit.mjs",
     "test:voice": "node --test tests/voice.unit.mjs",
     "test:piano": "node --test tests/piano.unit.mjs",
-    "audit:harmony": "node scripts/audit-harmony.mjs --all"
+    "audit:harmony": "node scripts/audit-harmony.mjs --all",
+    "test:ghost": "node --test tests/ghost-note-filter.unit.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
