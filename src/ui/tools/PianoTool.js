@@ -9,7 +9,7 @@ import { parseVocalReference } from '../../audio/VocalReference.js';
 import { readMidi } from '../../audio/midi/MidiFile.js';
 import { measuredModel } from '../../playalong/SongTiming.js';
 import { LEVELS, PIANO_LESSONS } from '../../piano/PianoLessons.js';
-import { fromChords, fromLesson, fromMelody, fromMidi } from '../../piano/PianoPiece.js';
+import { fromChords, fromLesson, fromMelody, fromMidi, fromNotes } from '../../piano/PianoPiece.js';
 import { progressOf, recentPieces } from '../../piano/PianoProgress.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { segmented } from '../Controls.js';
@@ -112,9 +112,17 @@ export class PianoTool {
 
   failed(text) { this.host.innerHTML = `<div class="empty" role="alert"><p>${escapeHTML(text)}</p></div>`; }
 
-  /** De una canción se pueden tocar sus acordes, a dos manos, y su melodía si se conoce nota a nota. */
+  /** De una canción se toca primero su versión nota a nota si la trae; si no, su partitura guardada, sus acordes a dos manos y su melodía si se conoce. */
   async partsOf(target) {
     const [song, melodies] = await Promise.all([savedSong(target), findPublicVocalReferences(target).catch(() => [])]); const parts = {};
+    if (song?.pianoPiece?.right || song?.pianoPiece?.left) try { parts.notes = { name: 'La versión nota a nota', piece: fromNotes(song) }; } catch (error) { console.warn('[Piano] Sin notas:', error); }
+    if (song?.data) try {
+      const { isScoreFile } = await import('../../score/ScoreFiles.js');
+      let data = song.data instanceof Blob ? await song.data.arrayBuffer()
+        : ArrayBuffer.isView(song.data) ? song.data.buffer.slice(song.data.byteOffset, song.data.byteOffset + song.data.byteLength) : song.data;
+      if (isScoreFile({ name: song.fileName || '' })) { const { midiOf, readScore } = await import('../../score/ScoreEngine.js'); data = midiOf(await readScore(data)); }
+      parts.score = { name: 'La partitura', piece: fromMidi(readMidi(data), { title: song.title, artist: song.artist || '' }) };
+    } catch (error) { console.warn('[Piano] Sin partitura:', error); }
     if (song?.lyricsChords) { const model = measuredModel(song); if (model.bars.some(bar => bar.slots.length)) try { parts.chords = { name: 'Los acordes', piece: fromChords(song, model) }; } catch (error) { console.warn('[Piano] Sin acordes:', error); } }
     if (melodies[0]) try {
       const { vocalMelody } = parseVocalReference(await (await loadPublicVocalReference(melodies[0])).text());
