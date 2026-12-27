@@ -124,6 +124,7 @@ export class SongsView extends PlacedView {
     this.begin.hidden = isSearching;
     this.total = this.list.show(limit => { const found = songs.search({ ...this.options(), limit }); corrected = found.corrected; return found; });
     this.home.querySelector('#songsFoundTitle').textContent = !isSearching ? 'Las más conocidas' : corrected ? `Canciones con «${corrected}»` : this.query.trim() ? 'Canciones' : 'Con estos filtros';
+    this.home.querySelector('.songs-legend').hidden = !this.total;
     this.home.querySelector('#songsStatus').textContent = isSearching ? (this.total ? plural(this.total, 'canción', 'canciones') : 'No hay ninguna') : '';
     this.showChips(); this.showShortcuts(corrected); this.showEnd();
   }

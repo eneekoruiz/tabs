@@ -48,3 +48,25 @@ test('opening plain lyrics does not manufacture chords, score or BPM', async ({ 
   await expect(page.locator('#singSetup')).toContainText('La banda necesita acordes');
   await expect(page.locator('#btnSingPlayPause')).toBeHidden();
 });
+
+test('a song that only brings its lyrics says so and leads to one with chords, or to writing them', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.song-row').first().waitFor();
+  const open = async () => {
+    await page.locator('#exploreSearchInput').fill("Knockin' on Heaven's Door Guns N' Roses");
+    await page.locator('.song-row').filter({ hasText: "Guns N' Roses" }).first().locator('.song-row-open').click();
+    await expect(page.locator('.lyrics-notice')).toContainText('solo tengo la letra');
+  };
+  await open();
+  await page.locator('[data-same-title]').click();
+  await expect(page.locator('.lyrics-song-artist')).toHaveText('Bob Dylan');
+  await expect(page.locator('#lyricsBodyContent .chord-badge').first()).toBeVisible();
+  await expect(page.locator('.lyrics-notice')).toHaveCount(0);
+  await page.goto('/');
+  await page.locator('.song-row').first().waitFor();
+  await open();
+  await page.locator('[data-add-chords]').click();
+  await expect(page.locator('#importArtist')).toHaveValue("Guns N' Roses");
+  await expect(page.locator('#importLyrics')).toHaveValue(/\S/);
+  await expect(page.locator('#importFormatStatus')).toContainText('entre corchetes');
+});

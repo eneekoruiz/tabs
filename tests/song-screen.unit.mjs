@@ -1,6 +1,9 @@
 // La lógica de la pantalla de canción que se puede comprobar sin navegador.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { KIND, Library, ZERO } from '../src/data/Library.js';
+import { SongSearch } from '../src/data/SongSearch.js';
+import { chordsNotice } from '../src/ui/lyrics/SheetNotes.js';
 import { parseVoiceCommand } from '../src/ai/HandsFreeController.js';
 import { suggestCapo } from '../src/tools/chord/CapoAdvisor.js';
 import { chordNoteNames } from '../src/tools/chord/ChordTheory.js';
@@ -110,4 +113,27 @@ test('de la práctica antigua se conserva lo tocado y se quita lo que venía inv
   assert.deepEqual(Object.values(practice.songs).map(({ title, seconds }) => [title, seconds]), [['Blackbird', 420]]);
   assert.equal(formatMinutes(80), '1 h 20 min');
   assert.equal(formatMinutes(60), '1 h');
+});
+
+test('una canción de la que solo hay letra lo dice y enseña por dónde seguir', () => {
+  const song = { catalogOriginId: 'catalog_x', title: 'La misma', artist: 'Una', kind: KIND.lyrics };
+  const notice = chordsNotice(song, { title: 'La misma', artist: 'Otra <b>' });
+  assert.match(notice, /solo tengo la letra/);
+  assert.match(notice, /data-same-title>la de Otra &lt;b&gt;</);
+  assert.match(notice, /data-add-chords/);
+  assert.doesNotMatch(chordsNotice(song, null), /data-same-title/);
+  assert.equal(chordsNotice({ ...song, kind: KIND.lyrics | KIND.chords }, null), '', 'con acordes no hace falta decir nada');
+  assert.equal(chordsNotice({ ...song, catalogOriginId: null }, null), '', 'de las propias no se dice nada');
+});
+
+test('la canción que se ofrece con acordes se llama igual, los trae y es la más conocida', async () => {
+  const rows = [['Otra', 'Igual', KIND.lyrics, 90], ['Una', 'Igual', KIND.chords, 20], ['Tres', '¡Igual!', KIND.chords, 70], ['Uno', 'Igual que ayer', KIND.chords, 99]];
+  const column = read => rows.map(row => String.fromCharCode(ZERO + read(row))).join('');
+  const index = {
+    artists: rows.map(([artist]) => artist), counts: rows.map(() => 1), titles: rows.map(([, title]) => title).join('\n'), chords: rows.map(([, , kind]) => (kind & KIND.chords ? 'C G' : '')).join('\n'),
+    genres: [''], keys: [''], meters: [''], columns: { genre: column(() => 0), key: column(() => 0), levels: column(() => 0), kind: column(([, , kind]) => kind), tempo: column(() => 0), meter: column(() => 0), popularity: column(([, , , fame]) => fame), marks: column(() => 0) },
+  };
+  const search = await new SongSearch({ catalogue: new Library({ read: async () => index }), store: { getAllSongsMetadata: async () => [] } }).open();
+  assert.equal(search.sameTitleWithChords({ title: 'Igual' }).artist, 'Tres');
+  assert.equal(search.sameTitleWithChords({ title: 'Ninguna' }), null);
 });

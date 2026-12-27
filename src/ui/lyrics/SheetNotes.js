@@ -34,6 +34,18 @@ export function lyricsNotice(song) {
   return text ? `<p class="lyrics-notice" role="status" data-state="${lyricsState(song)}">${text}</p>` : '';
 }
 
+/** Si la canción de la biblioteca es solo su letra. */
+export const lacksChords = song => Boolean(song?.catalogOriginId && song.kind & KIND.lyrics && !(song.kind & KIND.chords));
+
+/** De una canción sin acordes se dice que no los trae y por dónde seguir: `other`, otra con ese título que sí, o ponérselos. */
+export function chordsNotice(song, other) {
+  if (!lacksChords(song)) return '';
+  const add = text => `<button type="button" class="sheet-link" data-add-chords>${text}</button>`;
+  return `<p class="lyrics-notice">De esta canción solo tengo la letra. ${other
+    ? `Con el mismo título, <button type="button" class="sheet-link" data-same-title>la de ${escapeHTML(other.artist)}</button> sí trae acordes. También puedes ${add('ponérselos tú')}.`
+    : `Si sabes los acordes, ${add('pónselos tú')}.`}</p>`;
+}
+
 /** Cuánto se sabe de cuándo cambia cada acorde. */
 function precision(song) {
   if (!(song.kind & KIND.chords)) return '';

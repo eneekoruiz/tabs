@@ -21,13 +21,14 @@ const NOTES = {
 /**
  * @param {object} [options]
  * @param {string} [options.title] lo que se estaba buscando
+ * @param {string} [options.artist]
  * @param {string} [options.text] una letra que ya se tiene: se convierte y se revisa
  * @param {object} [options.song] una canción propia que se quiere corregir
  */
-export function openAddSong({ title = '', text = '', song = null } = {}) {
+export function openAddSong({ title = '', artist: by = '', text = '', song = null } = {}) {
   const back = document.activeElement;
   const sheet = new Sheet({ id: 'addSong', className: 'add-song', title: song ? 'Corregir la canción' : 'Añadir una canción', subtitle: 'Se guarda en este dispositivo y funciona sin conexión', closeId: 'btnCloseImporter', returnFocus: () => back });
-  const start = { title: song?.title || title, artist: song?.artist || '', tempo: song?.tempo || '', timeSignature: song?.timeSignature || '', lyricsChords: song?.lyricsChords || '', sourceUrl: song?.sourceUrl || '', pianoRight: song?.pianoPiece?.right || '', pianoLeft: song?.pianoPiece?.left || '', guitarTab: song?.guitarPiece?.tab || (typeof song?.guitarPiece === 'string' ? song.guitarPiece : ''), capo: song?.guitarPiece?.capo || '' };
+  const start = { title: song?.title || title, artist: song?.artist || by, tempo: song?.tempo || '', timeSignature: song?.timeSignature || '', lyricsChords: song?.lyricsChords || '', sourceUrl: song?.sourceUrl || '', pianoRight: song?.pianoPiece?.right || '', pianoLeft: song?.pianoPiece?.left || '', guitarTab: song?.guitarPiece?.tab || (typeof song?.guitarPiece === 'string' ? song.guitarPiece : ''), capo: song?.guitarPiece?.capo || '' };
   sheet.body.innerHTML = `
     <form id="songImporterForm">
       ${song ? '' : `<label class="song-action-row is-file">${glyph('score', 24)}<span><strong>Abrir un archivo</strong><small>Guitar Pro, MusicXML, ChordPro o texto. Puedes elegir varios</small></span><input type="file" id="importFile" multiple accept="${[...SCORE_FILES, ...TEXT_FILES].join(',')},text/plain"></label>`}

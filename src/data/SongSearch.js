@@ -199,6 +199,17 @@ export class SongSearch {
     return song && this.view(song);
   }
 
+  /** La canción más conocida con el mismo título y con acordes. No tiene por qué ser la misma: solo se llama igual. */
+  sameTitleWithChords({ title }) {
+    const wanted = plain(title); if (!this.isOpen || !wanted) return null;
+    this.prepare(); const fames = this.fames(); let best = -1;
+    this.titles.each(` ${wanted} `, i => {
+      if (this.titles.line(i) === wanted && this.catalogue.value('kind', i) & KIND.chords && (best < 0 || fames[i] > fames[best])) best = i;
+      return true;
+    });
+    return best < 0 ? null : this.view(this.catalogue.at(best));
+  }
+
   favorites() {
     return [...this.added.filter(song => song.isFavorite), ...[...this.copies.values()].filter(copy => copy.isFavorite).map(copy => this.view(this.catalogue.at(copy.position)))]
       .sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base', numeric: true }));
@@ -370,7 +381,9 @@ export class SongSearch {
     // A igual parecido, primero lo que se puede tocar y lo más conocido.
     // Quien escribe el título y el artista quiere esa, aunque haya otra más conocida con las mismas palabras.
     const isWhole = i => { const title = this.titles.line(i); const artist = this.artistNames.line(this.catalogue.artistAt[i]); return wanted === `${title} ${artist}` || wanted === `${artist} ${title}`; };
-    const weigh = (score, i) => score + (words.length > 1 && isWhole(i) ? 60 : 0) + (this.catalogue.value('kind', i) & KIND.chords ? 14 : 0) + fames[i] * .3 + (copied.has(i) ? 8 : 0);
+    /** Se quiere tocar: antes la que trae acordes y, entre dos casi iguales, la que además trae la letra. */
+    const brings = i => { const kind = this.catalogue.value('kind', i); return kind & KIND.chords ? (kind & KIND.lyrics ? 17 : 14) : 0; };
+    const weigh = (score, i) => score + (words.length > 1 && isWhole(i) ? 60 : 0) + brings(i) + fames[i] * .3 + (copied.has(i) ? 8 : 0);
     const take = (scores, factor = 1, seen = null) => { for (let i = 0; i < scores.length; i += 1) if (scores[i] && accepts(i) && !seen?.has(i)) found.push([weigh(scores[i] * factor, i), i]); };
     const first = this.scoreAll(wanted, words); take(first.scores);
     let mine = this.scoreOwn(own, wanted, words).filter(([score]) => score);

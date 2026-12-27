@@ -14,8 +14,10 @@ import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
 import { SingStage } from './lyrics/SingStage.js';
-import { lyricsNotice, sheetSources } from './lyrics/SheetNotes.js';
+import { chordsNotice, lacksChords, lyricsNotice, sheetSources } from './lyrics/SheetNotes.js';
+import { openAddSong } from './songs/AddSong.js';
 import { library } from '../data/Library.js';
+import { songs } from '../data/SongSearch.js';
 import { retryLyrics } from '../data/MissingLyrics.js';
 import { completeSheet } from '../data/SongLyrics.js';
 import { toast } from './Toast.js';
@@ -692,6 +694,7 @@ export class LyricsChordsView extends Component {
     if (!this.container) return;
     this.sing.unmount();
     const singing = this.performanceMode === 'sing'; const scoring = this.showsScore;
+    this._sameTitle = !singing && !scoring && lacksChords(this.currentSong) ? songs.sameTitleWithChords(this.currentSong) : null;
     this._drawnRecording = this.audioRecorder.isRecording;
     this._drawnTake = this.audioRecorder.recordedUrl;
 
@@ -774,7 +777,7 @@ ${this.isStageMode ? `
           ${!singing && !scoring && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
 
         <div id="lyricsBodyContent" ${scoring || singing ? 'hidden' : ''}>${scoring || singing ? '' : `
-          ${lyricsNotice(this.currentSong)}
+          ${lyricsNotice(this.currentSong)}${chordsNotice(this.currentSong, this._sameTitle)}
           ${parsedHtml}
           <footer class="song-foot" ${this.isStageMode ? 'hidden' : ''}>
           ${this.hideChordsMode ? '' : this.strumPractice.render(this.currentSong, uniqueChords)}
@@ -863,6 +866,8 @@ ${this.isStageMode ? `
 
     this.strumPractice.mount(this.container);
     this.container.querySelector('[data-lyrics-retry]')?.addEventListener('click', () => void retryLyrics(this.currentSong));
+    this.container.querySelector('[data-same-title]')?.addEventListener('click', () => events.emit('song:open', this._sameTitle));
+    this.container.querySelector('[data-add-chords]')?.addEventListener('click', () => openAddSong({ title: this.currentSong.title, artist: this.currentSong.artist, text: this.currentSong.lyricsChords }));
 
     this.container.querySelector('#btnStageFontDecr')?.addEventListener('click', () => this.setFontSizeScale(-10));
     this.container.querySelector('#btnStageFontIncr')?.addEventListener('click', () => this.setFontSizeScale(10));
