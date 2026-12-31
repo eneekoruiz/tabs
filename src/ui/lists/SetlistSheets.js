@@ -22,8 +22,10 @@ function askName({ id, title, value = '', button, onDone }) {
   const sheet = new Sheet({ id, title, returnFocus: keepFocus() });
   sheet.body.innerHTML = `<form><label class="field">Nombre<input type="text" id="setlistNewName" name="name" required maxlength="100" autocomplete="off" placeholder="Concierto del sábado" value="${escapeHTML(value)}"></label><div class="sheet-foot"><button type="submit" class="tc-button is-primary">${button}</button></div></form>`;
   const input = sheet.body.querySelector('input');
+  let isDone = false;
   sheet.body.querySelector('form').addEventListener('submit', async event => {
-    event.preventDefault(); const name = input.value.trim(); if (!name) return;
+    event.preventDefault(); const name = input.value.trim(); if (!name || isDone) return;
+    isDone = true;
     sheet.close({ restoreFocus: false }); await onDone(name);
   });
   input.focus(); input.select();
@@ -49,9 +51,10 @@ export function openAddToSetlist({ id, title, artist }) {
   const sheet = new Sheet({ id: 'addToSetlist', title: 'Añadir a un repertorio', returnFocus: keepFocus() });
   sheet.body.innerHTML = `${setlistManager.setlists.map(setlist => `<button type="button" class="song-action-row" data-id="${setlist.id}">${glyph('book', 22)}<span><strong>${escapeHTML(setlist.name)}</strong><small>${countAndTime(setlist)}</small></span></button>`).join('')}
     <button type="button" class="song-action-row" data-new>${glyph('plus', 22)}<span><strong>Nuevo repertorio</strong></span></button>`;
+  let isChosen = false;
   sheet.body.addEventListener('click', event => {
-    const row = event.target.closest('button'); if (!row) return;
-    sheet.close();
+    const row = event.target.closest('button'); if (!row || isChosen) return;
+    isChosen = true; sheet.close();
     if (row.dataset.id) void addToSetlist(Number(row.dataset.id), target);
     else openNewSetlist({ onCreate: created => addToSetlist(created.id, target) });
   });

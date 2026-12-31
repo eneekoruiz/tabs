@@ -7,6 +7,7 @@ import { events } from '../core/EventBus.js';
 import { chordEngine } from '../tools/ChordEngine.js';
 import { backupSyncEngine } from '../data/BackupSyncEngine.js';
 import { formatMinutes, practiceTrackerService } from '../data/PracticeTrackerService.js';
+import { once } from '../utils/once.js';
 import { escapeHTML } from '../utils/sanitize.js';
 import { segmented, toggleRow } from './Controls.js';
 import { OfflinePanel } from './OfflinePanel.js';
@@ -90,7 +91,7 @@ export class SettingsView extends Component {
     const flip = () => { const on = button.getAttribute('aria-checked') !== 'true'; button.setAttribute('aria-checked', String(on)); return on; };
     if (button.id === 'btnSettingsLeftHanded') { chordEngine.isLeftHanded = flip(); write('app_lefthanded', String(chordEngine.isLeftHanded)); }
     if (button.id === 'btnSettingsSounds') write('app_ui_sound_muted', String(!flip()));
-    if (button.id === 'btnExportBackup') void backupSyncEngine.exportFullBackup();
+    if (button.id === 'btnExportBackup') void once('backup', () => backupSyncEngine.exportFullBackup());
     if (button.id === 'btnImportBackup') this.container.querySelector('#fileBackupInput').click();
     if (button.id === 'btnOpenCredits') openCredits({ returnFocus: button });
     if (button.id === 'btnOpenAnalyticsFromSettings') events.emit('ui:openTool', 'analytics');

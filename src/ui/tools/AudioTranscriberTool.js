@@ -7,6 +7,7 @@
  * - Carga instantánea en el visor de partituras/acordes de la aplicación y guardado en Mis Tabs.
  */
 
+import { once } from '../../utils/once.js';
 import { Component } from '../Component.js';
 import { events } from '../../core/EventBus.js';
 import { audioTranscriptionEngine } from '../../audio/AudioTranscriptionEngine.js';
@@ -399,7 +400,8 @@ export class AudioTranscriberTool extends Component {
   async _saveToMyTabs() {
     if (!this.lastTranscription?.chords.length) return;
     try {
-      const id = await db.saveSong(this._song());
+      const done = this.lastTranscription;
+      const id = done.savedId ||= await once('transcription', () => db.saveSong(this._song()));
       toast.show('Guardada en «Añadidas por ti»', 'success', { action: { label: 'Abrir', onClick: () => void openSong({ id }) } });
     } catch {
       toast.show('No se pudo guardar la transcripción. Revisa el espacio disponible.', 'error');

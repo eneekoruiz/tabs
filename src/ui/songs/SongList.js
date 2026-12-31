@@ -102,7 +102,13 @@ export class SongList {
     if (event.target === this.sentinel) { this.grow(); return; }
     const row = event.target.closest('.song-row'); if (!row) return;
     const song = this.shown[Number(row.dataset.i)];
-    if (event.target.closest('.song-row-side')) { await this.side.click(song); return; }
+    if (event.target.closest('.song-row-side')) {
+      // Lo que tarda en guardarse, los demás toques no cuentan: si no, la estrella acabaría como empezó.
+      if (row.dataset.sideBusy) return;
+      row.dataset.sideBusy = 'true';
+      try { await this.side.click(song); } finally { delete row.dataset.sideBusy; }
+      return;
+    }
     if (!event.target.closest('.song-row-open') || row.getAttribute('aria-busy') === 'true') return;
     this.onOpen?.(song);
     row.setAttribute('aria-busy', 'true');

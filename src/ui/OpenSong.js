@@ -15,6 +15,7 @@ import { bringLyrics } from '../data/MissingLyrics.js';
 import { completeSheet } from '../data/SongLyrics.js';
 import { songs } from '../data/SongSearch.js';
 import { toSong } from '../data/VideoVersions.js';
+import { once } from '../utils/once.js';
 import { toast } from './Toast.js';
 
 const numericId = id => (Number.isInteger(id) && id > 0) || /^\d+$/.test(String(id ?? '')) ? Number(id) : null;
@@ -47,14 +48,14 @@ export function freshCopy(original, page, saved) {
 }
 
 /** La copia de una versión con vídeo; la primera vez se guarda, para poder ponerle acordes o notas. */
-async function videoSong(code) {
+const videoSong = code => once(`video:${code}`, async () => {
   const version = songs.videos.byCode.get(code); const copy = songs.videoCopies.get(code);
   if (copy) return db.getSong(copy.id);
   if (!version) return null;
   const song = toSong(version);
   song.id = await db.saveSong(song).catch(error => { console.warn('[OpenSong] Sin guardar:', error); return undefined; });
   return song;
-}
+});
 
 /**
  * La canción guardada en el dispositivo, creándola o poniéndola al día si es de la biblioteca.
@@ -64,18 +65,20 @@ async function videoSong(code) {
 async function find({ id, catalogId, title, artist, version } = {}) {
   await songs.open();
   if (version && version !== 'library') return { song: await videoSong(version), page: null };
-  let saved = numericId(id) ? await db.getSong(numericId(id)) : null;
+  const saved = numericId(id) ? await db.getSong(numericId(id)) : null;
   const original = saved ? songs.originalOf(saved) : title ? library.find(title, artist) : null;
-  if (!saved && original) {
-    const copy = songs.copies.get(original.id);
-    if (copy) saved = await db.getSong(copy.id);
-  }
   if (!original) {
     if (saved || !title) return { song: saved, page: null };
     const own = songs.find(title, artist);
     if (own?.isExtra) return { song: await videoSong(own.code), page: null };
     return { song: own ? await db.getSong(own.id) : null, page: null };
   }
+  return once(`library:${original.id}:${saved?.id ?? ''}`, () => libraryCopy(original, saved));
+}
+
+/** La copia al día de una canción de la biblioteca, y su hoja. */
+async function libraryCopy(original, known) {
+  const copy = known ? null : songs.copies.get(original.id); const saved = copy ? await db.getSong(copy.id) : known;
   const page = await library.sheet(original).catch(error => { if (saved?.lyricsChords) return null; throw error; });
   if (!page) return { song: saved, page: null };
   const song = freshCopy(original, page, saved);
