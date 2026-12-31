@@ -16,6 +16,7 @@ import { glyph } from '../Glyphs.js';
 import { openSong, savedSong, showSong } from '../OpenSong.js';
 import { toggleRow } from '../Controls.js';
 import { escapeHTML } from '../../utils/sanitize.js';
+import { bringSavedVideos, isSavedVideosCommand } from '../SavedVideosCommand.js';
 import { openAddSong } from './AddSong.js';
 import { KaraokeList } from './KaraokeList.js';
 import { RecentSearches } from './RecentSearches.js';
@@ -155,7 +156,9 @@ export class SongsView extends PlacedView {
 
   typed(event) {
     if (event.key === 'Enter') {
-      event.preventDefault(); this.search(); this.recents.add(this.query, this.total);
+      event.preventDefault();
+      if (isSavedVideosCommand(this.query)) { this.setQuery(''); void bringSavedVideos(); return; }
+      this.search(); this.recents.add(this.query, this.total);
       if (matchMedia('(pointer: coarse)').matches) this.input.blur(); else this.list.focusFirst();
     } else if (event.key === 'ArrowDown') { event.preventDefault(); this.list.focusFirst(); }
     else if (event.key === 'Escape' && this.query) { event.preventDefault(); event.stopPropagation(); this.setQuery(''); }

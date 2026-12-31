@@ -145,6 +145,8 @@ export class ChordProParser {
       const line = rawLine.trim();
       // Una línea en blanco separa estrofas, salvo justo debajo del título de la sección.
       if (!line) { if (!(stanza?.length === 1 && stanza[0].startsWith('<h2'))) stanza = null; continue; }
+      const comment = line.match(/^\{\s*(?:c|comment)\s*:\s*(.+?)\s*\}$/i)?.[1];
+      if (comment) { add(`<p class="lyrics-comment">${escapeHTML(comment)}</p>`); continue; }
       const title = line.match(/^\[([^\[\]]+)\]$/)?.[1].trim();
       if (title && !SINGLE_CHORD.test(title)) { stanza = null; add(`<h2 class="lyrics-section-header">${escapeHTML(title)}</h2>`); continue; }
       const groups = readStanzaLine(line);

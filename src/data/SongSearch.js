@@ -10,6 +10,8 @@
 import { events } from '../core/EventBus.js';
 import { db, songMetadata } from './Database.js';
 import { KIND, library, MARK } from './Library.js';
+import { isVideoVersion, VIDEO_VERSION, videoCode } from './VideoLink.js';
+import { aboutVersion, VideoVersions } from './VideoVersions.js';
 import { normalizeSongText as plain, songKey } from './catalog/SongIdentity.js';
 import { songLevel } from '../tools/chord/ChordLevel.js';
 
@@ -116,7 +118,11 @@ class TextList {
 }
 
 export class SongSearch {
-  constructor({ catalogue = library, store = db } = {}) {
+  constructor({ catalogue = library, store = db, videos = new VideoVersions() } = {}) {
+    this.videos = videos;
+    /** Las copias guardadas de versiones con vídeo, por el código del vídeo, y las canciones que solo están así. */
+    this.videoCopies = new Map();
+    this.extras = [];
     this.catalogue = catalogue;
     this.store = store;
     this.own = new Map();
@@ -131,7 +137,8 @@ export class SongSearch {
   open() {
     // Si el navegador no deja guardar nada, por lo menos está la biblioteca.
     const own = () => this.readOwn().catch(error => console.warn('[SongSearch] Sin las canciones guardadas:', error));
-    this.opening ||= Promise.all([this.catalogue.open(), own()]).then(() => { this.isOpen = true; this.arrange(); return this; })
+    const videos = () => this.videos.open().catch(error => console.warn('[SongSearch] Sin las versiones con vídeo:', error));
+    this.opening ||= Promise.all([this.catalogue.open(), own(), videos()]).then(() => { this.isOpen = true; this.arrange(); return this; })
       .catch(error => { this.opening = null; throw error; });
     return this.opening;
   }
@@ -162,15 +169,46 @@ export class SongSearch {
 
   arrange() {
     if (!this.isOpen) return;
-    this.copies.clear(); this.added = [];
+    this.copies.clear(); this.videoCopies.clear(); this.added = [];
     for (const song of this.own.values()) {
+      if (isVideoVersion(song) && videoCode(song.sourceUrl)) { this.videoCopies.set(videoCode(song.sourceUrl), song); continue; }
       const original = this.originalOf(song);
       if (!original) { this.added.push({ ...song, isOwn: !song.catalogOriginId }); continue; }
       const other = this.copies.get(original.id);
       if (!other || (song.isFavorite && !other.isFavorite) || (song.isFavorite === other.isFavorite && song.id > other.id)) this.copies.set(original.id, { ...song, position: original.position });
     }
     this.added.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    this.newGroups ||= [...this.videos.groups.values()].filter(([{ title, artist }]) => !this.catalogue.find(title, artist));
+    this.extras = this.newGroups.map(group => this.extra(group));
     events.emit('songs:changed');
+  }
+
+  /** Una canción que no está en la biblioteca y sí tiene versiones con vídeo: la primera hace de portada. */
+  extra(group) {
+    const copies = group.map(({ url }) => this.videoCopies.get(videoCode(url))).filter(Boolean);
+    const [{ title, artist, url, instrument }] = group;
+    return { id: this.videoCopies.get(videoCode(url))?.id, title, artist, genre: '', chords: group.find(version => version.chords)?.chords.join(' ') || copies.find(copy => copy.chords)?.chords || '',
+      instrument, contentSource: VIDEO_VERSION, isExtra: true, code: videoCode(url), isFavorite: copies.some(copy => copy.isFavorite) };
+  }
+
+  /** Cuántas versiones hay de una canción de la lista. */
+  versionCount({ title, artist, catalogId }) { return (catalogId ? 1 : 0) + this.videos.of(title, artist).length; }
+
+  /**
+   * Todas las versiones de una canción, en el orden en que se numeran: la de la biblioteca, las de los vídeos y las propias.
+   * @returns {Array<{about: string, isCurrent: boolean, target: object}>} `target`, lo que hay que abrir
+   */
+  versionsOf(song) {
+    if (!this.isOpen || !song?.title) return [];
+    const code = isVideoVersion(song) ? videoCode(song.sourceUrl) : ''; const { title, artist } = (code && this.videos.ofSong(song)) || song;
+    const original = this.catalogue.find(title, artist); const key = songKey(title, artist);
+    const own = this.added.filter(other => other.isOwn && songKey(other.title, other.artist) === key);
+    const isOwn = own.some(({ id }) => id === song.id);
+    return [
+      ...(original ? [{ about: original.chords ? 'Acordes' : 'Solo la letra', isCurrent: !code && !isOwn, target: { title: original.title, artist: original.artist, version: 'library' } }] : []),
+      ...this.videos.of(title, artist).map(version => ({ about: aboutVersion(version), isCurrent: Boolean(code) && this.videos.byCode.get(code) === version, target: { title, artist, version: videoCode(version.url) } })),
+      ...own.map(({ id }) => ({ about: 'Tuya', isCurrent: id === song.id, target: { id } })),
+    ];
   }
 
   /** Una canción de la biblioteca tal como la tiene la persona: con su copia, si la abrió alguna vez. */
@@ -185,7 +223,8 @@ export class SongSearch {
    */
   again(song) {
     if (song.catalogId) return this.view(this.catalogue.at(song.position));
-    return Number.isInteger(song.id) ? this.added.find(other => other.id === song.id) || null : undefined;
+    if (song.isExtra) return this.extras.find(({ code }) => code === song.code) || null;
+    return Number.isInteger(song.id) ? this.added.find(other => other.id === song.id) || [...this.videoCopies.values()].find(copy => copy.id === song.id) || null : undefined;
   }
 
   /** La que tiene ese número en el dispositivo, sea propia o copia de una de la biblioteca. */
@@ -196,7 +235,7 @@ export class SongSearch {
     const own = this.added.find(song => songKey(song.title, song.artist) === key);
     if (own) return own;
     const song = this.catalogue.find(title, artist);
-    return song && this.view(song);
+    return song ? this.view(song) : this.extras.find(extra => songKey(extra.title, extra.artist) === key) || null;
   }
 
   /** La canción más conocida con el mismo título y con acordes. No tiene por qué ser la misma: solo se llama igual. */
@@ -211,7 +250,7 @@ export class SongSearch {
   }
 
   favorites() {
-    return [...this.added.filter(song => song.isFavorite), ...[...this.copies.values()].filter(copy => copy.isFavorite).map(copy => this.view(this.catalogue.at(copy.position)))]
+    return [...this.added.filter(song => song.isFavorite), ...[...this.videoCopies.values()].filter(song => song.isFavorite), ...[...this.copies.values()].filter(copy => copy.isFavorite).map(copy => this.view(this.catalogue.at(copy.position)))]
       .sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base', numeric: true }));
   }
 
@@ -294,7 +333,7 @@ export class SongSearch {
   get vocabulary() {
     if (!this.wordsByLetter) {
       this.prepare(); this.wordsByLetter = new Map();
-      for (const word of new Set(`${this.titles.text} ${this.artistNames.text} ${this.added.map(song => plain(`${song.title} ${song.artist}`)).join(' ')}`.split(/[ \n]+/))) {
+      for (const word of new Set(`${this.titles.text} ${this.artistNames.text} ${[...this.added, ...this.extras].map(song => plain(`${song.title} ${song.artist}`)).join(' ')}`.split(/[ \n]+/))) {
         if (!word) continue;
         if (!this.wordsByLetter.has(word[0])) this.wordsByLetter.set(word[0], new Set());
         this.wordsByLetter.get(word[0]).add(word);
@@ -369,9 +408,11 @@ export class SongSearch {
   search({ query = '', chords = false, favorites = false, level = null, instrument = 'guitar', genre = '', key = '', artist = '', spanish = false, pack = '', known = null, measured = false, offline = false, limit = 60 } = {}) {
     if (!this.isOpen) return { songs: [], total: 0 };
     const accepts = this.filter({ chords, favorites, level, instrument, genre, key, artist, spanish, pack, known, measured, offline });
-    const own = this.added.filter(song => !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
+    const wanted = plain(query);
+    // Las que solo tienen vídeo salen al buscarlas; sin buscar nada taparían las más conocidas.
+    const own = [...this.added, ...(wanted ? this.extras : [])].filter(song => !pack && !spanish && !measured && (!favorites || song.isFavorite) && (!genre || song.genre === genre) && (!key || song.key === key) && (!artist || song.artist === artist)
       && (!(chords || level !== null || known) || song.chords || song.hasPianoPiece || song.hasGuitarPiece || song.hasScore) && (level === null || this.levelOf(song, instrument) <= level) && (!known || String(song.chords).split(' ').every(name => known.has(name))));
-    const show = position => this.view(this.catalogue.at(position)); const wanted = plain(query);
+    const show = position => this.view(this.catalogue.at(position));
     if (!wanted) {
       const list = this.inOrder().filter(accepts);
       return { songs: [...own, ...Array.from(list.subarray(0, Math.max(0, limit - own.length)), show)].slice(0, limit), total: own.length + list.length };

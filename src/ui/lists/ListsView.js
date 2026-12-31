@@ -12,6 +12,7 @@ import { appHistory } from '../AppHistory.js';
 import { PlacedView } from '../PlacedView.js';
 import { Sheet } from '../Sheet.js';
 import { glyph } from '../Glyphs.js';
+import { isVideoVersion } from '../../data/VideoLink.js';
 import { toast } from '../Toast.js';
 import { escapeHTML } from '../../utils/sanitize.js';
 import { openAddSong } from '../songs/AddSong.js';
@@ -27,7 +28,7 @@ const MANY = 15;
 /** Lo último que se ha abierto, como está ahora en la biblioteca. */
 function recentSongs() {
   const seen = new Set();
-  return db.getRecentVisitedSongs().map(visit => songs.find(visit.title, visit.artist)).filter(song => song && !seen.has(song.id) && seen.add(song.id));
+  return db.getRecentVisitedSongs().map(visit => (isVideoVersion(visit) ? songs.saved(visit.id) : songs.find(visit.title, visit.artist))).filter(song => song && !seen.has(song.id) && seen.add(song.id));
 }
 
 const LISTS = {

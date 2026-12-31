@@ -3,6 +3,7 @@
  * @description Lo que se dice de una hoja: cómo va su letra si hay que traerla de internet y, al pie, de
  * dónde salen los acordes y hasta dónde se puede fiar uno de ellos.
  */
+import { isVideoVersion, videoCode } from '../../data/VideoLink.js';
 import { KIND } from '../../data/Library.js';
 import { lyricsState } from '../../data/MissingLyrics.js';
 import { escapeHTML } from '../../utils/sanitize.js';
@@ -32,6 +33,15 @@ export function lyricsNotice(song) {
     instrumental: 'Es una canción instrumental.',
   }[lyricsState(song)];
   return text ? `<p class="lyrics-notice" role="status" data-state="${lyricsState(song)}">${text}</p>` : '';
+}
+
+/** De la versión de un vídeo: su enlace y lo que se sabe de ella. */
+export function videoNotice(song) {
+  if (!isVideoVersion(song) || !videoCode(song.sourceUrl)) return '';
+  const video = link({ name: `Ver el vídeo${song.sourceAuthor ? ` de @${escapeHTML(song.sourceAuthor)}` : ''}`, url: escapeHTML(song.sourceUrl) });
+  const about = [song.instrument === 'guitar' ? 'Guitarra' : 'Piano', song.versionDetail, song.difficulty ? `nivel ${song.difficulty}` : '', String(song.technique || '').replaceAll(';', ',')].filter(Boolean).map(escapeHTML).join(' · ');
+  const isMissing = !song.pianoPiece && !song.guitarPiece && !/\[/.test(song.lyricsChords || '');
+  return `<p class="lyrics-notice">${video}. ${about}.${isMissing ? ' Si sacas sus notas o acordes, <button type="button" class="sheet-link" data-edit-version>pónselos</button> y podrás aprenderla paso a paso.' : ''}</p>`;
 }
 
 /** Si la canción de la biblioteca es solo su letra. */

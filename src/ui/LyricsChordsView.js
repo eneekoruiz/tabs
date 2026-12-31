@@ -14,7 +14,8 @@ import { vocalCoachEngine } from '../audio/VocalCoachEngine.js';
 import { karaokeSongKey } from '../data/KaraokeBackingStore.js';
 import { SessionRecovery } from '../data/SessionRecovery.js';
 import { SingStage } from './lyrics/SingStage.js';
-import { chordsNotice, lacksChords, lyricsNotice, sheetSources } from './lyrics/SheetNotes.js';
+import { chordsNotice, lacksChords, lyricsNotice, sheetSources, videoNotice } from './lyrics/SheetNotes.js';
+import { mountVersionSwitch, versionSwitch } from './lyrics/VersionSwitch.js';
 import { openAddSong } from './songs/AddSong.js';
 import { library } from '../data/Library.js';
 import { songs } from '../data/SongSearch.js';
@@ -777,7 +778,7 @@ ${this.isStageMode ? `
           ${!singing && !scoring && !this.hideChordsMode && !this.isStageMode ? ChordDiagramRenderer.renderGallery(uniqueChords, { instrument: this.currentInstrument, notation: this.notationSystem }) : ''}
 
         <div id="lyricsBodyContent" ${scoring || singing ? 'hidden' : ''}>${scoring || singing ? '' : `
-          ${lyricsNotice(this.currentSong)}${chordsNotice(this.currentSong, this._sameTitle)}
+          ${this.isStageMode ? '' : versionSwitch(this.currentSong)}${lyricsNotice(this.currentSong)}${videoNotice(this.currentSong)}${chordsNotice(this.currentSong, this._sameTitle)}
           ${parsedHtml}
           <footer class="song-foot" ${this.isStageMode ? 'hidden' : ''}>
           ${this.hideChordsMode ? '' : this.strumPractice.render(this.currentSong, uniqueChords)}
@@ -866,6 +867,8 @@ ${this.isStageMode ? `
 
     this.strumPractice.mount(this.container);
     this.container.querySelector('[data-lyrics-retry]')?.addEventListener('click', () => void retryLyrics(this.currentSong));
+    this.container.querySelector('[data-edit-version]')?.addEventListener('click', () => openAddSong({ song: this.currentSong }));
+    mountVersionSwitch(this.container, this.currentSong, target => events.emit('song:open', target));
     this.container.querySelector('[data-same-title]')?.addEventListener('click', () => events.emit('song:open', this._sameTitle));
     this.container.querySelector('[data-add-chords]')?.addEventListener('click', () => openAddSong({ title: this.currentSong.title, artist: this.currentSong.artist, text: this.currentSong.lyricsChords }));
 

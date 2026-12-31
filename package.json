@@ -34,6 +34,7 @@
     "test:voice": "node --test tests/voice.unit.mjs",
     "test:piano": "node --test tests/piano.unit.mjs",
     "audit:harmony": "node scripts/audit-harmony.mjs --all",
+    "test:videos": "node --test tests/video-versions.unit.mjs",
     "test:ghost": "node --test tests/ghost-note-filter.unit.mjs"
   },
   "devDependencies": {
