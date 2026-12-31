@@ -20,6 +20,7 @@ import { SettingsView } from './ui/SettingsView.js';
 import { LyricsChordsView } from './ui/LyricsChordsView.js';
 import { openSong } from './ui/OpenSong.js';
 import { openAddToSetlist } from './ui/lists/SetlistSheets.js';
+import { savedVideosFromAddress } from './ui/SavedVideosCommand.js';
 import { receiveFiles } from './ui/songs/ReceiveFiles.js';
 import './ui/KeyboardShortcuts.js';
 
@@ -73,6 +74,7 @@ function start() {
   acceptDroppedFiles();
   retryWhenOnline();
   songs.open().then(() => whenIdle(() => songs.prepare()), error => { console.error('[Arranque]', error); home?.failed(); });
+  savedVideosFromAddress();
   whenIdle(keepOffline);
 }
 

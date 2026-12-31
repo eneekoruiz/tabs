@@ -79,8 +79,10 @@ B|----9----|">${escapeHTML(start.guitarTab)}</textarea></label>
     if (isDone && !isText) sheet.close({ restoreFocus: false });
   });
 
+  let isSaving = false;
   field('songImporterForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if (isSaving) return;
     const lyricsChords = read(sheetText.value).trim();
     const pianoPiece = pianoRight.value.trim() || pianoLeft.value.trim()
       ? { tempo: Number(tempo.value) || null, right: pianoRight.value.trim() || null, left: pianoLeft.value.trim() || null } : null;
@@ -90,6 +92,7 @@ B|----9----|">${escapeHTML(start.guitarTab)}</textarea></label>
     const url = sourceUrl.value.trim();
     if (url && !/^https?:\/\//i.test(url)) { toast.show('La URL del vídeo tiene que empezar por http', 'warning'); return; }
     const changed = { title: name.value.trim(), artist: artist.value.trim(), tempo: Number(tempo.value) || null, timeSignature: meter.value || null, lyricsChords, sourceUrl: url || null, pianoPiece, guitarPiece };
+    isSaving = true;
     try {
       const saved = { isFavorite: false, addedAt: Date.now(), data: null, contentSource: 'user', ...song, ...changed, timing: song && song.lyricsChords === lyricsChords ? song.timing : undefined };
       saved.id = await db.saveSong(saved);
@@ -97,6 +100,7 @@ B|----9----|">${escapeHTML(start.guitarTab)}</textarea></label>
       showSong(saved);
       toast.show(`«${saved.title}» guardada`, 'success');
     } catch (error) {
+      isSaving = false;
       console.error('[AddSong]', error);
       toast.show('No se ha podido guardar. Puede que el dispositivo esté lleno.', 'error');
     }

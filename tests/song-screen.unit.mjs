@@ -37,6 +37,11 @@ test('un título de sección no se confunde con un acorde solo en su línea', ()
   assert.match(html, /is-chords/);
 });
 
+test('un comentario de la hoja se lee como una nota, sin sus llaves ni HTML', () => {
+  const html = ChordProParser.parseToHtml('{comment:Todavía sin <b>acordes</b>}\n[C]Hola');
+  assert.match(html, /class="lyrics-comment">Todavía sin &lt;b&gt;/); assert.doesNotMatch(html, /\{comment/); assert.deepEqual(chords(html), ['C']);
+});
+
 test('la letra se enseña como texto y nunca como HTML', () => {
   const html = ChordProParser.parseToHtml('[C]<img src=x onerror=alert(1)> [G]"hola"');
   assert.doesNotMatch(html, /<img/);

@@ -35,6 +35,8 @@ export const optionsButton = click => ({ html: song => `aria-haspopup="dialog" a
 /** La letra de estas canciones no viene con la app: se descarga la primera vez que se abren. */
 const cloud = song => (song.hasLyrics || song.hasScore || !song.catalogId ? '' : `<span class="song-row-cloud">${glyph('cloud', 15)}<span class="sr-only">, la letra se descarga al abrirla</span></span>`);
 
+const versionsText = count => (count > 1 ? `${count} versiones` : '');
+
 export class SongList {
   /**
    * @param {HTMLElement} host
@@ -85,12 +87,12 @@ export class SongList {
   }
 
   row(song, i) {
-    const under = [this.showsArtist ? song.artist || 'Sin artista' : '', song.isOwn ? 'tuya' : ''].filter(Boolean).map(escapeHTML).join(' · ');
+    const under = [this.showsArtist ? song.artist || 'Sin artista' : '', song.isOwn ? 'tuya' : '', song.isExtra || song.catalogId ? versionsText(songs.versionCount(song)) : ''].filter(Boolean).map(escapeHTML).join(' · ');
     return `
       <li class="song-row" data-i="${i}">
         <button type="button" class="song-row-open">
           <span class="song-row-names"><strong>${escapeHTML(song.title)}</strong> <span>${under}${cloud(song)}</span></span>
-          ${song.note ? `<span class="song-row-chords is-empty">${escapeHTML(song.note)}</span>` : song.hasScore && !song.chords ? '<span class="song-row-chords is-empty">partitura</span>' : chordNames(song.chords)}
+          ${song.note ? `<span class="song-row-chords is-empty">${escapeHTML(song.note)}</span>` : song.sourceUrl && !song.chords || song.isExtra && !song.chords ? '<span class="song-row-chords is-empty">vídeo</span>' : song.hasScore && !song.chords ? '<span class="song-row-chords is-empty">partitura</span>' : chordNames(song.chords)}
         </button>
         ${this.side ? `<button type="button" class="song-row-side" ${this.side.html(song)}</button>` : ''}
       </li>`;
@@ -100,7 +102,13 @@ export class SongList {
     if (event.target === this.sentinel) { this.grow(); return; }
     const row = event.target.closest('.song-row'); if (!row) return;
     const song = this.shown[Number(row.dataset.i)];
-    if (event.target.closest('.song-row-side')) { await this.side.click(song); return; }
+    if (event.target.closest('.song-row-side')) {
+      // Lo que tarda en guardarse, los demás toques no cuentan: si no, la estrella acabaría como empezó.
+      if (row.dataset.sideBusy) return;
+      row.dataset.sideBusy = 'true';
+      try { await this.side.click(song); } finally { delete row.dataset.sideBusy; }
+      return;
+    }
     if (!event.target.closest('.song-row-open') || row.getAttribute('aria-busy') === 'true') return;
     this.onOpen?.(song);
     row.setAttribute('aria-busy', 'true');

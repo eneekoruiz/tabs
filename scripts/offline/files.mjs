@@ -33,7 +33,7 @@ export async function offlineFiles(root) {
   };
   const local = source => !/^(?:data:|https?:|\/\/)/.test(source);
 
-  add('app', 'index.html'); add('app', 'manifest.json'); add('app', 'assets/data/library/index.json');
+  add('app', 'index.html'); add('app', 'manifest.json'); add('app', 'assets/data/library/index.json'); add('app', 'assets/data/videos/versions.json');
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
   for (const { src } of manifest.icons || []) if (local(src)) add('app', src.replace(/^\.\//, ''));
   const html = await readFile(join(root, 'index.html'), 'utf8');

@@ -46,8 +46,10 @@ export class AppHistory {
 
   /** Vuelve a la anterior; si no hay, a la primera. */
   back() {
+    // Hasta que el navegador responde, otro toque sería otro paso atrás: con varios se saldría de la app.
+    if (this.leaving) return;
     if (this.stack.length < 2) this.go(HOME);
-    else if (this.browser) this.browser.back();
+    else if (this.browser) { this.leaving = setTimeout(() => { this.leaving = null; }, WAIT_MS); this.browser.back(); }
     else this.arrived(this.stack.slice(0, -1));
   }
 
@@ -93,6 +95,7 @@ export class AppHistory {
 
   /** El navegador ha cambiado de entrada: por un paso propio o porque la persona ha ido atrás o adelante. */
   arrived(stack) {
+    clearTimeout(this.leaving); this.leaving = null;
     if (this.traveling) { this.landed(); return; }
     const next = stack?.length ? stack : [{ tab: HOME, place: null }];
     if (next.length < this.stack.length && [...this.guards].reverse().some(guard => guard())) { this.write(false); return; }
