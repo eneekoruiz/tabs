@@ -39,12 +39,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@coderline/alphatab": "^1.9.0",
-    "@playwright/test": "^1.65.1",
-    "@tauri-apps/cli": "^2.12.6",
+    "@coderline/alphatab": "^1.10.0",
+    "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1",
     "axe-core": "^4.10.2",
     "lucide": "0.577.0",
-    "selenium-webdriver": "^4.54.0",
+    "selenium-webdriver": "^4.55.0",
     "serve": "^14.2.8"
   },
   "dependencies": {
